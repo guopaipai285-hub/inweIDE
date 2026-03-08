@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <g fill="none" stroke="#111827" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Side base -->
+    <path d="M220 420 C320 240, 520 220, 740 260 L740 460 L220 460 Z"/>
+    <!-- Handset -->
+    <path d="M300 250 C360 170, 600 160, 680 220" />
+    <path d="M315 250 C380 185, 595 180, 665 225" stroke="#9ca3af" stroke-width="3"/>
+    <!-- RJ11 port -->
+    <rect x="690" y="340" width="60" height="35" rx="8"/>
+  </g>
+  <g fill="#111827" font-family="Arial, sans-serif" font-size="20" font-weight="700">
+    <text x="40" y="70">座机 · 侧视图（示意）</text>
+    <text x="40" y="105" fill="#6b7280" font-size="16">用于课堂：看“厚度”与接口位置</text>
+  </g>
+</svg>
+

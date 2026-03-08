@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOLO分类理论 - 可观察学习成果结构</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+        }
+        .level-card {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .level-card:hover {
+            transform: translateY(-4px);
+        }
+        .pyramid-level {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .pyramid-level:hover {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+        }
+        .pyramid-level.active {
+            filter: brightness(1.15);
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+        }
+        .structure-icon {
+            transition: all 0.3s ease;
+        }
+        .structure-icon:hover {
+            transform: rotate(5deg) scale(1.1);
+        }
+        .progress-line {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: drawLine 2s ease forwards;
+        }
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800">
+
+    <!-- 头部 -->
+    <header class="bg-gradient-to-r from-slate-800 via-slate-700 to-slate-800 text-white py-8 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div>
+                    <h1 class="text-4xl md:text-5xl font-black mb-2 tracking-tight">SOLO分类理论</h1>
+                    <p class="text-xl text-slate-300 font-light">Structure of the Observed Learning Outcome</p>
+                    <p class="text-sm text-slate-400 mt-2">可观察的学习成果结构 | Biggs & Collis (1982)</p>
+                </div>
+                <div class="mt-6 md:mt-0 flex gap-3">
+                    <div class="bg-white/10 backdrop-blur px-4 py-2 rounded-lg text-center">
+                        <div class="text-2xl font-bold">5</div>
+                        <div class="text-xs text-slate-300">思维层次</div>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur px-4 py-2 rounded-lg text-center">
+                        <div class="text-2xl font-bold">P→E</div>
+                        <div class="text-xs text-slate-300">进阶路径</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 导航标签 -->
+    <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex space-x-1 overflow-x-auto">
+                <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn flex-1 py-4 px-6 text-sm font-medium text-blue-600 border-b-2 border-blue-600 transition-colors whitespace-nowrap">
+                    理论概览
+                </button>
+                <button onclick="switchTab('pyramid')" id="tab-pyramid" class="tab-btn flex-1 py-4 px-6 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors whitespace-nowrap">
+                    金字塔模型
+                </button>
+                <button onclick="switchTab('details')" id="tab-details" class="tab-btn flex-1 py-4 px-6 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors whitespace-nowrap">
+                    层次详解
+                </button>
+                <button onclick="switchTab('comparison')" id="tab-comparison" class="tab-btn flex-1 py-4 px-6 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors whitespace-nowrap">
+                    对比分析
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        <!-- 理论概览 -->
+        <div id="content-overview" class="tab-content active space-y-8">
+            
+            <!-- 核心概念 -->
+            <section class="bg-white rounded-2xl shadow-lg p-8 border border-gray-100">
+                <div class="grid md:grid-cols-2 gap-8 items-center">
+                    <div>
+                        <h2 class="text-3xl font-bold text-gray-900 mb-4">什么是SOLO分类理论？</h2>
+                        <p class="text-gray-600 leading-relaxed mb-4">
+                            SOLO分类理论由澳大利亚教育心理学家<strong>约翰·比格斯（John B. Biggs）</strong>和<strong>凯文·科利斯（Kevin F. Collis）</strong>于1982年提出。
+                        </p>
+                        <p class="text-gray-600 leading-relaxed mb-4">
+                            该理论基于皮亚杰的认知发展阶段论，但比格斯发现：学生的总体认知结构（HCS，假设的认知结构）难以直接检测，但学生在解决具体问题时表现出的<strong>思维层次（SOLO）</strong>是可以观察和被评估的。
+                        </p>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                            <p class="text-blue-800 font-medium">核心观点</p>
+                            <p class="text-blue-700 text-sm mt-1">
+                                关注学习成果的"质"而非"量"，评价学生回答问题时展现的思维结构复杂性，而非简单计算答案要点数量。
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6">
+                        <h3 class="font-bold text-gray-800 mb-4 text-center">五个递进层次</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border-l-4 border-gray-400">
+                                <span class="font-bold text-gray-500 w-8">P</span>
+                                <span class="text-gray-700">前结构 (Prestructural)</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border-l-4 border-red-400">
+                                <span class="font-bold text-red-500 w-8">U</span>
+                                <span class="text-gray-700">单点结构 (Unistructural)</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border-l-4 border-orange-400">
+                                <span class="font-bold text-orange-500 w-8">M</span>
+                                <span class="text-gray-700">多点结构 (Multistructural)</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border-l-4 border-blue-400">
+                                <span class="font-bold text-blue-500 w-8">R</span>
+                                <span class="text-gray-700">关联结构 (Relational)</span>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-white rounded-lg shadow-sm border-l-4 border-purple-500">
+                                <span class="font-bold text-purple-600 w-8">E</span>
+                                <span class="text-gray-700">抽象拓展 (Extended Abstract)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 核心维度 -->
+            <section class="grid md:grid-cols-4 gap-4">
+                <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-indigo-500">
+                    <div class="text-3xl mb-3">🎯</div>
+                    <h3 class="font-bold text-gray-900 mb-2">能力层次</h3>
+                    <p class="text-sm text-gray-600">从最低到最高的认知能力递进，体现学生处理问题的思维复杂度</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-pink-500">
+                    <div class="text-3xl mb-3">🧠</div>
+                    <h3 class="font-bold text-gray-900 mb-2">思维操作</h3>
+                    <p class="text-sm text-gray-600">拒绝/同义反复→单一事件概括→多点概括→归纳整合→演绎与归纳</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-teal-500">
+                    <div class="text-3xl mb-3">🔗</div>
+                    <h3 class="font-bold text-gray-900 mb-2">一致性与收敛</h3>
+                    <p class="text-sm text-gray-600">从无一致性到系统内一致，再到开放性结论与逻辑兼容</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-amber-500">
+                    <div class="text-3xl mb-3">📊</div>
+                    <h3 class="font-bold text-gray-900 mb-2">回答结构</h3>
+                    <p class="text-sm text-gray-600">从混乱无关到单一线索，再到网络状关联和抽象拓展</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- 金字塔模型 -->
+        <div id="content-pyramid" class="tab-content space-y-8">
+            <section class="bg-white rounded-2xl shadow-lg p-8">
+                <h2 class="text-3xl font-bold text-center mb-8 text-gray-900">SOLO思维层次金字塔</h2>
+                
+                <div class="flex flex-col items-center max-w-3xl mx-auto">
+                    <!-- 3D金字塔SVG -->
+                    <svg viewBox="0 0 600 400" class="w-full h-auto drop-shadow-2xl">
+                        <!-- 抽象拓展结构 E -->
+                        <g class="pyramid-level" onclick="selectLevel('E')" data-level="E">
+                            <path d="M 300 50 L 450 120 L 450 160 L 300 130 Z" fill="#8b5cf6" stroke="#7c3aed" stroke-width="2"/>
+                            <path d="M 300 50 L 150 120 L 150 160 L 300 130 Z" fill="#a78bfa" stroke="#7c3aed" stroke-width="2"/>
+                            <path d="M 150 120 L 450 120 L 300 50 Z" fill="#c4b5fd" stroke="#7c3aed" stroke-width="2"/>
+                            <text x="300" y="110" text-anchor="middle" fill="white" font-size="14" font-weight="bold">抽象拓展结构</text>
+                            <text x="300" y="145" text-anchor="middle" fill="#5b21b6" font-size="12">E水平 (最高)</text>
+                        </g>
+                        
+                        <!-- 关联结构 R -->
+                        <g class="pyramid-level" onclick="selectLevel('R')" data-level="R">
+                            <path d="M 150 160 L 450 160 L 450 210 L 150 210 Z" fill="#3b82f6" stroke="#2563eb" stroke-width="2"/>
+                            <path d="M 150 160 L 300 130 L 450 160" fill="none" stroke="#2563eb" stroke-width="1" opacity="0.3"/>
+                            <text x="300" y="190" text-anchor="middle" fill="white" font-size="14" font-weight="bold">关联结构</text>
+                            <text x="300" y="205" text-anchor="middle" fill="#1e40af" font-size="11">R水平</text>
+                        </g>
+                        
+                        <!-- 多点结构 M -->
+                        <g class="pyramid-level" onclick="selectLevel('M')" data-level="M">
+                            <path d="M 125 210 L 475 210 L 475 270 L 125 270 Z" fill="#f97316" stroke="#ea580c" stroke-width="2"/>
+                            <text x="300" y="245" text-anchor="middle" fill="white" font-size="14" font-weight="bold">多点结构</text>
+                            <text x="300" y="262" text-anchor="middle" fill="#9a3412" font-size="11">M水平</text>
+                        </g>
+                        
+                        <!-- 单点结构 U -->
+                        <g class="pyramid-level" onclick="selectLevel('U')" data-level="U">
+                            <path d="M 100 270 L 500 270 L 500 340 L 100 340 Z" fill="#ef4444" stroke="#dc2626" stroke-width="2"/>
+                            <text x="300" y="310" text-anchor="middle" fill="white" font-size="14" font-weight="bold">单点结构</text>
+                            <text x="300" y="330" text-anchor="middle" fill="#991b1b" font-size="11">U水平</text>
+                        </g>
+                        
+                        <!-- 前结构 P -->
+                        <g class="pyramid-level" onclick="selectLevel('P')" data-level="P">
+                            <path d="M 75 340 L 525 340 L 525 380 L 75 380 Z" fill="#6b7280" stroke="#4b5563" stroke-width="2"/>
+                            <text x="300" y="365" text-anchor="middle" fill="white" font-size="14" font-weight="bold">前结构</text>
+                            <text x="300" y="378" text-anchor="middle" fill="#374151" font-size="10">P水平 (最低)</text>
+                        </g>
+                        
+                        <!-- 坐标轴 -->
+                        <line x1="50" y1="380" x2="50" y2="50" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)"/>
+                        <text x="30" y="200" text-anchor="middle" fill="#374151" font-size="12" transform="rotate(-90 30 200)">高阶思维</text>
+                        
+                        <line x1="525" y1="380" x2="580" y2="320" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)"/>
+                        <text x="570" y="350" text-anchor="middle" fill="#374151" font-size="12" transform="rotate(-45 570 350)">深度水平</text>
+                        
+                        <defs>
+                            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                <polygon points="0 0, 10 3.5, 0 7" fill="#374151"/>
+                            </marker>
+                        </defs>
+                    </svg>
+
+                    <!-- 选中层次详情 -->
+                    <div id="level-detail" class="w-full mt-8 bg-gray-50 rounded-xl p-6 border-2 border-gray-200">
+                        <p class="text-center text-gray-500">点击金字塔层级查看详细信息</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 层次详解 -->
+        <div id="content-details" class="tab-content space-y-6">
+            
+            <!-- 前结构 P -->
+            <div class="level-card bg-white rounded-2xl shadow-lg overflow-hidden border-l-8 border-gray-400">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center text-3xl">😕</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">前结构层次 (Prestructural)</h3>
+                                <span class="inline-block mt-1 px-3 py-1 bg-gray-200 text-gray-700 rounded-full text-sm font-semibold">P水平 - 最低层次</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-gray-300">P</div>
+                            <div class="text-sm text-gray-500">Prestructural</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-4 mt-6">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-gray-700 mb-2">能力表现</h4>
+                            <p class="text-sm text-gray-600">最低。学生基本上无法理解问题和解决问题，只提供了一些逻辑混乱、没有论据支撑的答案。</p>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-gray-700 mb-2">思维操作</h4>
+                            <p class="text-sm text-gray-600">拒绝、同义反复、转换话题。被原有认知干扰而给出错误或不相关的答案。</p>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-gray-700 mb-2">一致性</h4>
+                            <p class="text-sm text-gray-600">没有一致的感觉，没有弄清问题就收敛。回答与问题无关或逻辑混乱。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-sm text-red-800"><strong>回答结构特征：</strong>线索与解答之间没有合理联系，×表示不相关或不适当的素材，●表示给出的相关素材但未能正确使用。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 单点结构 U -->
+            <div class="level-card bg-white rounded-2xl shadow-lg overflow-hidden border-l-8 border-red-400">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-3xl">🎯</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">单点结构层次 (Unistructural)</h3>
+                                <span class="inline-block mt-1 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">U水平 - 低层次</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-red-200">U</div>
+                            <div class="text-sm text-gray-500">Unistructural</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-4 mt-6">
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-red-800 mb-2">能力表现</h4>
+                            <p class="text-sm text-gray-700">低。学生找到了一个解决问题的思路，但却就此收敛，单凭一点论据就跳到答案上去。</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-red-800 mb-2">思维操作</h4>
+                            <p class="text-sm text-gray-700">只能联系单一事件进行"概括"。只能使用一个相关信息点作答，找到一个线索就立即下结论。</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-red-800 mb-2">一致性</h4>
+                            <p class="text-sm text-gray-700">没有一致的感觉，只接触到某一点就迅速收敛。理解仅限于表面，无法深入。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-orange-50 border border-orange-200 rounded-lg">
+                        <p class="text-sm text-orange-800"><strong>回答结构特征：</strong>线索与解答呈单一线性关系，只能利用问题中一条明显的信息来作答。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 多点结构 M -->
+            <div class="level-card bg-white rounded-2xl shadow-lg overflow-hidden border-l-8 border-orange-400">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-orange-50 rounded-full flex items-center justify-center text-3xl">📋</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">多点结构层次 (Multistructural)</h3>
+                                <span class="inline-block mt-1 px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-semibold">M水平 - 中层次</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-orange-200">M</div>
+                            <div class="text-sm text-gray-500">Multistructural</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-4 mt-6">
+                        <div class="bg-orange-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-orange-800 mb-2">能力表现</h4>
+                            <p class="text-sm text-gray-700">中。学生找到了多个解决问题的思路，但却未能把这些思路有机地整合起来。</p>
+                        </div>
+                        <div class="bg-orange-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-orange-800 mb-2">思维操作</h4>
+                            <p class="text-sm text-gray-700">只根据几个有限的、孤立的事件进行"概括"。能列举多个孤立信息，但缺乏整合。</p>
+                        </div>
+                        <div class="bg-orange-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-orange-800 mb-2">一致性</h4>
+                            <p class="text-sm text-gray-700">虽然想达到一致，但由于只注意孤立的素材而使回答收敛太快。知识碎片化，缺乏整体性。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p class="text-sm text-yellow-800"><strong>回答结构特征：</strong>能识别多个相关素材，但无法看到它们之间的联系，回答呈散点状分布。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 关联结构 R -->
+            <div class="level-card bg-white rounded-2xl shadow-lg overflow-hidden border-l-8 border-blue-400">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center text-3xl">🕸️</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">关联结构层次 (Relational)</h3>
+                                <span class="inline-block mt-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">R水平 - 高层次</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-blue-200">R</div>
+                            <div class="text-sm text-gray-500">Relational</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-4 mt-6">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-blue-800 mb-2">能力表现</h4>
+                            <p class="text-sm text-gray-700">高。学生找到了多个解决问题的思路，并且能够把这些思路结合起来思考，形成系统理解。</p>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-blue-800 mb-2">思维操作</h4>
+                            <p class="text-sm text-gray-700">归纳；能在设定的情景或已有经验范围内进行概括。能将多个信息整合成有机整体。</p>
+                        </div>
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-blue-800 mb-2">一致性</h4>
+                            <p class="text-sm text-gray-700">在设定的系统中没有不一致的问题。能够识别模式，解释各部分之间的联系。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                        <p class="text-sm text-indigo-800"><strong>回答结构特征：</strong>线索与解答形成网络状关联，能够进行系统整合和逻辑推理，实现"质"的飞跃。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 抽象拓展 E -->
+            <div class="level-card bg-white rounded-2xl shadow-lg overflow-hidden border-l-8 border-purple-500">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 bg-purple-50 rounded-full flex items-center justify-center text-3xl">🚀</div>
+                            <div>
+                                <h3 class="text-2xl font-bold text-gray-800">抽象拓展结构 (Extended Abstract)</h3>
+                                <span class="inline-block mt-1 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">E水平 - 最高层次</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-3xl font-black text-purple-200">E</div>
+                            <div class="text-sm text-gray-500">Extended Abstract</div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-3 gap-4 mt-6">
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-purple-800 mb-2">能力表现</h4>
+                            <p class="text-sm text-gray-700">最高。学生能够对问题进行抽象的概括，从理论的高度来分析问题，能超越问题本身。</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-purple-800 mb-2">思维操作</h4>
+                            <p class="text-sm text-gray-700">演绎与归纳；能对未经历的情景进行概括。能进行迁移应用或提出新观点。</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-purple-800 mb-2">一致性</h4>
+                            <p class="text-sm text-gray-700">不一致性消失，结论开放，可以容许逻辑上兼容的几个不同解答R₁、R₂或R₃。</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 rounded-lg">
+                        <p class="text-sm text-purple-800"><strong>回答结构特征：</strong>能够超越当前情境，进行抽象概括和理论提升，产生新的问题或假设，实现创造性思维。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 对比分析 -->
+        <div id="content-comparison" class="tab-content space-y-8">
+            
+            <!-- 详细对比表 -->
+            <section class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="p-6 bg-gray-50 border-b border-gray-200">
+                    <h2 class="text-2xl font-bold text-gray-900">SOLO五层次详细对比</h2>
+                    <p class="text-gray-600 mt-2">表1 SOLO分类理论5个思维结构层次的具体描述</p>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="p-4 text-left font-bold text-gray-700 border-b-2 border-gray-300">维度</th>
+                                <th class="p-4 text-center font-bold text-gray-600 border-b-2 border-gray-300 bg-gray-200">前结构 (P)</th>
+                                <th class="p-4 text-center font-bold text-red-600 border-b-2 border-red-200 bg-red-50">单点结构 (U)</th>
+                                <th class="p-4 text-center font-bold text-orange-600 border-b-2 border-orange-200 bg-orange-50">多点结构 (M)</th>
+                                <th class="p-4 text-center font-bold text-blue-600 border-b-2 border-blue-200 bg-blue-50">关联结构 (R)</th>
+                                <th class="p-4 text-center font-bold text-purple-600 border-b-2 border-purple-200 bg-purple-50">抽象拓展 (E)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            <tr class="hover:bg-gray-50">
+                                <td class="p-4 font-semibold text-gray-700">能力</td>
+                                <td class="p-4 text-center text-gray-600 bg-gray-50">最低</td>
+                                <td class="p-4 text-center text-red-700 bg-red-50/30">低</td>
+                                <td class="p-4 text-center text-orange-700 bg-orange-50/30">中</td>
+                                <td class="p-4 text-center text-blue-700 bg-blue-50/30">高</td>
+                                <td class="p-4 text-center text-purple-700 bg-purple-50/30">最高</td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="p-4 font-semibold text-gray-700 align-top">思维操作</td>
+                                <td class="p-4 text-center text-gray-600 bg-gray-50">拒绝、同义反复、转换</td>
+                                <td class="p-4 text-center text-red-700 bg-red-50/30">只能联系单一事件进行"概括"</td>
+                                <td class="p-4 text-center text-orange-700 bg-orange-50/30">只根据几个有限的、孤立的事件进行"概括"</td>
+                                <td class="p-4 text-center text-blue-700 bg-blue-50/30">归纳；能在设定的情景或已有经验范围内进行概括</td>
+                                <td class="p-4 text-center text-purple-700 bg-purple-50/30">演绎与归纳；能对未经历的情景进行概括</td>
+                            </tr>
+                            <tr class="hover:bg-gray-50">
+                                <td class="p-4 font-semibold text-gray-700 align-top">一致性与收敛</td>
+                                <td class="p-4 text-center text-gray-600 bg-gray-50">没有一致的感觉，没有弄清问题就收敛</td>
+                                <td class="p-4 text-center text-red-700 bg-red-50/30">没有一致的感觉，只接触到某一点就迅速收敛</td>
+                                <td class="p-4 text-center text-orange-700 bg-orange-50/30">虽然想达到一致，但由于只注意孤立的素材而使回答收敛太快</td>
+                                <td class="p-4 text-center text-blue-700 bg-blue-50/30">在设定的系统中没有不一致的问题，在系统之外可能会出现不一致</td>
+                                <td class="p-4 text-center text-purple-700 bg-purple-50/30">不一致性消失，结论开放，可以容许逻辑上兼容的几个不同解答R₁、R₂或R₃</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="p-4 bg-yellow-50 border-t border-yellow-200 text-sm text-yellow-800">
+                    <strong>说明：</strong>图中×表示不相关或不适当的素材，●表示给出的相关素材，○表示未给出的相关假设。
+                </div>
+            </section>
+
+            <!-- 可视化回答结构对比 -->
+            <section class="bg-white rounded-2xl shadow-lg p-8">
+                <h3 class="text-xl font-bold text-gray-900 mb-6">回答结构可视化对比</h3>
+                
+                <div class="grid md:grid-cols-5 gap-4">
+                    <!-- 前结构 -->
+                    <div class="text-center">
+                        <div class="h-32 bg-gray-100 rounded-lg flex items-center justify-center mb-2 relative overflow-hidden">
+                            <svg viewBox="0 0 100 100" class="w-20 h-20">
+                                <line x1="20" y1="20" x2="80" y2="80" stroke="#9ca3af" stroke-width="2"/>
+                                <circle cx="30" cy="30" r="3" fill="#ef4444"/>
+                                <circle cx="70" cy="70" r="3" fill="#3b82f6"/>
+                                <text x="50" y="50" text-anchor="middle" fill="#6b7280" font-size="20">✕</text>
+                            </svg>
+                        </div>
+                        <p class="font-bold text-gray-700 text-sm">前结构</p>
+                        <p class="text-xs text-gray-500">混乱无关</p>
+                    </div>
+
+                    <!-- 单点结构 -->
+                    <div class="text-center">
+                        <div class="h-32 bg-red-50 rounded-lg flex items-center justify-center mb-2">
+                            <svg viewBox="0 0 100 100" class="w-20 h-20">
+                                <line x1="50" y1="20" x2="50" y2="80" stroke="#fca5a5" stroke-width="3"/>
+                                <circle cx="50" cy="30" r="4" fill="#dc2626"/>
+                                <circle cx="50" cy="50" r="4" fill="#dc2626"/>
+                                <circle cx="50" cy="70" r="4" fill="#dc2626"/>
+                            </svg>
+                        </div>
+                        <p class="font-bold text-red-700 text-sm">单点结构</p>
+                        <p class="text-xs text-gray-500">单一线索</p>
+                    </div>
+
+                    <!-- 多点结构 -->
+                    <div class="text-center">
+                        <div class="h-32 bg-orange-50 rounded-lg flex items-center justify-center mb-2">
+                            <svg viewBox="0 0 100 100" class="w-20 h-20">
+                                <line x1="30" y1="30" x2="30" y2="70" stroke="#fdba74" stroke-width="3"/>
+                                <line x1="50" y1="30" x2="50" y2="70" stroke="#fdba74" stroke-width="3"/>
+                                <line x1="70" y1="30" x2="70" y2="70" stroke="#fdba74" stroke-width="3"/>
+                                <circle cx="30" cy="40" r="3" fill="#ea580c"/>
+                                <circle cx="50" cy="50" r="3" fill="#ea580c"/>
+                                <circle cx="70" cy="60" r="3" fill="#ea580c"/>
+                            </svg>
+                        </div>
+                        <p class="font-bold text-orange-700 text-sm">多点结构</p>
+                        <p class="text-xs text-gray-500">孤立多点</p>
+                    </div>
+
+                    <!-- 关联结构 -->
+                    <div class="text-center">
+                        <div class="h-32 bg-blue-50 rounded-lg flex items-center justify-center mb-2">
+                            <svg viewBox="0 0 100 100" class="w-20 h-20">
+                                <line x1="50" y1="20" x2="30" y2="50" stroke="#93c5fd" stroke-width="2"/>
+                                <line x1="50" y1="20" x2="70" y2="50" stroke="#93c5fd" stroke-width="2"/>
+                                <line x1="30" y1="50" x2="50" y2="80" stroke="#93c5fd" stroke-width="2"/>
+                                <line x1="70" y1="50" x2="50" y2="80" stroke="#93c5fd" stroke-width="2"/>
+                                <line x1="30" y1="50" x2="70" y2="50" stroke="#93c5fd" stroke-width="2"/>
+                                <circle cx="50" cy="20" r="4" fill="#2563eb"/>
+                                <circle cx="30" cy="50" r="4" fill="#2563eb"/>
+                                <circle cx="70" cy="50" r="4" fill="#2563eb"/>
+                                <circle cx="50" cy="80" r="4" fill="#2563eb"/>
+                            </svg>
+                        </div>
+                        <p class="font-bold text-blue-700 text-sm">关联结构</p>
+                        <p class="text-xs text-gray-500">网络整合</p>
+                    </div>
+
+                    <!-- 抽象拓展 -->
+                    <div class="text-center">
+                        <div class="h-32 bg-purple-50 rounded-lg flex items-center justify-center mb-2">
+                            <svg viewBox="0 0 100 100" class="w-20 h-20">
+                                <line x1="50" y1="30" x2="30" y2="60" stroke="#c4b5fd" stroke-width="2"/>
+                                <line x1="50" y1="30" x2="70" y2="60" stroke="#c4b5fd" stroke-width="2"/>
+                                <line x1="30" y1="60" x2="20" y2="85" stroke="#c4b5fd" stroke-width="2"/>
+                                <line x1="30" y1="60" x2="40" y2="85" stroke="#c4b5fd" stroke-width="2"/>
+                                <line x1="70" y1="60" x2="60" y2="85" stroke="#c4b5fd" stroke-width="2"/>
+                                <line x1="70" y1="60" x2="80" y2="85" stroke="#c4b5fd" stroke-width="2"/>
+                                <circle cx="50" cy="30" r="4" fill="#7c3aed"/>
+                                <circle cx="30" cy="60" r="4" fill="#7c3aed"/>
+                                <circle cx="70" cy="60" r="4" fill="#7c3aed"/>
+                                <circle cx="20" cy="85" r="3" fill="#8b5cf6"/>
+                                <circle cx="40" cy="85" r="3" fill="#8b5cf6"/>
+                                <circle cx="60" cy="85" r="3" fill="#8b5cf6"/>
+                                <circle cx="80" cy="85" r="3" fill="#8b5cf6"/>
+                            </svg>
+                        </div>
+                        <p class="font-bold text-purple-700 text-sm">抽象拓展</p>
+                        <p class="text-xs text-gray-500">立体拓展</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 教学应用建议 -->
+            <section class="bg-gradient-to-r from-indigo-600 to-purple-700 rounded-2xl shadow-lg p-8 text-white">
+                <h3 class="text-2xl font-bold mb-6">教学应用建议</h3>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white/10 backdrop-blur rounded-lg p-5">
+                        <h4 class="font-bold text-lg mb-3">🎯 评价设计</h4>
+                        <ul class="space-y-2 text-indigo-100 text-sm">
+                            <li>• 设计分层评价标准，不仅关注答案正确性，更关注思维结构</li>
+                            <li>• 使用开放性试题，允许学生展现不同层次的思维</li>
+                            <li>• 避免仅用"采分点"计分，注重质的评价</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur rounded-lg p-5">
+                        <h4 class="font-bold text-lg mb-3">📈 教学进阶</h4>
+                        <ul class="space-y-2 text-indigo-100 text-sm">
+                            <li>• 前三个层次（P-U-M）注重基础知识的积累</li>
+                            <li>• 后两个层次（R-E）实现理论思维的飞跃</li>
+                            <li>• 通过脚手架设计，引导学生从量变到质变</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <footer class="bg-slate-800 text-slate-400 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="mb-2">SOLO分类理论 - Structure of the Observed Learning Outcome</p>
+            <p class="text-sm">Biggs, J.B. & Collis, K.F. (1982). Evaluating the Quality of Learning: The SOLO Taxonomy</p>
+        </div>
+    </footer>
+
+    <script>
+        // 标签切换
+        function switchTab(tabName) {
+            // 隐藏所有内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            // 显示选中内容
+            document.getElementById('content-' + tabName).classList.add('active');
+            
+            // 更新按钮样式
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                btn.classList.add('text-gray-500');
+            });
+            
+            document.getElementById('tab-' + tabName).classList.remove('text-gray-500');
+            document.getElementById('tab-' + tabName).classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+        }
+
+        // 金字塔层级选择
+        function selectLevel(level) {
+            // 移除所有active类
+            document.querySelectorAll('.pyramid-level').forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            // 添加active类到选中元素
+            document.querySelector(`[data-level="${level}"]`).classList.add('active');
+            
+            // 显示详细信息
+            const details = {
+                'P': {
+                    title: '前结构层次 (Prestructural)',
+                    color: 'gray',
+                    content: '学生无法理解问题，回答与问题无关或逻辑混乱。被原有认知干扰，给出错误答案。'
+                },
+                'U': {
+                    title: '单点结构层次 (Unistructural)',
+                    color: 'red',
+                    content: '学生只能联系单一事件，找到一个线索就立即下结论。只能使用一个相关信息点作答。'
+                },
+                'M': {
+                    title: '多点结构层次 (Multistructural)',
+                    color: 'orange',
+                    content: '学生能识别多个孤立信息点，但缺乏整合。知识碎片化，无法看到信息间的联系。'
+                },
+                'R': {
+                    title: '关联结构层次 (Relational)',
+                    color: 'blue',
+                    content: '学生能将多个信息整合成有机整体，形成系统理解。能够识别模式，解释各部分联系。'
+                },
+                'E': {
+                    title: '抽象拓展结构 (Extended Abstract)',
+                    color: 'purple',
+                    content: '学生能超越问题本身，进行抽象概括和理论提升。能迁移应用到新情境，产生新的问题或假设。'
+                }
+            };
+            
+            const detail = details[level];
+            const detailDiv = document.getElementById('level-detail');
+            detailDiv.innerHTML = `
+                <div class="fade-in">
+                    <h3 class="text-xl font-bold text-${detail.color}-800 mb-2">${detail.title}</h3>
+                    <p class="text-gray-700">${detail.content}</p>
+                    <div class="mt-3 flex gap-2">
+                        <span class="px-3 py-1 bg-${detail.color}-100 text-${detail.color}-800 rounded-full text-sm font-semibold">${level}水平</span>
+                        <span class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm">点击查看详细卡片</span>
+                    </div>
+                </div>
+            `;
+            detailDiv.className = `w-full mt-8 bg-${detail.color}-50 rounded-xl p-6 border-2 border-${detail.color}-200`;
+        }
+    </script>
+</body>
+</html>

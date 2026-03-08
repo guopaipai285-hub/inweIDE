@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<rect width="1920" height="1080" fill="#F5F5F5"/>
+<text x="960.0" y="90" text-anchor="middle" font-size="44" font-weight="800" fill="#1A1A2E">机器人设计风格情绪板 · 六维拆解框架</text>
+<text x="960.0" y="130" text-anchor="middle" font-size="22" font-style="italic" fill="#7F8C8D">ROBOT DESIGN MOOD BOARD · 6D FRAMEWORK</text>
+<rect x="1560" y="60" width="320" height="58" rx="14" ry="14" fill="#FFC107" opacity="0.92"/>
+<text x="1720.0" y="101" text-anchor="middle" font-size="18" font-weight="800" fill="#1A1A2E">💡 提示：先定氛围词，再选其他维度</text>
+<polygon points="960.00,420.00 1063.92,480.00 1063.92,600.00 960.00,660.00 856.08,600.00 856.08,480.00" fill="#0F3460" stroke="#E94560" stroke-width="10" opacity="0.92"/>
+<text x="960.0" y="534.0" text-anchor="middle" font-size="36" font-weight="900" fill="white">机器人</text>
+<text x="960.0" y="574.0" text-anchor="middle" font-size="26" font-weight="900" fill="#FFC107">核心</text>
+<line x1="300" y1="200" x2="833.77" y2="474.97" stroke="#E74C3C" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="833.77" cy="474.97" r="11" fill="#E74C3C" stroke="white" stroke-width="4"/>
+<rect x="150.0" y="40.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#E74C3C" stroke-width="7" opacity="0.96"/>
+<rect x="156.0" y="46.0" width="288" height="52" rx="10" ry="10" fill="#E74C3C" />
+<text x="300" y="78.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">形态 · FORM</text>
+<rect x="162.0" y="110.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="300" y="174.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="300" y="208.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="162.0" y="246.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="170.0" y="268.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="232.0" y="286.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">圆润</text>
+<rect x="306.0" y="268.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="368.0" y="286.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">方正</text>
+<rect x="170.0" y="304.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="232.0" y="322.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">流线</text>
+<rect x="306.0" y="304.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="368.0" y="322.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">几何</text>
+<rect x="170.0" y="340.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="232.0" y="358.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">有机</text>
+<rect x="306.0" y="340.0" width="124" height="26" rx="18" ry="18" fill="#E74C3C" opacity="0.14"/>
+<text x="368.0" y="358.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E74C3C">模块化</text>
+<line x1="1620" y1="190" x2="1085.45" y2="473.47" stroke="#9B59B6" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="1085.45" cy="473.47" r="11" fill="#9B59B6" stroke="white" stroke-width="4"/>
+<rect x="1470.0" y="30.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#9B59B6" stroke-width="7" opacity="0.96"/>
+<rect x="1476.0" y="36.0" width="288" height="52" rx="10" ry="10" fill="#9B59B6" />
+<text x="1620" y="68.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">结构 · STRUCTURE</text>
+<rect x="1482.0" y="100.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="1620" y="164.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="1620" y="198.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="1482.0" y="236.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="1490.0" y="258.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1552.0" y="276.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">关节暴露</text>
+<rect x="1626.0" y="258.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1688.0" y="276.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">一体化</text>
+<rect x="1490.0" y="294.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1552.0" y="312.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">分体式</text>
+<rect x="1626.0" y="294.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1688.0" y="312.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">框架感</text>
+<rect x="1490.0" y="330.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1552.0" y="348.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">内骨骼</text>
+<rect x="1626.0" y="330.0" width="124" height="26" rx="18" ry="18" fill="#9B59B6" opacity="0.14"/>
+<text x="1688.0" y="348.0" text-anchor="middle" font-size="13" font-weight="900" fill="#9B59B6">外装甲</text>
+<line x1="1700" y1="560" x2="1101.95" y2="543.84" stroke="#3498DB" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="1101.95" cy="543.84" r="11" fill="#3498DB" stroke="white" stroke-width="4"/>
+<rect x="1550.0" y="400.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#3498DB" stroke-width="7" opacity="0.96"/>
+<rect x="1556.0" y="406.0" width="288" height="52" rx="10" ry="10" fill="#3498DB" />
+<text x="1700" y="438.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">细节 · DETAILS</text>
+<rect x="1562.0" y="470.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="1700" y="534.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="1700" y="568.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="1562.0" y="606.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="1570.0" y="628.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1632.0" y="646.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">螺丝钉</text>
+<rect x="1706.0" y="628.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1768.0" y="646.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">散热孔</text>
+<rect x="1570.0" y="664.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1632.0" y="682.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">LED灯</text>
+<rect x="1706.0" y="664.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1768.0" y="682.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">液压管</text>
+<rect x="1570.0" y="700.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1632.0" y="718.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">接口</text>
+<rect x="1706.0" y="700.0" width="124" height="26" rx="18" ry="18" fill="#3498DB" opacity="0.14"/>
+<text x="1768.0" y="718.0" text-anchor="middle" font-size="13" font-weight="900" fill="#3498DB">铭牌</text>
+<line x1="1550" y1="900" x2="1081.22" y2="613.96" stroke="#1ABC9C" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="1081.22" cy="613.96" r="11" fill="#1ABC9C" stroke="white" stroke-width="4"/>
+<rect x="1400.0" y="740.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#1ABC9C" stroke-width="7" opacity="0.96"/>
+<rect x="1406.0" y="746.0" width="288" height="52" rx="10" ry="10" fill="#1ABC9C" />
+<text x="1550" y="778.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">材质 · MATERIAL</text>
+<rect x="1412.0" y="810.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="1550" y="874.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="1550" y="908.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="1412.0" y="946.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="1420.0" y="968.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1482.0" y="986.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">磨砂金属</text>
+<rect x="1556.0" y="968.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1618.0" y="986.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">亮面塑料</text>
+<rect x="1420.0" y="1004.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1482.0" y="1022.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">碳纤维</text>
+<rect x="1556.0" y="1004.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1618.0" y="1022.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">橡胶</text>
+<rect x="1420.0" y="1040.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1482.0" y="1058.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">玻璃</text>
+<rect x="1556.0" y="1040.0" width="124" height="26" rx="18" ry="18" fill="#1ABC9C" opacity="0.14"/>
+<text x="1618.0" y="1058.0" text-anchor="middle" font-size="13" font-weight="900" fill="#1ABC9C">织物</text>
+<line x1="360" y1="900" x2="838.24" y2="613.06" stroke="#F39C12" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="838.24" cy="613.06" r="11" fill="#F39C12" stroke="white" stroke-width="4"/>
+<rect x="210.0" y="740.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#F39C12" stroke-width="7" opacity="0.96"/>
+<rect x="216.0" y="746.0" width="288" height="52" rx="10" ry="10" fill="#F39C12" />
+<text x="360" y="778.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">配色 · COLOR</text>
+<rect x="222.0" y="810.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="360" y="874.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="360" y="908.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="222.0" y="946.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="230.0" y="968.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="292.0" y="986.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">白+橙</text>
+<rect x="366.0" y="968.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="428.0" y="986.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">黑+红</text>
+<rect x="230.0" y="1004.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="292.0" y="1022.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">银+蓝</text>
+<rect x="366.0" y="1004.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="428.0" y="1022.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">灰+黄</text>
+<rect x="230.0" y="1040.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="292.0" y="1058.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">全黑</text>
+<rect x="366.0" y="1040.0" width="124" height="26" rx="18" ry="18" fill="#F39C12" opacity="0.14"/>
+<text x="428.0" y="1058.0" text-anchor="middle" font-size="13" font-weight="900" fill="#F39C12">高对比</text>
+<line x1="200" y1="560" x2="818.05" y2="543.74" stroke="#E67E22" stroke-width="7" stroke-dasharray="12 12" opacity="0.6"/>
+<circle cx="818.05" cy="543.74" r="11" fill="#E67E22" stroke="white" stroke-width="4"/>
+<rect x="50.0" y="400.0" width="300" height="320" rx="16" ry="16" fill="white" stroke="#E67E22" stroke-width="7" opacity="0.96"/>
+<rect x="56.0" y="406.0" width="288" height="52" rx="10" ry="10" fill="#E67E22" />
+<text x="200" y="438.0" text-anchor="middle" font-size="18" font-weight="900" fill="white">氛围词 · MOOD</text>
+<rect x="62.0" y="470.0" width="276" height="120" rx="14" ry="14" fill="#34495E" opacity="0.18" stroke="#7F8C8D" stroke-width="4" stroke-dasharray="10 10"/>
+<text x="200" y="534.0" text-anchor="middle" font-size="44" opacity="0.35">📷</text>
+<text x="200" y="568.0" text-anchor="middle" font-size="14" font-weight="700" fill="#7F8C8D" opacity="0.8">把参考图放这里</text>
+<rect x="62.0" y="606.0" width="276" height="116" rx="14" ry="14" fill="#F8F9FA" stroke="#E0E0E0" stroke-width="3" />
+<rect x="70.0" y="628.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="132.0" y="646.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">友好亲和</text>
+<rect x="206.0" y="628.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="268.0" y="646.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">硬核科技</text>
+<rect x="70.0" y="664.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="132.0" y="682.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">复古未来</text>
+<rect x="206.0" y="664.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="268.0" y="682.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">极简冷淡</text>
+<rect x="70.0" y="700.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="132.0" y="718.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">赛博朋克</text>
+<rect x="206.0" y="700.0" width="124" height="26" rx="18" ry="18" fill="#E67E22" opacity="0.14"/>
+<text x="268.0" y="718.0" text-anchor="middle" font-size="13" font-weight="900" fill="#E67E22">工业机能</text>
+<text x="40" y="1056" font-size="16" font-weight="800" fill="#1A1A2E">步骤：①选氛围词  ②六维各选1-2个  ③搜集参考图  ④检查是否统一  ⑤输出情绪板</text>
+</svg>

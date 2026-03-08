@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <g fill="none" stroke="#111827" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Body -->
+    <rect x="300" y="170" width="360" height="200" rx="22"/>
+    <!-- Top cover -->
+    <rect x="320" y="150" width="320" height="60" rx="16"/>
+    <!-- Output shaft -->
+    <circle cx="570" cy="180" r="28"/>
+    <circle cx="570" cy="180" r="10" stroke-width="4"/>
+    <!-- Horn -->
+    <line x1="520" y1="180" x2="620" y2="180"/>
+    <line x1="570" y1="130" x2="570" y2="230"/>
+    <!-- Mounting ears -->
+    <rect x="250" y="215" width="80" height="110" rx="18"/>
+    <rect x="630" y="215" width="80" height="110" rx="18"/>
+    <circle cx="290" cy="240" r="10" stroke-width="4"/>
+    <circle cx="670" cy="240" r="10" stroke-width="4"/>
+    <circle cx="290" cy="300" r="10" stroke-width="4"/>
+    <circle cx="670" cy="300" r="10" stroke-width="4"/>
+    <!-- Cable -->
+    <path d="M350 370 C330 420, 320 450, 360 470 C430 505, 540 500, 610 470" stroke="#111827"/>
+    <path d="M350 370 C330 420, 320 450, 360 470" stroke="#ef4444" stroke-width="4"/>
+    <path d="M350 370 C420 440, 520 445, 610 470" stroke="#3b82f6" stroke-width="4"/>
+    <path d="M350 370 C390 510, 520 520, 610 470" stroke="#111827" stroke-width="4"/>
+  </g>
+  <g fill="#111827" font-family="Arial, sans-serif" font-size="20" font-weight="800">
+    <text x="40" y="70">舵机 · 外观示意图</text>
+    <text x="40" y="105" fill="#6b7280" font-size="16">用于课堂：认识“外壳、输出轴、舵盘、固定耳、信号线”</text>
+  </g>
+</svg>
+

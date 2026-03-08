@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <g fill="#111827" font-family="Arial, sans-serif" font-size="20" font-weight="800">
+    <text x="40" y="70">六足机器人 · 单腿结构（示意）</text>
+    <text x="40" y="105" fill="#6b7280" font-size="16">用于课堂：理解“基节/股节/胫节 + 关节舵机（可能是2或3个）”</text>
+  </g>
+
+  <g fill="none" stroke="#111827" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- body mount -->
+    <rect x="140" y="220" width="120" height="90" rx="18"/>
+    <text x="150" y="210" fill="#111827" font-size="14" font-weight="800">机身固定座</text>
+
+    <!-- servo 1 (hip/coxa) -->
+    <rect x="270" y="240" width="90" height="70" rx="12" fill="#0f172a" stroke="#111827"/>
+    <text x="270" y="330" fill="#111827" font-size="14" font-weight="800">舵机①（基节）</text>
+
+    <!-- coxa segment -->
+    <line x1="360" y1="275" x2="460" y2="255" stroke="#22d3ee" stroke-width="10"/>
+    <circle cx="360" cy="275" r="10" fill="#22d3ee" stroke="#111827"/>
+    <circle cx="460" cy="255" r="10" fill="#22d3ee" stroke="#111827"/>
+    <text x="395" y="240" fill="#0891b2" font-size="14" font-weight="900">基节（Coxa）</text>
+
+    <!-- servo 2 (femur) -->
+    <rect x="470" y="230" width="90" height="70" rx="12" fill="#0f172a" stroke="#111827"/>
+    <text x="470" y="330" fill="#111827" font-size="14" font-weight="800">舵机②（股节）</text>
+
+    <!-- femur segment -->
+    <line x1="560" y1="265" x2="690" y2="315" stroke="#a78bfa" stroke-width="10"/>
+    <circle cx="560" cy="265" r="10" fill="#a78bfa" stroke="#111827"/>
+    <circle cx="690" cy="315" r="10" fill="#a78bfa" stroke="#111827"/>
+    <text x="590" y="255" fill="#6d28d9" font-size="14" font-weight="900">股节（Femur）</text>
+
+    <!-- optional servo 3 (tibia) hint -->
+    <rect x="700" y="300" width="90" height="70" rx="12" fill="#0f172a" stroke="#111827" opacity="0.5"/>
+    <text x="700" y="395" fill="#111827" font-size="14" font-weight="800" opacity="0.8">（可选）舵机③</text>
+
+    <!-- tibia segment -->
+    <line x1="690" y1="315" x2="820" y2="355" stroke="#fbbf24" stroke-width="10"/>
+    <circle cx="820" cy="355" r="10" fill="#fbbf24" stroke="#111827"/>
+    <text x="720" y="295" fill="#b45309" font-size="14" font-weight="900">胫节（Tibia）</text>
+
+    <!-- foot -->
+    <circle cx="840" cy="380" r="16" fill="#111827"/>
+    <text x="812" y="420" fill="#111827" font-size="14" font-weight="800">脚垫/脚尖</text>
+  </g>
+</svg>
+

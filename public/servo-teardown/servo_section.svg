@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <g font-family="Arial, sans-serif" font-size="20" font-weight="800" fill="#111827">
+    <text x="40" y="70">舵机 · 剖面图（示意）</text>
+    <text x="40" y="105" fill="#6b7280" font-size="16">用于课堂：理解“电机 → 齿轮减速 → 输出轴”和“位置反馈（电位器）”</text>
+  </g>
+
+  <g fill="none" stroke="#111827" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Case outline -->
+    <rect x="240" y="150" width="480" height="280" rx="28"/>
+    <rect x="270" y="130" width="300" height="70" rx="16"/>
+
+    <!-- Gear box (simplified) -->
+    <circle cx="520" cy="210" r="46" fill="#e0f2fe" stroke="#0284c7"/>
+    <circle cx="520" cy="210" r="16" stroke="#0284c7" stroke-width="4"/>
+    <circle cx="440" cy="255" r="34" fill="#e0f2fe" stroke="#0284c7"/>
+    <circle cx="440" cy="255" r="12" stroke="#0284c7" stroke-width="4"/>
+    <circle cx="585" cy="265" r="28" fill="#e0f2fe" stroke="#0284c7"/>
+    <circle cx="585" cy="265" r="10" stroke="#0284c7" stroke-width="4"/>
+
+    <!-- Output shaft -->
+    <line x1="520" y1="120" x2="520" y2="220" stroke="#111827"/>
+    <circle cx="520" cy="140" r="10" stroke-width="4"/>
+
+    <!-- Motor -->
+    <rect x="290" y="300" width="210" height="95" rx="16" fill="#d1fae5" stroke="#065f46"/>
+    <text x="305" y="355" fill="#065f46" font-family="Arial, sans-serif" font-size="16" font-weight="800">直流电机</text>
+
+    <!-- PCB -->
+    <rect x="520" y="300" width="180" height="95" rx="16" fill="#e0e7ff" stroke="#3730a3"/>
+    <text x="538" y="355" fill="#3730a3" font-family="Arial, sans-serif" font-size="16" font-weight="800">控制板</text>
+
+    <!-- Potentiometer -->
+    <circle cx="690" cy="255" r="40" fill="#fef3c7" stroke="#92400e"/>
+    <text x="660" y="260" fill="#92400e" font-family="Arial, sans-serif" font-size="14" font-weight="900">电位器</text>
+
+    <!-- Signal wire -->
+    <path d="M260 430 C240 470, 300 500, 400 500 C520 500, 650 480, 730 455" stroke="#111827"/>
+    <path d="M260 430 C240 470, 300 500, 400 500" stroke="#ef4444" stroke-width="4"/>
+    <path d="M260 430 C420 470, 560 470, 730 455" stroke="#3b82f6" stroke-width="4"/>
+    <path d="M260 430 C380 520, 550 520, 730 455" stroke="#111827" stroke-width="4"/>
+  </g>
+</svg>
+
