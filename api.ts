@@ -1,24 +1,17 @@
-type IDEChatRole = 'ai' | 'user';
-
-type IDEChatMessage = {
-  role: IDEChatRole;
-  text: string;
-};
+import { IDEChatMessage, IDEStage } from './types';
 
 type BackendChatMessage = {
   role: 'system' | 'user' | 'assistant';
   content: string;
 };
 
-type ChatStage = 'brainstorm' | 'modeling' | 'engineering' | 'simulation';
-
 export type IDETelemetryPayload = {
-  currentStage: ChatStage;
+  currentStage: IDEStage;
   designGenerated: boolean;
   isRunning: boolean;
-  brainstormChats: Array<{ role: 'ai' | 'user'; text: string }>;
-  modelingMessages: Array<{ role: 'ai' | 'user'; text: string }>;
-  engineeringMessages: Array<{ role: 'ai' | 'user'; text: string }>;
+  brainstormChats: IDEChatMessage[];
+  modelingMessages: IDEChatMessage[];
+  engineeringMessages: IDEChatMessage[];
   updatedAt: number;
 };
 
@@ -36,44 +29,61 @@ async function parseApiPayload(response: Response) {
   return payload;
 }
 
-function toBackendMessages(messages: IDEChatMessage[]): BackendChatMessage[] {
-  return messages.map((message) => ({
-    role: message.role === 'ai' ? 'assistant' : 'user',
-    content: message.text,
-  }));
-}
-
 export async function requestIDETextChat(options: {
   projectId: string;
-  stage: ChatStage;
+  stage: IDEStage;
   messages: IDEChatMessage[];
   model?: string;
   systemPrompt?: string;
 }) {
-  const response = await fetch(`${getApiBaseUrl()}/api/ai/text/chat`, {
+  // 构建通义千问消息格式
+  const qwenMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
+
+  // 添加系统提示
+  if (options.systemPrompt) {
+    qwenMessages.push({
+      role: 'system',
+      content: options.systemPrompt
+    });
+  }
+
+  // 转换消息格式
+  options.messages.forEach(msg => {
+    qwenMessages.push({
+      role: msg.role === 'ai' ? 'assistant' : 'user',
+      content: msg.text
+    });
+  });
+
+  // 调用通义千问 API
+  const response = await fetch('/api/qwen-chat', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      projectId: options.projectId,
-      stage: options.stage,
-      model: options.model,
-      systemPrompt: options.systemPrompt,
-      messages: toBackendMessages(options.messages),
+      messages: qwenMessages,
+      model: options.model || 'qwen-plus',
+      temperature: 0.7,
+      stream: false
     }),
   });
 
-  const payload = await parseApiPayload(response);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: '未知错误' }));
+    throw new Error(`请求失败：${error.error || `HTTP ${response.status}`}`);
+  }
 
-  const text = payload?.data?.text ?? payload?.text;
+  const data = await response.json();
+  const text = data?.output?.choices?.[0]?.message?.content;
+
   if (!text || typeof text !== 'string') {
     throw new Error('AI 响应格式异常');
   }
 
   return {
     text,
-    model: payload?.data?.model ?? payload?.model,
+    model: data?.model || options.model || 'qwen-plus',
   };
 }
 

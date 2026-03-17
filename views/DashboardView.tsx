@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { IMAGES, PROJECTS } from '../constants';
-import { IDEProjectTelemetry, IDEStage, IDEProgressStore, LearningProgressStore, SubmissionsStore, User, WeekNumber } from '../types';
+import { IMAGES, PROJECTS, DEFAULT_PROJECT_ID } from '../constants';
+import { IDEProjectTelemetry, IDEStage, IDEProgressStore, LearningProgressStore, SubmissionsStore, User, UserRole, WeekNumber } from '../types';
+import { AbilityScoreSection } from '../components/AbilityScoreSection';
 
 const PLATFORM_BADGES: { id: string; icon: string; label: string; hint: string }[] = [
   { id: 'starter', icon: 'school', label: '平台启航', hint: '完成首次学习记录' },
@@ -16,7 +17,8 @@ export const DashboardView: React.FC<{
   progressStore: LearningProgressStore;
   ideStore: IDEProgressStore;
   submissionsStore: SubmissionsStore;
-}> = ({ user, completedWeeks, progressStore, ideStore, submissionsStore }) => {
+  setView?: (view: import('../types').ViewState) => void;
+}> = ({ user, completedWeeks, progressStore, ideStore, submissionsStore, setView }) => {
   const currentLevel = 3;
   const stageIndex: Record<IDEStage, number> = {
     brainstorm: 0,
@@ -58,10 +60,22 @@ export const DashboardView: React.FC<{
     return '模拟运行';
   };
 
-  const hexProjectId = '2';
+  const hexProjectId = DEFAULT_PROJECT_ID;
+
+  // 缓存课程完成数量计算
+  const hexLessonCompletedCount = useMemo(() => {
+    return getLessonCompletedCount(hexProjectId);
+  }, [progressStore, hexProjectId]);
+
+  const hexLessonPercent = useMemo(() => {
+    return Math.round((hexLessonCompletedCount / 20) * 100);
+  }, [hexLessonCompletedCount]);
+
+  // 缓存 IDE 进度计算
   const hexTelemetry = ideStore.projects[hexProjectId];
-  const hexIdePercent = computeIdePercent(hexTelemetry);
-  const hexLessonPercent = getLessonPercent(hexProjectId);
+  const hexIdePercent = useMemo(() => {
+    return computeIdePercent(hexTelemetry);
+  }, [hexTelemetry]);
 
   const activeProjects = PROJECTS.filter((p) => p.status === '进行中').map((p) => {
     const isHex = p.id === hexProjectId;
@@ -96,47 +110,52 @@ export const DashboardView: React.FC<{
 
   const SOLO_LABELS = ['前结构', '单点结构', '多点结构', '关联结构', '拓展抽象'] as const;
 
-  const projectSubmissions = submissionsStore.projects[hexProjectId] ?? {};
-  const byPrefix = (prefix: string) =>
-    Object.entries(projectSubmissions)
-      .filter(([k, v]) => k.startsWith(prefix) && String(v).trim())
-      .map(([, v]) => String(v))
+  // 缓存 SOLO 维度计算
+  const dims = useMemo(() => {
+    const projectSubmissions = submissionsStore.projects[hexProjectId] ?? {};
+    const byPrefix = (prefix: string) =>
+      Object.entries(projectSubmissions)
+        .filter(([k, v]) => k.startsWith(prefix) && String(v).trim())
+        .map(([, v]) => String(v))
+        .join('\n');
+    const byKey = (key: string) => String(projectSubmissions[key] ?? '');
+
+    const ideText = [
+      ...(hexTelemetry?.brainstormChats ?? []),
+      ...(hexTelemetry?.modelingMessages ?? []),
+      ...(hexTelemetry?.engineeringMessages ?? []),
+    ]
+      .filter((m) => m.role === 'user')
+      .map((m) => m.text)
       .join('\n');
-  const byKey = (key: string) => String(projectSubmissions[key] ?? '');
 
-  const ideText = [
-    ...(hexTelemetry?.brainstormChats ?? []),
-    ...(hexTelemetry?.modelingMessages ?? []),
-    ...(hexTelemetry?.engineeringMessages ?? []),
-  ]
-    .filter((m) => m.role === 'user')
-    .map((m) => m.text)
-    .join('\n');
+    return [
+      {
+        id: 'mech',
+        label: '机械理解',
+        text: `${byPrefix('2.1.')}\n${byPrefix('2.2.')}\n${byPrefix('2.3.')}\n${byKey('2.4.pwm_task')}`,
+      },
+      { id: 'expr', label: '工程表达', text: `${byKey('2.4.sop_task') || byKey('2.5.sop_task')}` },
+      { id: 'code', label: '编程思维', text: `${byPrefix('1.2.')}\n${ideText}` },
+      { id: 'reflect', label: '复盘反思', text: `${byPrefix('1.1.')}\n${byPrefix('1.3.')}` },
+      { id: 'collab', label: '协作沟通', text: `${byPrefix('1.4.')}` },
+    ].map((d) => {
+      const rawLevel = soloLevelFromText(d.text);
+      const simulatedBaseline: Record<string, number> = {
+        mech: 3,
+        expr: 3,
+        code: 3,
+        reflect: 2,
+        collab: 2,
+      };
+      const level = Math.max(rawLevel, simulatedBaseline[d.id] ?? 2);
+      return { ...d, level, labelText: SOLO_LABELS[level] };
+    });
+  }, [submissionsStore, hexProjectId, hexTelemetry]);
 
-  const dims = [
-    {
-      id: 'mech',
-      label: '机械理解',
-      text: `${byPrefix('2.1.')}\n${byPrefix('2.2.')}\n${byPrefix('2.3.')}\n${byKey('2.4.pwm_task')}`,
-    },
-    { id: 'expr', label: '工程表达', text: `${byKey('2.4.sop_task') || byKey('2.5.sop_task')}` },
-    { id: 'code', label: '编程思维', text: `${byPrefix('1.2.')}\n${ideText}` },
-    { id: 'reflect', label: '复盘反思', text: `${byPrefix('1.1.')}\n${byPrefix('1.3.')}` },
-    { id: 'collab', label: '协作沟通', text: `${byPrefix('1.4.')}` },
-  ].map((d) => {
-    const rawLevel = soloLevelFromText(d.text);
-    const simulatedBaseline: Record<string, number> = {
-      mech: 3,
-      expr: 3,
-      code: 3,
-      reflect: 2,
-      collab: 2,
-    };
-    const level = Math.max(rawLevel, simulatedBaseline[d.id] ?? 2);
-    return { ...d, level, labelText: SOLO_LABELS[level] };
-  });
-
-  const avgSoloLevel = Math.max(0, Math.min(4, Math.round(dims.reduce((s, d) => s + d.level, 0) / Math.max(1, dims.length))));
+  const avgSoloLevel = useMemo(() => {
+    return Math.max(0, Math.min(4, Math.round(dims.reduce((s, d) => s + d.level, 0) / Math.max(1, dims.length))));
+  }, [dims]);
   const simulatedStreakDays = 10;
   const badgeUnlocked: Record<string, boolean> = {
     starter: user.points > 0,
@@ -302,6 +321,15 @@ export const DashboardView: React.FC<{
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
         <header className="mb-8 flex items-center justify-between">
              <h2 className="text-2xl font-black tracking-tight text-text-main">评估仪表盘</h2>
+             {user.role === '教师' && setView && (
+               <button
+                 onClick={() => setView('course_editor')}
+                 className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm"
+               >
+                 <span className="material-symbols-outlined text-base">edit_note</span>
+                 课程管理
+               </button>
+             )}
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-10">
@@ -333,6 +361,24 @@ export const DashboardView: React.FC<{
                             <span className="block text-lg font-bold text-primary">{user.points}</span>
                             <span className="text-[10px] text-text-sub font-bold uppercase tracking-wider">积分</span>
                         </div>
+                        {user.role === UserRole.TEACHER && (
+                          <>
+                            <div className="w-px h-full bg-slate-100"></div>
+                            <div>
+                              <span className="block text-lg font-bold text-primary">{user.coursesCreated || 0}</span>
+                              <span className="text-[10px] text-text-sub font-bold uppercase tracking-wider">课程</span>
+                            </div>
+                          </>
+                        )}
+                        {user.role === UserRole.STUDENT && (
+                          <>
+                            <div className="w-px h-full bg-slate-100"></div>
+                            <div>
+                              <span className="block text-lg font-bold text-primary">{user.coursesEnrolled || 0}</span>
+                              <span className="text-[10px] text-text-sub font-bold uppercase tracking-wider">选课</span>
+                            </div>
+                          </>
+                        )}
                     </div>
                 </div>
             </div>
@@ -619,6 +665,11 @@ export const DashboardView: React.FC<{
                 <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">
                   课堂建议：每次提交按“结论 → 证据 → 因果解释 → 可迁移场景”写 4 句，最容易从 L2 升到 L3/L4。
                 </div>
+            </div>
+
+            {/* Backend Ability Score Section - 后端能力评分系统（新增，不影响现有 SOLO 评分） */}
+            <div className="lg:col-span-12">
+                <AbilityScoreSection userId={user.id} currentProjectId={hexProjectId} />
             </div>
 
             {/* NEW: Active Projects Section */}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { IMAGES } from '../constants';
 import { Background3D } from '../components/Background3D';
@@ -6,6 +6,7 @@ import { ParticleCursor } from '../components/ParticleCursor';
 import { SyncStatusBadge, type SyncStatus } from '../components/SyncStatusBadge';
 import { IDEProjectTelemetry, IDEProgressStore, IDEStage } from '../types';
 import { fetchIdeProgress, requestIDETextChat, saveIdeProgress } from '../api';
+import { useIDESync } from './ide/hooks/useIDESync';
 
 // 定义项目阶段
 type ProjectStage = IDEStage;
@@ -55,56 +56,62 @@ export const IDEView: React.FC<{
 
     const [inputMsg, setInputMsg] = useState('');
     const [isAskingAI, setIsAskingAI] = useState(false);
-    const [telemetrySyncStatus, setTelemetrySyncStatus] = useState<SyncStatus>('idle');
     const chatEndRef = useRef<HTMLDivElement>(null);
     const engineeringChatEndRef = useRef<HTMLDivElement>(null);
     const modelingChatEndRef = useRef<HTMLDivElement>(null);
-    const syncReadyRef = useRef(false);
-    const lastSyncHashRef = useRef('');
 
+    // 使用自定义 hook 处理同步
+    const { syncStatus: telemetrySyncStatus } = useIDESync(userId, projectIdSafe, ideStore, setIdeStore);
+
+    // 从 ideStore 中获取项目数据
+    const projectData = ideStore.projects[projectIdSafe] ?? {
+        currentStage: 'brainstorm',
+        designGenerated: false,
+        isRunning: false,
+        brainstormChats: [
+            { role: 'ai', text: '已为你创建新项目。你的目标是制作一个"六足机器人"。' },
+            { role: 'ai', text: '有什么想法吗？我可以帮你生成步态算法或者寻找仿生灵感。' }
+        ],
+        modelingMessages: [],
+        engineeringMessages: [
+            { role: 'ai', text: '嗨！我是你的 AI 助手。六足机器人的逆运动学（IK）有点复杂，遇到困难随时问我！' }
+        ],
+        updatedAt: Date.now()
+    };
+
+    // 同步本地状态与 ideStore
     useEffect(() => {
-        let cancelled = false;
-        syncReadyRef.current = false;
+        setCurrentStage(projectData.currentStage);
+        setDesignGenerated(Boolean(projectData.designGenerated));
+        setIsRunning(Boolean(projectData.isRunning));
 
-        const loadRemoteTelemetry = async () => {
-            setTelemetrySyncStatus('syncing');
-            try {
-                const remote = await fetchIdeProgress(userId, projectIdSafe);
-                if (cancelled || !remote) return;
+        if (Array.isArray(projectData.brainstormChats) && projectData.brainstormChats.length > 0) {
+            setBrainstormChats(projectData.brainstormChats);
+        }
 
-                setCurrentStage(remote.currentStage);
-                setDesignGenerated(Boolean(remote.designGenerated));
-                setIsRunning(Boolean(remote.isRunning));
+        if (Array.isArray(projectData.modelingMessages) && projectData.modelingMessages.length > 0) {
+            setModelingMessages(projectData.modelingMessages);
+        }
 
-                if (Array.isArray(remote.brainstormChats) && remote.brainstormChats.length > 0) {
-                    setBrainstormChats(remote.brainstormChats);
-                }
+        if (Array.isArray(projectData.engineeringMessages) && projectData.engineeringMessages.length > 0) {
+            setChatMessages(projectData.engineeringMessages);
+        }
+    }, [projectData]);
 
-                if (Array.isArray(remote.modelingMessages) && remote.modelingMessages.length > 0) {
-                    setModelingMessages(remote.modelingMessages);
-                }
-
-                if (Array.isArray(remote.engineeringMessages) && remote.engineeringMessages.length > 0) {
-                    setChatMessages(remote.engineeringMessages);
-                }
-                setTelemetrySyncStatus('synced');
-            } catch {
-                if (!cancelled) {
-                    setTelemetrySyncStatus('offline');
+    // 更新 ideStore 的辅助函数
+    const updateProjectData = useCallback((updates: Partial<IDEProjectTelemetry>) => {
+        setIdeStore(prev => ({
+            ...prev,
+            projects: {
+                ...prev.projects,
+                [projectIdSafe]: {
+                    ...projectData,
+                    ...updates,
+                    updatedAt: Date.now()
                 }
             }
-
-            if (!cancelled) {
-                syncReadyRef.current = true;
-            }
-        };
-
-        void loadRemoteTelemetry();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [projectIdSafe, userId]);
+        }));
+    }, [projectIdSafe, projectData, setIdeStore]);
 
     // Initialize Modeling Chat when entering stage
     useEffect(() => {
@@ -125,48 +132,17 @@ export const IDEView: React.FC<{
     }, [chatMessages, isChatOpen, currentStage, modelingMessages, brainstormChats]);
 
     // Persist IDE telemetry for dashboard evaluation/progress sync
+    // 当状态变化时更新 ideStore
     useEffect(() => {
-        const next: IDEProjectTelemetry = {
+        updateProjectData({
             currentStage,
             designGenerated,
             isRunning,
             brainstormChats: brainstormChats.map(({ role, text }) => ({ role, text })),
             modelingMessages: modelingMessages.map(({ role, text }) => ({ role, text })),
             engineeringMessages: chatMessages.map(({ role, text }) => ({ role, text })),
-            updatedAt: Date.now(),
-        };
-        setIdeStore((prev) => ({
-            ...prev,
-            projects: {
-                ...prev.projects,
-                [projectIdSafe]: next,
-            },
-        }));
-
-        if (!syncReadyRef.current) {
-            return;
-        }
-
-        const hash = JSON.stringify(next);
-        if (hash === lastSyncHashRef.current) {
-            return;
-        }
-        lastSyncHashRef.current = hash;
-
-        const timer = window.setTimeout(() => {
-            void (async () => {
-                setTelemetrySyncStatus('syncing');
-                try {
-                    await saveIdeProgress(userId, projectIdSafe, next);
-                    setTelemetrySyncStatus('synced');
-                } catch {
-                    setTelemetrySyncStatus('offline');
-                }
-            })();
-        }, 400);
-
-        return () => window.clearTimeout(timer);
-    }, [projectIdSafe, currentStage, designGenerated, isRunning, brainstormChats, modelingMessages, chatMessages, setIdeStore, userId]);
+        });
+    }, [currentStage, designGenerated, isRunning, brainstormChats, modelingMessages, chatMessages]);
 
     const handleSendMessage = async (target: 'global' | 'engineering' | 'modeling' = 'global') => {
         if (!inputMsg.trim()) return;

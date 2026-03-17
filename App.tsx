@@ -1,18 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Preloader } from './components/Preloader';
-import { WastelandLandingView } from './views/WastelandLandingView';
-import { LibraryView } from './views/LibraryView';
-import { IDEView } from './views/IDEView';
-import { DashboardView } from './views/DashboardView';
-import { ProjectDetailView } from './views/ProjectDetailView';
-import { SOLOTheoryView } from './views/SOLOTheoryView';
-import { CampusCourseView } from './views/CampusCourseView';
+import { ViewLoader } from './components/ViewLoader';
+
+// 动态导入所有视图
+const WastelandLandingView = lazy(() => import('./views/WastelandLandingView').then(m => ({ default: m.WastelandLandingView })));
+const LibraryView = lazy(() => import('./views/LibraryView').then(m => ({ default: m.LibraryView })));
+const IDEView = lazy(() => import('./views/IDEView').then(m => ({ default: m.IDEView })));
+const DashboardView = lazy(() => import('./views/DashboardView').then(m => ({ default: m.DashboardView })));
+const ProjectDetailView = lazy(() => import('./views/ProjectDetailView').then(m => ({ default: m.ProjectDetailView })));
+const SOLOTheoryView = lazy(() => import('./views/SOLOTheoryView').then(m => ({ default: m.SOLOTheoryView })));
+const CampusCourseView = lazy(() => import('./views/CampusCourseView').then(m => ({ default: m.CampusCourseView })));
+const CourseEditorView = lazy(() => import('./views/CourseEditorView').then(m => ({ default: m.CourseEditorView })));
+const CategoryManagementView = lazy(() => import('./views/CategoryManagementView').then(m => ({ default: m.CategoryManagementView })));
+const CourseCreatorView = lazy(() => import('./views/CourseCreatorView').then(m => ({ default: m.CourseCreatorView })));
+const SystemConfigView = lazy(() => import('./views/SystemConfigView'));
+
 import { IDEProgressStore, LearningProgressStore, SubmissionsStore, User, ViewState, WeekNumber } from './types';
-import { PROJECTS } from './constants';
+import { PROJECTS, DEFAULT_PROJECT_ID, PROJECT_IDS } from './constants';
 import { readJson, useLocalStorageState } from './storage';
 import { fetchIdeProgress, fetchProjectProgress, fetchProjectSubmissions } from './api';
 import { RegistrationModal } from './components/RegistrationModal';
+import { LogoutConfirmModal } from './components/LogoutConfirmModal';
+import { DEFAULT_CATEGORIES } from './utils/categoryMigration';
+import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
@@ -20,11 +31,26 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<ViewState>('landing');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [user, setUser] = useLocalStorageState<User | null>('futureide_user_v1', null);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  // 使用动态存储键，优先使用 v2
+  const storageKey = getUserStorageKey();
+  const [user, setUser] = useLocalStorageState<User | null>(storageKey, null);
+
   const [progressStore, setProgressStore] = useLocalStorageState<LearningProgressStore>('futureide_progress_v1', { projects: {} });
   const [submissionsStore, setSubmissionsStore] = useLocalStorageState<SubmissionsStore>('futureide_submissions_v1', { projects: {} });
   const [ideStore, setIdeStore] = useLocalStorageState<IDEProgressStore>('futureide_ide_progress_v1', { projects: {} });
   const isDev = import.meta.env.DEV;
+
+  // 数据迁移逻辑
+  useEffect(() => {
+    const migratedUser = migrateUserData();
+    if (migratedUser && !user) {
+      setUser(migratedUser);
+      // 迁移课程数据
+      migrateCourseData(migratedUser.id);
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -35,32 +61,33 @@ const App: React.FC = () => {
       const userId = user.studentId || 'STU-0001';
 
       try {
-        const remoteProgress = await fetchProjectProgress(userId, '2');
+        const remoteProgress = await fetchProjectProgress(userId, DEFAULT_PROJECT_ID);
         if (!cancelled) {
           setProgressStore((prev) => {
             const next = {
               ...prev,
               projects: {
                 ...prev.projects,
-                '2': remoteProgress as LearningProgressStore['projects'][string],
+                [DEFAULT_PROJECT_ID]: remoteProgress as LearningProgressStore['projects'][string],
               },
             };
             return next;
           });
         }
-      } catch {
+      } catch (error) {
+        console.error('同步进度失败:', error);
       }
 
       try {
-        const remoteSubmissions = await fetchProjectSubmissions(userId, '2');
+        const remoteSubmissions = await fetchProjectSubmissions(userId, DEFAULT_PROJECT_ID);
         if (!cancelled) {
           setSubmissionsStore((prev) => {
-            const existing = prev.projects['2'] ?? {};
+            const existing = prev.projects[DEFAULT_PROJECT_ID] ?? {};
             return {
               ...prev,
               projects: {
                 ...prev.projects,
-                '2': {
+                [DEFAULT_PROJECT_ID]: {
                   ...existing,
                   ...remoteSubmissions,
                 },
@@ -68,21 +95,23 @@ const App: React.FC = () => {
             };
           });
         }
-      } catch {
+      } catch (error) {
+        console.error('同步提交记录失败:', error);
       }
 
       try {
-        const remoteIde = await fetchIdeProgress(userId, '2');
+        const remoteIde = await fetchIdeProgress(userId, DEFAULT_PROJECT_ID);
         if (!cancelled && remoteIde) {
           setIdeStore((prev) => ({
             ...prev,
             projects: {
               ...prev.projects,
-              '2': remoteIde,
+              [DEFAULT_PROJECT_ID]: remoteIde,
             },
           }));
         }
-      } catch {
+      } catch (error) {
+        console.error('同步 IDE 进度失败:', error);
       }
     };
 
@@ -112,9 +141,23 @@ const App: React.FC = () => {
     return () => window.removeEventListener('open_solo_theory', handler as EventListener);
   }, []);
 
+  // 初始化分类数据
+  useEffect(() => {
+    const stored = localStorage.getItem('futureide_categories_v1');
+    if (!stored) {
+      const categoryStore = {
+        categories: {} as Record<string, any>
+      };
+      DEFAULT_CATEGORIES.forEach(cat => {
+        categoryStore.categories[cat.id] = cat;
+      });
+      localStorage.setItem('futureide_categories_v1', JSON.stringify(categoryStore));
+    }
+  }, []);
+
   const handleExportLocalData = () => {
     const payload = {
-      user: readJson<User | null>('futureide_user_v1', null),
+      user: readJson<User | null>(storageKey, null),
       submissions: readJson<SubmissionsStore>('futureide_submissions_v1', { projects: {} }),
       progress: readJson<LearningProgressStore>('futureide_progress_v1', { projects: {} }),
       ide: readJson<IDEProgressStore>('futureide_ide_progress_v1', { projects: {} }),
@@ -137,12 +180,33 @@ const App: React.FC = () => {
 
   const handleSelectProject = (id: string) => {
       setSelectedProjectId(id);
-      // 如果是未来校园设计师项目（ID 5），跳转到专门的课程视图
-      if (id === '5') {
+      // 如果是未来校园设计师项目，跳转到专门的课程视图
+      if (id === PROJECT_IDS.CAMPUS_DESIGNER) {
         setView('campus_course');
       } else {
         setView('project_detail');
       }
+  };
+
+  const handleSelectCourse = (id: string) => {
+    // TODO: 实现课程详情页面
+    console.log('选择课程:', id);
+    // 暂时跳转到课程编辑器
+    setView('course_editor');
+  };
+
+  const handleLogout = () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = () => {
+    setUser(null);
+    setView('landing');
+    setShowLogoutModal(false);
+  };
+
+  const cancelLogout = () => {
+    setShowLogoutModal(false);
   };
 
   const selectedProject = PROJECTS.find(p => p.id === selectedProjectId);
@@ -162,70 +226,103 @@ const App: React.FC = () => {
   }
 
   if (view === 'landing') {
-    return <WastelandLandingView setView={setView} />;
+    return (
+      <Suspense fallback={<Preloader onComplete={() => {}} />}>
+        <WastelandLandingView setView={setView} user={user} onRegister={(u) => setUser(u)} />
+      </Suspense>
+    );
   }
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background-light">
+      {/* Registration Modal - shows when no user */}
+      {!user && <RegistrationModal onSubmit={(u) => setUser(u)} />}
+
+      {/* Logout Confirmation Modal */}
+      <LogoutConfirmModal
+        isOpen={showLogoutModal}
+        onConfirm={confirmLogout}
+        onCancel={cancelLogout}
+        userName={user?.name}
+      />
+
       {/* Sidebar persists across views to allow animation */}
-      {user && <Sidebar currentView={view} setView={setView} user={user} />}
-      
+      {user && <Sidebar currentView={view} setView={setView} user={user} onLogout={handleLogout} />}
+
       <main className="flex-1 h-full overflow-hidden relative">
-        {view === 'library' && <LibraryView onSelectProject={handleSelectProject} progressStore={progressStore} />}
-        {view === 'ide' && (
-          <IDEView
-            projectId={selectedProjectId ?? '2'}
-            userId={user?.studentId ?? 'STU-0001'}
-            ideStore={ideStore}
-            setIdeStore={setIdeStore}
-          />
-        )}
-        {view === 'dashboard' && user && (
-          <DashboardView
-            user={user}
-            completedWeeks={completedWeeks}
-            progressStore={progressStore}
-            ideStore={ideStore}
-            submissionsStore={submissionsStore}
-          />
-        )}
-        {view === 'solo_theory' && <SOLOTheoryView onBack={() => setView('dashboard')} />}
-        {view === 'campus_course' && (
-          <CampusCourseView
-            onBack={() => setView('library')}
-            setView={setView}
-          />
-        )}
-        {view === 'project_detail' ? (
-          selectedProject ? (
-            <ProjectDetailView
-              project={selectedProject}
+        <Suspense fallback={<ViewLoader />}>
+          {view === 'library' && <LibraryView onSelectProject={handleSelectProject} onSelectCourse={handleSelectCourse} progressStore={progressStore} />}
+          {view === 'ide' && (
+            <IDEView
+              projectId={selectedProjectId ?? DEFAULT_PROJECT_ID}
               userId={user?.studentId ?? 'STU-0001'}
+              ideStore={ideStore}
+              setIdeStore={setIdeStore}
+            />
+          )}
+          {view === 'dashboard' && user && (
+            <DashboardView
+              user={user}
+              completedWeeks={completedWeeks}
+              progressStore={progressStore}
+              ideStore={ideStore}
+              submissionsStore={submissionsStore}
+              setView={setView}
+            />
+          )}
+          {view === 'solo_theory' && <SOLOTheoryView onBack={() => setView('dashboard')} />}
+          {view === 'course_editor' && <CourseEditorView />}
+          {view === 'course_creator' && user && (
+            <CourseCreatorView
+              onBack={() => setView('library')}
+              userId={user.id}
+              userName={user.name}
+            />
+          )}
+          {view === 'category_management' && <CategoryManagementView />}
+          {view === 'system_config' && user && (
+            <SystemConfigView
+              onBack={() => setView('dashboard')}
+              user={user}
+            />
+          )}
+          {view === 'campus_course' && (
+            <CampusCourseView
               onBack={() => setView('library')}
               setView={setView}
-              progressStore={progressStore}
-              setProgressStore={setProgressStore}
-              submissionsStore={submissionsStore}
-              setSubmissionsStore={setSubmissionsStore}
             />
-          ) : (
-            <div className="h-full w-full flex items-center justify-center p-10 bg-background-light">
-              <div className="max-w-lg w-full bg-white rounded-3xl border border-slate-200 shadow-soft p-6">
-                <div className="text-2xl font-black text-text-main">未找到项目</div>
-                <div className="text-sm text-text-sub mt-2">
-                  可能是项目 ID 丢失或页面刷新导致。点击下面按钮回到工程项目库重新选择。
+          )}
+          {view === 'project_detail' ? (
+            selectedProject ? (
+              <ProjectDetailView
+                project={selectedProject}
+                userId={user?.studentId ?? 'STU-0001'}
+                onBack={() => setView('library')}
+                setView={setView}
+                progressStore={progressStore}
+                setProgressStore={setProgressStore}
+                submissionsStore={submissionsStore}
+                setSubmissionsStore={setSubmissionsStore}
+              />
+            ) : (
+              <div className="h-full w-full flex items-center justify-center p-10 bg-background-light">
+                <div className="max-w-lg w-full bg-white rounded-3xl border border-slate-200 shadow-soft p-6">
+                  <div className="text-2xl font-black text-text-main">未找到项目</div>
+                  <div className="text-sm text-text-sub mt-2">
+                    可能是项目 ID 丢失或页面刷新导致。点击下面按钮回到工程项目库重新选择。
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setView('library')}
+                    className="mt-5 w-full rounded-2xl bg-primary hover:bg-primary-dark text-white font-black py-3"
+                  >
+                    返回工程项目库
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setView('library')}
-                  className="mt-5 w-full rounded-2xl bg-primary hover:bg-primary-dark text-white font-black py-3"
-                >
-                  返回工程项目库
-                </button>
               </div>
-            </div>
-          )
-        ) : null}
+            )
+          ) : null}
+        </Suspense>
       </main>
 
       {isDev && (
@@ -238,8 +335,6 @@ const App: React.FC = () => {
           导出本地数据
         </button>
       )}
-
-      {!user && <RegistrationModal onSubmit={(u) => setUser(u)} />}
     </div>
   );
 };

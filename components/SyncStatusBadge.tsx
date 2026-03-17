@@ -2,11 +2,11 @@ import React from 'react';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline';
 
-export const SyncStatusBadge: React.FC<{
+export const SyncStatusBadge = React.memo<{
   status: SyncStatus;
   label?: string;
   compact?: boolean;
-}> = ({ status, label = '同步状态', compact = false }) => {
+}>(({ status, label = '同步状态', compact = false }) => {
   const config: Record<SyncStatus, { dot: string; text: string; bg: string; border: string; icon: string }> = {
     idle: {
       dot: 'bg-slate-400',
@@ -47,4 +47,6 @@ export const SyncStatusBadge: React.FC<{
       <span className={`font-black text-slate-700 ${compact ? 'text-[11px]' : 'text-xs'}`}>{label}：{item.text}</span>
     </div>
   );
-};
+});
+
+SyncStatusBadge.displayName = 'SyncStatusBadge';

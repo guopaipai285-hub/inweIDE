@@ -99,24 +99,32 @@ export const ParticleBackground: React.FC = () => {
     const animate = () => {
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const MAX_CONNECTIONS_PER_PARTICLE = 3;
+      const MAX_DISTANCE_SQUARED = 100 * 100; // 避免 sqrt 计算
+
       for (let i = 0; i < particles.length; i++) {
         particles[i].update();
         particles[i].draw();
-        
-        // Draw connections
-        for (let j = i; j < particles.length; j++) {
-            const dx = particles[i].x - particles[j].x;
-            const dy = particles[i].y - particles[j].y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            
-            if (distance < 100) {
-                ctx.beginPath();
-                ctx.strokeStyle = `rgba(15, 160, 189, ${0.1 - distance/1000})`;
-                ctx.lineWidth = 0.5;
-                ctx.moveTo(particles[i].x, particles[i].y);
-                ctx.lineTo(particles[j].x, particles[j].y);
-                ctx.stroke();
-            }
+
+        // 限制每个粒子的连线数量
+        let connections = 0;
+
+        for (let j = i + 1; j < particles.length && connections < MAX_CONNECTIONS_PER_PARTICLE; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const distanceSquared = dx * dx + dy * dy; // 避免 sqrt
+
+          if (distanceSquared < MAX_DISTANCE_SQUARED) {
+            const distance = Math.sqrt(distanceSquared);
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(15, 160, 189, ${0.1 - distance/1000})`;
+            ctx.lineWidth = 0.5;
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+            connections++;
+          }
         }
       }
       animationFrameId = requestAnimationFrame(animate);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 const memoryFallback = new Map<string, string>();
 
@@ -25,16 +25,41 @@ export function writeJson<T>(key: string, value: T): boolean {
   }
 }
 
-export function useLocalStorageState<T>(key: string, fallback: T) {
+/**
+ * 带防抖的 localStorage hook
+ * 防止频繁写入造成性能问题
+ */
+export function useLocalStorageState<T>(
+  key: string,
+  fallback: T,
+  debounceMs: number = 500
+) {
   const [value, setValue] = useState<T>(() => {
     if (typeof window === 'undefined') return fallback;
     return readJson(key, fallback);
   });
 
+  const timeoutRef = useRef<NodeJS.Timeout>();
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    writeJson(key, value);
-  }, [key, value]);
+
+    // 清除之前的定时器
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+
+    // 延迟写入
+    timeoutRef.current = setTimeout(() => {
+      writeJson(key, value);
+    }, debounceMs);
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [key, value, debounceMs]);
 
   return [value, setValue] as const;
 }

@@ -7,7 +7,7 @@ function rand(min: number, max: number) {
 
 const COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ec4899', '#a78bfa', '#22d3ee'];
 
-export const ConfettiBurst: React.FC<{ show: boolean; onDone?: () => void }> = ({ show, onDone }) => {
+export const ConfettiBurst = React.memo<{ show: boolean; onDone?: () => void }>(({ show, onDone }) => {
   const [visible, setVisible] = useState(false);
 
   const particles = useMemo(() => {
@@ -50,5 +50,7 @@ export const ConfettiBurst: React.FC<{ show: boolean; onDone?: () => void }> = (
       </div>
     </div>
   );
-};
+});
+
+ConfettiBurst.displayName = 'ConfettiBurst';
 

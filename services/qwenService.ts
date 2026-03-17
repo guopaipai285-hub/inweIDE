@@ -1,8 +1,3 @@
-import axios from 'axios';
-
-const API_KEY = import.meta.env.VITE_QWEN_API_KEY;
-const API_BASE = import.meta.env.VITE_QWEN_API_BASE || 'https://dashscope.aliyuncs.com/api/v1';
-
 interface QwenMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -16,64 +11,56 @@ interface QwenChatOptions {
 }
 
 /**
- * 调用通义千问对话 API
+ * 调用通义千问对话 API（通过后端代理）
  */
 export const qwenChat = async (options: QwenChatOptions): Promise<string> => {
-  if (!API_KEY || API_KEY === 'PLACEHOLDER_API_KEY') {
-    throw new Error('请配置有效的通义千问 API Key');
-  }
-
   const {
     messages,
-    model = 'qwen-turbo',  // 可选: qwen-turbo, qwen-plus, qwen-max
+    model = 'qwen-turbo',
     temperature = 0.7,
     maxTokens = 2000
   } = options;
 
   try {
-    const response = await axios.post(
-      `${API_BASE}/services/aigc/text-generation/generation`,
-      {
-        model: model,
-        input: {
-          messages: messages
-        },
-        parameters: {
-          temperature: temperature,
-          max_tokens: maxTokens,
-          result_format: 'message'
-        }
+    const response = await fetch('/api/qwen-chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
       },
-      {
-        headers: {
-          'Authorization': `Bearer ${API_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
+      body: JSON.stringify({
+        messages,
+        model,
+        temperature,
+        maxTokens,
+        stream: false
+      })
+    });
 
-    if (response.data.output?.choices?.[0]?.message?.content) {
-      return response.data.output.choices[0].message.content;
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'API 调用失败');
+    }
+
+    const data = await response.json();
+
+    if (data.output?.choices?.[0]?.message?.content) {
+      return data.output.choices[0].message.content;
     }
 
     throw new Error('API 返回格式异常');
   } catch (error: any) {
     console.error('通义千问 API 错误:', error);
-    throw new Error(error.response?.data?.message || '调用失败');
+    throw new Error(error.message || '调用失败');
   }
 };
 
 /**
- * 流式对话（支持打字机效果）
+ * 流式对话（支持打字机效果，通过后端代理）
  */
 export const qwenChatStream = async (
   options: QwenChatOptions,
   onChunk: (text: string) => void
 ): Promise<void> => {
-  if (!API_KEY || API_KEY === 'PLACEHOLDER_API_KEY') {
-    throw new Error('请配置有效的通义千问 API Key');
-  }
-
   const {
     messages,
     model = 'qwen-turbo',
@@ -81,26 +68,18 @@ export const qwenChatStream = async (
   } = options;
 
   try {
-    const response = await fetch(
-      `${API_BASE}/services/aigc/text-generation/generation`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${API_KEY}`,
-          'Content-Type': 'application/json',
-          'X-DashScope-SSE': 'enable'
-        },
-        body: JSON.stringify({
-          model: model,
-          input: { messages },
-          parameters: {
-            temperature,
-            result_format: 'message',
-            incremental_output: true
-          }
-        })
-      }
-    );
+    const response = await fetch('/api/qwen-chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messages,
+        model,
+        temperature,
+        stream: true
+      })
+    });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);

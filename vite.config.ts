@@ -2,13 +2,14 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-function bingImageApiPlugin() {
-    return {
-      name: 'bing-image-api',
-      configureServer(server: any) {
-        server.middlewares.use(async (req: any, res: any, next: any) => {
-          try {
-            if (!req?.url?.startsWith('/api/bing-images')) return next();
+function apiProxyPlugin() {
+  return {
+    name: 'api-proxy',
+    configureServer(server: any) {
+      server.middlewares.use(async (req: any, res: any, next: any) => {
+        try {
+          // Bing Images API
+          if (req?.url?.startsWith('/api/bing-images')) {
             const u = new URL(req.url, 'http://localhost');
             const q = (u.searchParams.get('q') ?? '').trim();
             const count = Math.max(1, Math.min(24, Number(u.searchParams.get('count') ?? '8') || 8));
@@ -45,35 +46,126 @@ function bingImageApiPlugin() {
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.end(JSON.stringify({ images: urls, source: 'bing', q, count, offset }));
-          } catch {
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ images: [], error: 'failed' }));
+            return;
           }
-        });
-      },
-    };
+
+          // Qwen Chat API
+          if (req?.url?.startsWith('/api/qwen-chat') && req.method === 'POST') {
+            const { POST } = await import('./api/qwen-chat.js');
+            let body = '';
+            req.on('data', (chunk: any) => { body += chunk.toString(); });
+            req.on('end', async () => {
+              const request = new Request('http://localhost/api/qwen-chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body
+              });
+              const response = await POST(request);
+              res.statusCode = response.status;
+              response.headers.forEach((value: string, key: string) => {
+                res.setHeader(key, value);
+              });
+              const reader = response.body?.getReader();
+              if (reader) {
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  res.write(value);
+                }
+              }
+              res.end();
+            });
+            return;
+          }
+
+          // AI Assistant API (课程编辑器 AI 助手)
+          if (req?.url?.startsWith('/api/ai-assistant') && req.method === 'POST') {
+            const { POST } = await import('./api/ai-assistant.js');
+            let body = '';
+            req.on('data', (chunk: any) => { body += chunk.toString(); });
+            req.on('end', async () => {
+              const request = new Request('http://localhost/api/ai-assistant', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body
+              });
+              const response = await POST(request);
+              res.statusCode = response.status;
+              response.headers.forEach((value: string, key: string) => {
+                res.setHeader(key, value);
+              });
+              const text = await response.text();
+              res.end(text);
+            });
+            return;
+          }
+
+          next();
+        } catch (error) {
+          console.error('API Proxy Error:', error);
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ error: 'Internal server error' }));
+        }
+      });
+    },
+  };
 }
 
 export default defineConfig(({ command, mode }) => {
-    const env = loadEnv(mode, '.', '');
-    return {
-      // Use relative asset paths for `vite build` so `dist/index.html` can be opened directly.
-      // Keep default base during dev for correct HMR and routing behavior.
-      base: command === 'build' ? './' : '/',
-      server: {
-        port: 3000,
-        host: '0.0.0.0',
-      },
-      plugins: [react(), bingImageApiPlugin()],
-      define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
-      },
-      resolve: {
-        alias: {
-          '@': path.resolve(__dirname, '.'),
-        }
+  const env = loadEnv(mode, '.', '');
+  return {
+    base: command === 'build' ? './' : '/',
+    server: {
+      port: 3000,
+      host: '0.0.0.0',
+    },
+    plugins: [react(), apiProxyPlugin()],
+    preview: {
+      host: '0.0.0.0',
+      port: 4173,
+      strictPort: true,
+      allowedHosts: ['inwe-future.cn', 'www.inwe-future.cn', '124.223.41.158']
+    },
+    define: {
+      // API 密钥不再暴露到客户端
+    },
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, '.'),
       }
-    };
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            // React 核心库
+            'react-vendor': ['react', 'react-dom'],
+
+            // 动画库
+            'framer-motion': ['framer-motion'],
+
+            // 图片压缩
+            'image-compression': ['browser-image-compression'],
+
+            // Three.js (已自动分离)
+            'three': ['three'],
+          },
+        },
+      },
+      chunkSizeWarningLimit: 600,
+      sourcemap: false,
+      minify: 'esbuild',
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'framer-motion',
+      ],
+      exclude: [
+        'three',
+      ],
+    },
+  };
 });

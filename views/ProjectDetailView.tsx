@@ -1,10 +1,19 @@
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { LearningProgressStore, LessonNumber, Project, SubmissionsStore, ViewState, WeekNumber } from '../types';
-import { Week2MechanicalView } from './Week2MechanicalView';
-import { Week3AestheticsAIView } from './Week3AestheticsAIView';
-import { Week4PitchCompetitionView } from './Week4PitchCompetitionView';
+
+// 动态导入 Week 视图
+const Week2MechanicalView = lazy(() =>
+  import('./Week2MechanicalView').then(m => ({ default: m.Week2MechanicalView }))
+);
+const Week3AestheticsAIView = lazy(() =>
+  import('./Week3AestheticsAIView').then(m => ({ default: m.Week3AestheticsAIView }))
+);
+const Week4PitchCompetitionView = lazy(() =>
+  import('./Week4PitchCompetitionView').then(m => ({ default: m.Week4PitchCompetitionView }))
+);
+
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
@@ -16,6 +25,9 @@ import {
   saveProjectProgress,
   saveProjectSubmissions,
 } from '../api';
+import { AbilityScoreCard } from '../components/AbilityScoreCard';
+import { AbilityScoreRadar } from '../components/AbilityScoreRadar';
+import { fetchAbilityScore } from '../apiClient';
 import tenTonCover from '../十吨级.png';
 import hexapodCaseImage from '../六足机器人案例.png';
 import week2OutlineImage from '../2W.png';
@@ -396,17 +408,19 @@ const SearchMoodboard: React.FC<{ storageKey: string }> = ({ storageKey }) => {
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
-                    const r = new FileReader();
-                    r.onload = () => {
+                    try {
+                      const { compressImage } = await import('../utils/imageCompression');
+                      const compressedDataUrl = await compressImage(f);
                       setSixBoard((prev) => ({
                         ...prev,
-                        [d.key]: { src: String(r.result ?? ''), title: f.name, updatedAt: Date.now() },
+                        [d.key]: { src: compressedDataUrl, title: f.name, updatedAt: Date.now() },
                       }));
-                    };
-                    r.readAsDataURL(f);
+                    } catch (error) {
+                      alert(error instanceof Error ? error.message : '图片压缩失败');
+                    }
                     e.target.value = '';
                   }}
                 />
@@ -487,14 +501,16 @@ const LogoUploader: React.FC<{
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setLogo(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const { compressImage } = await import('../utils/imageCompression');
+        const compressedDataUrl = await compressImage(file);
+        setLogo(compressedDataUrl);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : '图片压缩失败');
+      }
     }
   };
 
@@ -557,6 +573,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 }) => {
   const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
   const lessonsPerWeek = (week: WeekNumber) => LESSONS_PER_WEEK[week] ?? 5;
+
+  // 本地状态
   const [teamMembers, setTeamMembers] = useLocalStorageState<string[]>(`futureide_${project.id}_team_members_v1`, ['', '']);
   const [teamLogo, setTeamLogo] = useLocalStorageState<string | null>(`futureide_${project.id}_team_logo_v1`, null);
   const [bionicTraits, setBionicTraits] = useLocalStorageState<string[]>(`futureide_${project.id}_w1l1_bionic_traits_v1`, []);
@@ -572,6 +590,12 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const bionicOptionList = useRef<string[]>(
     shuffle(['外形结构', '运动方式', '感知能力', '行为模式', '电池容量', '售价', '外壳颜色']),
   );
+
+  // 能力评分状态
+  const [abilityScore, setAbilityScore] = useState<any>(null);
+  const [scoreLoading, setScoreLoading] = useState(false);
+
+  // 使用自定义 hooks（注意：暂时保留原有同步逻辑以确保兼容性）
   const syncReadyRef = useRef(false);
   const lastProgressSyncHashRef = useRef('');
   const lastSubmissionsSyncHashRef = useRef('');
@@ -653,6 +677,24 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   };
 
   const submissionKey = (week: WeekNumber, lesson: LessonNumber, fieldId: string) => `${week}.${lesson}.${fieldId}`;
+
+  // 加载能力评分
+  useEffect(() => {
+    const loadScore = async () => {
+      try {
+        setScoreLoading(true);
+        const score = await fetchAbilityScore(project.id);
+        setAbilityScore(score);
+      } catch (err) {
+        // 如果没有评分记录，不显示错误
+        console.log('暂无评分记录');
+      } finally {
+        setScoreLoading(false);
+      }
+    };
+
+    loadScore();
+  }, [project.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1007,6 +1049,14 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               })}
             </div>
           </div>
+
+          {/* 能力评分展示区域 - Backend Ability Score */}
+          {!scoreLoading && abilityScore && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AbilityScoreCard score={abilityScore} courseName={project.title} />
+              <AbilityScoreRadar score={abilityScore} />
+            </div>
+          )}
 
           {activeWeek === 1 ? (
             <>
@@ -1815,54 +1865,72 @@ pixel.size = ${toolTourState.pixelSize};`}
 
             </>
           ) : activeWeek === 2 ? (
-            <Week2MechanicalView
-              storageKeyPrefix={`futureide_${project.id}_w2_v1`}
-              onBackToWeek1={() => setActiveWeek(1)}
-              onOpenIDE={() => setView('ide')}
-              onGoToWeek3={() => (isWeekUnlocked(3) ? setActiveWeek(3) : null)}
-              week3Unlocked={isWeekUnlocked(3)}
-              lessonsCompleted={getWeekLessons(2)}
-              onCompleteLesson={(l) => completeLesson(2, l)}
-              getSubmission={(lesson, fieldId) => getSubmission(2, lesson as LessonNumber, fieldId)}
-              onSubmitText={(lesson, fieldId, value) => submitText(2, lesson as LessonNumber, fieldId, value)}
-              canCompleteLesson={(lesson) => canCompleteLesson(2, lesson as LessonNumber)}
-              getBlockReason={(lesson) => {
-                const miss = missingRequired(2, lesson as LessonNumber);
-                return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
-              }}
-            />
+            <Suspense fallback={
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
+              </div>
+            }>
+              <Week2MechanicalView
+                storageKeyPrefix={`futureide_${project.id}_w2_v1`}
+                onBackToWeek1={() => setActiveWeek(1)}
+                onOpenIDE={() => setView('ide')}
+                onGoToWeek3={() => (isWeekUnlocked(3) ? setActiveWeek(3) : null)}
+                week3Unlocked={isWeekUnlocked(3)}
+                lessonsCompleted={getWeekLessons(2)}
+                onCompleteLesson={(l) => completeLesson(2, l)}
+                getSubmission={(lesson, fieldId) => getSubmission(2, lesson as LessonNumber, fieldId)}
+                onSubmitText={(lesson, fieldId, value) => submitText(2, lesson as LessonNumber, fieldId, value)}
+                canCompleteLesson={(lesson) => canCompleteLesson(2, lesson as LessonNumber)}
+                getBlockReason={(lesson) => {
+                  const miss = missingRequired(2, lesson as LessonNumber);
+                  return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
+                }}
+              />
+            </Suspense>
           ) : activeWeek === 3 ? (
-            <Week3AestheticsAIView
-              storageKeyPrefix={`futureide_${project.id}_w3_v1`}
-              onBackToWeek2={() => setActiveWeek(2)}
-              onOpenIDE={() => setView('ide')}
-              onGoToWeek4={() => (isWeekUnlocked(4) ? setActiveWeek(4) : null)}
-              week4Unlocked={isWeekUnlocked(4)}
-              lessonsCompleted={getWeekLessons(3)}
-              onCompleteLesson={(l) => completeLesson(3, l)}
-              getSubmission={(lesson, fieldId) => getSubmission(3, lesson as LessonNumber, fieldId)}
-              onSubmitText={(lesson, fieldId, value) => submitText(3, lesson as LessonNumber, fieldId, value)}
-              canCompleteLesson={(lesson) => canCompleteLesson(3, lesson as LessonNumber)}
-              getBlockReason={(lesson) => {
-                const miss = missingRequired(3, lesson as LessonNumber);
-                return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
-              }}
-            />
+            <Suspense fallback={
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
+              </div>
+            }>
+              <Week3AestheticsAIView
+                storageKeyPrefix={`futureide_${project.id}_w3_v1`}
+                onBackToWeek2={() => setActiveWeek(2)}
+                onOpenIDE={() => setView('ide')}
+                onGoToWeek4={() => (isWeekUnlocked(4) ? setActiveWeek(4) : null)}
+                week4Unlocked={isWeekUnlocked(4)}
+                lessonsCompleted={getWeekLessons(3)}
+                onCompleteLesson={(l) => completeLesson(3, l)}
+                getSubmission={(lesson, fieldId) => getSubmission(3, lesson as LessonNumber, fieldId)}
+                onSubmitText={(lesson, fieldId, value) => submitText(3, lesson as LessonNumber, fieldId, value)}
+                canCompleteLesson={(lesson) => canCompleteLesson(3, lesson as LessonNumber)}
+                getBlockReason={(lesson) => {
+                  const miss = missingRequired(3, lesson as LessonNumber);
+                  return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
+                }}
+              />
+            </Suspense>
           ) : activeWeek === 4 ? (
-            <Week4PitchCompetitionView
-              storageKeyPrefix={`futureide_${project.id}_w4_v1`}
-              onBackToWeek3={() => setActiveWeek(3)}
-              onOpenIDE={() => setView('ide')}
-              lessonsCompleted={getWeekLessons(4)}
-              onCompleteLesson={(l) => completeLesson(4, l)}
-              getSubmission={(lesson, fieldId) => getSubmission(4, lesson as LessonNumber, fieldId)}
-              onSubmitText={(lesson, fieldId, value) => submitText(4, lesson as LessonNumber, fieldId, value)}
-              canCompleteLesson={(lesson) => canCompleteLesson(4, lesson as LessonNumber)}
-              getBlockReason={(lesson) => {
-                const miss = missingRequired(4, lesson as LessonNumber);
-                return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
-              }}
-            />
+            <Suspense fallback={
+              <div className="flex items-center justify-center h-64">
+                <div className="animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
+              </div>
+            }>
+              <Week4PitchCompetitionView
+                storageKeyPrefix={`futureide_${project.id}_w4_v1`}
+                onBackToWeek3={() => setActiveWeek(3)}
+                onOpenIDE={() => setView('ide')}
+                lessonsCompleted={getWeekLessons(4)}
+                onCompleteLesson={(l) => completeLesson(4, l)}
+                getSubmission={(lesson, fieldId) => getSubmission(4, lesson as LessonNumber, fieldId)}
+                onSubmitText={(lesson, fieldId, value) => submitText(4, lesson as LessonNumber, fieldId, value)}
+                canCompleteLesson={(lesson) => canCompleteLesson(4, lesson as LessonNumber)}
+                getBlockReason={(lesson) => {
+                  const miss = missingRequired(4, lesson as LessonNumber);
+                  return miss.length ? `先提交：${miss.map((m) => m.label).join('、')}` : '完成本课时小任务后点亮';
+                }}
+              />
+            </Suspense>
           ) : (
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
               <div className="flex items-start justify-between gap-3">

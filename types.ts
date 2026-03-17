@@ -1,4 +1,20 @@
-export type ViewState = 'landing' | 'dashboard' | 'library' | 'ide' | 'project_detail' | 'solo_theory' | 'campus_course';
+export type ViewState = 'landing' | 'dashboard' | 'library' | 'ide' | 'project_detail' | 'solo_theory' | 'campus_course' | 'course_editor' | 'course_creator' | 'category_management' | 'system_config';
+
+// 用户角色枚举
+export enum UserRole {
+  STUDENT = 'student',
+  TEACHER = 'teacher',
+  ADMIN = 'admin'
+}
+
+// 用户权限
+export interface UserPermissions {
+  canCreateCourse: boolean;
+  canEditOwnCourse: boolean;
+  canViewPublicCourse: boolean;
+  canManageCategories: boolean;
+  canSubmitWork: boolean;
+}
 
 export interface Project {
   id: string;
@@ -13,15 +29,48 @@ export interface Project {
 }
 
 export interface User {
+  // 基础信息
+  id: string;
   name: string;
   studentId: string;
+  email?: string;
   gender: '男' | '女' | '其他';
   age: number;
-  level: number;
-  role: string;
   avatar: string;
+
+  // 角色和权限
+  role: UserRole;
+  permissions: UserPermissions;
+
+  // 管理员密码哈希（仅管理员）
+  passwordHash?: string;
+
+  // 教师特有字段
+  teacherProfile?: {
+    title: string;
+    department: string;
+    bio: string;
+    specialties: string[];
+  };
+
+  // 学生特有字段
+  studentProfile?: {
+    grade: string;
+    major: string;
+    class: string;
+  };
+
+  // 统计字段
+  level: number;
   points: number;
   projectsCompleted: number;
+  coursesCreated?: number;
+  coursesEnrolled?: number;
+
+  // 元数据
+  createdAt: number;
+  updatedAt: number;
+  lastLoginAt?: number;
 }
 
 export type WeekNumber = 1 | 2 | 3 | 4;

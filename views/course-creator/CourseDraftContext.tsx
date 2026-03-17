@@ -1,0 +1,900 @@
+import React, { createContext, useContext, useMemo, useState } from 'react';
+
+export type CourseType = 'pbl' | 'standard' | 'activity' | 'club';
+export type NonPblCourseType = Exclude<CourseType, 'pbl'>;
+export type EntryDifficulty = 'easy' | 'normal' | 'advanced';
+export type ProductType = '实物模型' | '研究报告' | '多媒体展示' | '软件/APP原型' | '社区行动方案';
+export type ResourceType = '文档' | '视频' | '图片' | '链接' | '工具';
+export type ResourceStage = '课前' | '课中' | '课后';
+
+const COURSE_TYPES: CourseType[] = ['pbl', 'standard', 'activity', 'club'];
+
+export interface ResourceItem {
+  id: string;
+  name: string;
+  type: ResourceType;
+  stage: ResourceStage;
+  url: string;
+  notes: string;
+}
+
+export interface StandardDesignFields {
+  unitTopic: string;
+  keyKnowledge: string;
+  misconceptions: string;
+  practiceArrangement: string;
+  homeworkBridge: string;
+}
+
+export interface ActivityDesignFields {
+  experienceTheme: string;
+  warmup: string;
+  challengeTask: string;
+  safetyNotice: string;
+  reflectionPrompt: string;
+}
+
+export interface ClubDesignFields {
+  clubTopic: string;
+  toolList: string;
+  creationSprint: string;
+  showcasePlan: string;
+  operationPlan: string;
+}
+
+export interface CourseDraft {
+  integration: {
+    source: 'standalone' | 'main-platform';
+    projectId: string;
+    projectTitle: string;
+    returnTo: string;
+    userName: string;
+  };
+  courseType: CourseType;
+  preferences: {
+    entryDifficulty: EntryDifficulty;
+  };
+  basicInfo: {
+    title: string;
+    subject: string;
+    grade: string;
+    classHours: string;
+    summary: string;
+    objectives: string;
+  };
+  coreDesign: {
+    drivingQuestion: string;
+    scenario: string;
+    finalProduct: ProductType;
+    milestones: string;
+  };
+  quickDesign: {
+    coreTask: string;
+    expectedOutcome: string;
+    activityFlow: string;
+    assessment: string;
+    supportPlan: string;
+    extension: string;
+  };
+  typedQuickDesign: {
+    standard: StandardDesignFields;
+    activity: ActivityDesignFields;
+    club: ClubDesignFields;
+  };
+  resources: ResourceItem[];
+  meta: {
+    status: 'draft' | 'published';
+    lastSavedAt: string;
+    publishedAt: string;
+  };
+}
+
+export interface CourseTopicSummary {
+  id: string;
+  title: string;
+  lastSavedAt: string;
+  status: 'draft' | 'published';
+}
+
+interface CourseDraftPointer {
+  courseType: CourseType;
+  topicId: string;
+}
+
+interface CourseDraftStore {
+  version: 2;
+  active: CourseDraftPointer | null;
+  topicsByType: Record<CourseType, CourseTopicSummary[]>;
+  draftsByType: Record<CourseType, Record<string, CourseDraft>>;
+}
+
+interface RuntimeContext {
+  preset: string;
+  bridgePatch: Partial<CourseDraft['integration']>;
+}
+
+interface CourseDraftContextValue {
+  draft: CourseDraft;
+  activeTopicId: string;
+  activeTopic: CourseTopicSummary | null;
+  topicsByType: Record<CourseType, CourseTopicSummary[]>;
+  setCourseType: (courseType: CourseType) => void;
+  createTopic: (courseType: CourseType) => void;
+  openTopic: (courseType: CourseType, topicId: string) => void;
+  deleteTopic: (courseType: CourseType, topicId: string) => void;
+  updatePreferences: (patch: Partial<CourseDraft['preferences']>) => void;
+  updateBasicInfo: (patch: Partial<CourseDraft['basicInfo']>) => void;
+  updateCoreDesign: (patch: Partial<CourseDraft['coreDesign']>) => void;
+  updateQuickDesign: (patch: Partial<CourseDraft['quickDesign']>) => void;
+  updateTypedQuickDesign: <T extends NonPblCourseType>(
+    courseType: T,
+    patch: Partial<CourseDraft['typedQuickDesign'][T]>,
+  ) => void;
+  saveDraft: () => void;
+  addResource: (item: Omit<ResourceItem, 'id'>) => void;
+  removeResource: (id: string) => void;
+  markPublished: () => void;
+}
+
+const STORAGE_KEY = 'futureide_course_creator_workspace_v2';
+const LEGACY_STORAGE_KEY = 'futureide_course_creator_v1';
+
+const emptyDraft: CourseDraft = {
+  integration: {
+    source: 'standalone',
+    projectId: '',
+    projectTitle: '',
+    returnTo: '',
+    userName: '',
+  },
+  courseType: 'pbl',
+  preferences: {
+    entryDifficulty: 'easy',
+  },
+  basicInfo: {
+    title: '',
+    subject: '',
+    grade: '',
+    classHours: '',
+    summary: '',
+    objectives: '',
+  },
+  coreDesign: {
+    drivingQuestion: '',
+    scenario: '',
+    finalProduct: '实物模型',
+    milestones: '',
+  },
+  quickDesign: {
+    coreTask: '',
+    expectedOutcome: '',
+    activityFlow: '',
+    assessment: '',
+    supportPlan: '',
+    extension: '',
+  },
+  typedQuickDesign: {
+    standard: {
+      unitTopic: '',
+      keyKnowledge: '',
+      misconceptions: '',
+      practiceArrangement: '',
+      homeworkBridge: '',
+    },
+    activity: {
+      experienceTheme: '',
+      warmup: '',
+      challengeTask: '',
+      safetyNotice: '',
+      reflectionPrompt: '',
+    },
+    club: {
+      clubTopic: '',
+      toolList: '',
+      creationSprint: '',
+      showcasePlan: '',
+      operationPlan: '',
+    },
+  },
+  resources: [],
+  meta: {
+    status: 'draft',
+    lastSavedAt: '',
+    publishedAt: '',
+  },
+};
+
+const PRESET_APPLIED_AESTHETICS = 'pbl-applied-aesthetics';
+const PRESET_RESOURCE_URL = '/pbl-assets/pbl-applied-aesthetics-framework.xlsx';
+const ECO_ACTIVITY_DOC_URL = '/activity-assets/生态文明实践系列赛方案整合.docx';
+const PBL_REFERENCE_TITLE = '因未PBL应用美学课纲框架';
+const ECO_REFERENCE_TITLE = '蓝脉绿网：数字双长生态文明实践系列赛';
+
+const CourseDraftContext = createContext<CourseDraftContextValue | null>(null);
+
+const createTypeRecord = <T,>(factory: () => T): Record<CourseType, T> => ({
+  pbl: factory(),
+  standard: factory(),
+  activity: factory(),
+  club: factory(),
+});
+
+const normalizeEntryDifficulty = (courseType: CourseType, next: EntryDifficulty): EntryDifficulty => {
+  if (courseType === 'activity' || courseType === 'club') return 'normal';
+  return next;
+};
+
+const isCourseType = (value: unknown): value is CourseType =>
+  typeof value === 'string' && (COURSE_TYPES as string[]).includes(value);
+
+const safeJsonParse = <T,>(value: string | null): T | null => {
+  if (!value) return null;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return null;
+  }
+};
+
+const ensurePresetResource = (resources: ResourceItem[]): ResourceItem[] => {
+  const exists = resources.some((item) => item.url === PRESET_RESOURCE_URL);
+  if (exists) return resources;
+  return [
+    ...resources,
+    {
+      id: 'preset_pbl_applied_aesthetics_framework',
+      name: PBL_REFERENCE_TITLE,
+      type: '文档',
+      stage: '课前',
+      url: PRESET_RESOURCE_URL,
+      notes: '自动载入：应用美学PBL课纲原始记录',
+    },
+  ];
+};
+
+const ensureEcoReferenceResource = (resources: ResourceItem[]): ResourceItem[] => {
+  const exists = resources.some((item) => item.url === ECO_ACTIVITY_DOC_URL);
+  if (exists) return resources;
+  return [
+    ...resources,
+    {
+      id: 'preset_activity_eco_series_doc',
+      name: '生态文明实践系列赛方案整合',
+      type: '文档',
+      stage: '课前',
+      url: ECO_ACTIVITY_DOC_URL,
+      notes: '自动载入：塘桥街道“蓝脉绿网”生态文明实践方案。',
+    },
+  ];
+};
+
+const mergeDraft = (draft: Partial<CourseDraft> | null): CourseDraft => {
+  const courseType = isCourseType(draft?.courseType) ? draft.courseType : emptyDraft.courseType;
+  return {
+    ...emptyDraft,
+    ...draft,
+    courseType,
+    integration: { ...emptyDraft.integration, ...(draft?.integration ?? {}) },
+    preferences: { ...emptyDraft.preferences, ...(draft?.preferences ?? {}) },
+    basicInfo: { ...emptyDraft.basicInfo, ...(draft?.basicInfo ?? {}) },
+    coreDesign: { ...emptyDraft.coreDesign, ...(draft?.coreDesign ?? {}) },
+    quickDesign: { ...emptyDraft.quickDesign, ...(draft?.quickDesign ?? {}) },
+    typedQuickDesign: {
+      standard: { ...emptyDraft.typedQuickDesign.standard, ...(draft?.typedQuickDesign?.standard ?? {}) },
+      activity: { ...emptyDraft.typedQuickDesign.activity, ...(draft?.typedQuickDesign?.activity ?? {}) },
+      club: { ...emptyDraft.typedQuickDesign.club, ...(draft?.typedQuickDesign?.club ?? {}) },
+    },
+    resources: Array.isArray(draft?.resources) ? draft.resources : [],
+    meta: { ...emptyDraft.meta, ...(draft?.meta ?? {}) },
+  };
+};
+
+const normalizeDraftForType = (courseType: CourseType, draft: Partial<CourseDraft> | CourseDraft | null): CourseDraft => {
+  const merged = mergeDraft(draft);
+  return {
+    ...merged,
+    courseType,
+    preferences: {
+      ...merged.preferences,
+      entryDifficulty: normalizeEntryDifficulty(courseType, merged.preferences.entryDifficulty),
+    },
+  };
+};
+
+const withSavedTime = (next: CourseDraft): CourseDraft => ({
+  ...next,
+  meta: {
+    ...next.meta,
+    lastSavedAt: new Date().toISOString(),
+  },
+});
+
+const withBridgePatch = (
+  draft: CourseDraft,
+  patch: Partial<CourseDraft['integration']>,
+): CourseDraft => {
+  if (!Object.keys(patch).length) return draft;
+  return {
+    ...draft,
+    integration: {
+      ...draft.integration,
+      ...patch,
+    },
+  };
+};
+
+const applyPresetIfNeeded = (draft: CourseDraft, preset: string): CourseDraft => {
+  if (preset !== PRESET_APPLIED_AESTHETICS || draft.courseType !== 'pbl') return draft;
+
+  return {
+    ...draft,
+    basicInfo: {
+      ...draft.basicInfo,
+      title: PBL_REFERENCE_TITLE,
+      subject: '综合实践',
+      grade: '小学高段',
+      classHours: '8课时',
+      summary: '围绕《舌尖上的上海》开展应用美学项目化学习，完成调研、包装、传播与终期发布。',
+      objectives: '通过真实任务培养审美表达、问题解决、团队协作与作品展示能力。',
+    },
+    coreDesign: {
+      ...draft.coreDesign,
+      drivingQuestion: '我们如何把上海美食设计成小学生也能看懂、愿意选择的创意商品？',
+      scenario: '学生以“上海本地美食”为对象，完成市场调研、包装设计、品牌传播与终期展演。',
+      milestones: 'Chapter1-2 调研与问题定义\nChapter3-5 包装与品牌打样\nChapter6-7 传播与实战\nChapter8 终期发布与评估',
+    },
+    resources: ensurePresetResource(draft.resources),
+  };
+};
+
+const createPblReferenceDraft = (runtime: RuntimeContext): CourseDraft => {
+  let draft = normalizeDraftForType('pbl', {
+    courseType: 'pbl',
+    preferences: { entryDifficulty: 'normal' },
+  });
+  draft = applyPresetIfNeeded(draft, PRESET_APPLIED_AESTHETICS);
+  draft = withBridgePatch(draft, runtime.bridgePatch);
+  return withSavedTime(draft);
+};
+
+const createEcoActivityReferenceDraft = (runtime: RuntimeContext): CourseDraft => {
+  let draft = normalizeDraftForType('activity', {
+    courseType: 'activity',
+    preferences: { entryDifficulty: 'normal' },
+    basicInfo: {
+      title: ECO_REFERENCE_TITLE,
+      subject: '综合实践',
+      grade: '小学高段',
+      classHours: '3课时',
+      summary: '基于“蓝脉绿网”方案，围绕河长制与林长制双轨协同，开展巡检、显微探究与AI创想实践。',
+      objectives: [
+        '识别并记录湿地水林场景中的关键生态线索',
+        '完成样本采集、微观观察与证据化表达',
+        '形成面向校园与社区的生态文明行动倡议',
+      ].join('\n'),
+    },
+    quickDesign: {
+      coreTask: '围绕“蓝脉绿网”完成水林共治观察、微观证据分析与生态倡议创作。',
+      expectedOutcome: '学生可提交巡检记录、显微证据与未来生态倡议海报，形成可展示学习成果。',
+      activityFlow: '主题一：双长巡检员（90分钟）\n主题二：显微探秘家（90分钟）\n主题三：AI创想水岸（90分钟）',
+      assessment: '过程观察 + 学习单 + 闯关问答 + 成果发布',
+      supportPlan: '',
+      extension: '',
+    },
+    typedQuickDesign: {
+      ...emptyDraft.typedQuickDesign,
+      activity: {
+        experienceTheme: '蓝脉绿网生态文明实践系列赛',
+        warmup: '基于塘桥湿地航拍图与本地动植物线索卡完成热身观察。',
+        challengeTask: '双长巡检员：水林生态数据巡检与问题定义\n显微探秘家：羽毛/叶片/水样微观证据分析\nAI创想水岸：仿生飞行与未来动画海报',
+        safetyNotice: '户外活动遵守分组行动与教师口令，样本采集遵循规范流程。',
+        reflectionPrompt: '今天最关键的生态证据是什么？它支持了你们的哪条保护建议？',
+      },
+    },
+  });
+  draft = {
+    ...draft,
+    resources: ensureEcoReferenceResource(draft.resources),
+  };
+  draft = withBridgePatch(draft, runtime.bridgePatch);
+  return withSavedTime(draft);
+};
+
+const createEmptyStore = (): CourseDraftStore => ({
+  version: 2,
+  active: null,
+  topicsByType: createTypeRecord(() => []),
+  draftsByType: createTypeRecord(() => ({})),
+});
+
+const parseRuntimeContext = (): RuntimeContext => {
+  if (typeof window === 'undefined') {
+    return { preset: '', bridgePatch: {} };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const projectId = params.get('projectId') ?? '';
+  const projectTitle = params.get('projectTitle') ?? '';
+  const returnTo = params.get('returnTo') ?? '';
+  const userName = params.get('userName') ?? '';
+  const hasBridgeParams = Boolean(projectId || projectTitle || returnTo || userName);
+
+  return {
+    preset: (params.get('preset') ?? '').trim().toLowerCase(),
+    bridgePatch: hasBridgeParams
+      ? {
+          source: 'main-platform',
+          projectId,
+          projectTitle,
+          returnTo,
+          userName,
+        }
+      : {},
+  };
+};
+
+const toTopicSummary = (topicId: string, draft: CourseDraft): CourseTopicSummary => ({
+  id: topicId,
+  title: draft.basicInfo.title.trim() || '未命名课题',
+  lastSavedAt: draft.meta.lastSavedAt,
+  status: draft.meta.status,
+});
+
+const toTimestamp = (value: string): number => {
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const sortTopicsByRecent = (a: CourseTopicSummary, b: CourseTopicSummary) => {
+  const delta = toTimestamp(b.lastSavedAt) - toTimestamp(a.lastSavedAt);
+  if (delta !== 0) return delta;
+  return a.id.localeCompare(b.id);
+};
+
+const upsertTopicSummary = (list: CourseTopicSummary[], summary: CourseTopicSummary): CourseTopicSummary[] => {
+  const filtered = list.filter((item) => item.id !== summary.id);
+  return [...filtered, summary].sort(sortTopicsByRecent);
+};
+
+const createTopicId = () => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return `topic_${crypto.randomUUID()}`;
+  }
+  return `topic_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+};
+
+const createResourceId = () => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `resource_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+};
+
+const persist = (next: CourseDraftStore) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+};
+
+const upsertDraftInStore = (
+  store: CourseDraftStore,
+  pointer: CourseDraftPointer,
+  draft: CourseDraft,
+): CourseDraftStore => ({
+  ...store,
+  draftsByType: {
+    ...store.draftsByType,
+    [pointer.courseType]: {
+      ...store.draftsByType[pointer.courseType],
+      [pointer.topicId]: draft,
+    },
+  },
+  topicsByType: {
+    ...store.topicsByType,
+    [pointer.courseType]: upsertTopicSummary(store.topicsByType[pointer.courseType], toTopicSummary(pointer.topicId, draft)),
+  },
+});
+
+const setActiveDraft = (
+  store: CourseDraftStore,
+  pointer: CourseDraftPointer,
+  draft: CourseDraft,
+): CourseDraftStore => ({
+  ...upsertDraftInStore(store, pointer, draft),
+  active: pointer,
+});
+
+const getLatestTopicPointerForType = (store: CourseDraftStore, courseType: CourseType): CourseDraftPointer | null => {
+  const latestBySummary = store.topicsByType[courseType][0]?.id;
+  if (latestBySummary && store.draftsByType[courseType][latestBySummary]) {
+    return { courseType, topicId: latestBySummary };
+  }
+  const fallbackId = Object.keys(store.draftsByType[courseType])[0];
+  if (!fallbackId) return null;
+  return { courseType, topicId: fallbackId };
+};
+
+const getLatestPointerAcrossTypes = (store: CourseDraftStore): CourseDraftPointer | null => {
+  let best: CourseDraftPointer | null = null;
+  let bestTime = -1;
+
+  COURSE_TYPES.forEach((courseType) => {
+    const candidate = getLatestTopicPointerForType(store, courseType);
+    if (!candidate) return;
+    const candidateDraft = store.draftsByType[courseType][candidate.topicId];
+    const candidateTime = toTimestamp(candidateDraft?.meta.lastSavedAt ?? '');
+    if (candidateTime > bestTime) {
+      best = candidate;
+      bestTime = candidateTime;
+    }
+  });
+
+  return best;
+};
+
+const activateExistingTopic = (
+  store: CourseDraftStore,
+  pointer: CourseDraftPointer,
+  runtime: RuntimeContext,
+): CourseDraftStore => {
+  const current = store.draftsByType[pointer.courseType][pointer.topicId];
+  if (!current) return store;
+  const patched = withBridgePatch(normalizeDraftForType(pointer.courseType, current), runtime.bridgePatch);
+  return setActiveDraft(store, pointer, patched);
+};
+
+const createDraftForNewTopic = (courseType: CourseType, runtime: RuntimeContext): CourseDraft => {
+  let draft = normalizeDraftForType(courseType, { courseType });
+  draft = withBridgePatch(draft, runtime.bridgePatch);
+  return withSavedTime(draft);
+};
+
+const createTopicAndActivate = (
+  store: CourseDraftStore,
+  courseType: CourseType,
+  runtime: RuntimeContext,
+): CourseDraftStore => {
+  const pointer = { courseType, topicId: createTopicId() };
+  return setActiveDraft(store, pointer, createDraftForNewTopic(courseType, runtime));
+};
+
+const removeTopicFromStore = (
+  store: CourseDraftStore,
+  courseType: CourseType,
+  topicId: string,
+): CourseDraftStore => {
+  const nextDraftMap = { ...store.draftsByType[courseType] };
+  delete nextDraftMap[topicId];
+
+  return {
+    ...store,
+    active:
+      store.active?.courseType === courseType && store.active.topicId === topicId
+        ? null
+        : store.active,
+    draftsByType: {
+      ...store.draftsByType,
+      [courseType]: nextDraftMap,
+    },
+    topicsByType: {
+      ...store.topicsByType,
+      [courseType]: store.topicsByType[courseType].filter((item) => item.id !== topicId),
+    },
+  };
+};
+
+const hasTopicMatching = (
+  store: CourseDraftStore,
+  courseType: CourseType,
+  checker: (draft: CourseDraft) => boolean,
+) => Object.values(store.draftsByType[courseType]).some((draft) => checker(draft));
+
+const ensureReferenceTopics = (store: CourseDraftStore, runtime: RuntimeContext): CourseDraftStore => {
+  let next = store;
+
+  const hasPblReference = hasTopicMatching(
+    next,
+    'pbl',
+    (draft) => draft.basicInfo.title.includes(PBL_REFERENCE_TITLE)
+      || draft.resources.some((item) => item.url === PRESET_RESOURCE_URL),
+  );
+  if (!hasPblReference) {
+    const pointer = { courseType: 'pbl' as const, topicId: createTopicId() };
+    next = upsertDraftInStore(next, pointer, createPblReferenceDraft(runtime));
+  }
+
+  const hasEcoReference = hasTopicMatching(
+    next,
+    'activity',
+    (draft) => draft.basicInfo.title.includes('生态文明实践系列赛')
+      || draft.basicInfo.title.includes('蓝脉绿网')
+      || draft.resources.some((item) => item.url === ECO_ACTIVITY_DOC_URL),
+  );
+  if (!hasEcoReference) {
+    const pointer = { courseType: 'activity' as const, topicId: createTopicId() };
+    next = upsertDraftInStore(next, pointer, createEcoActivityReferenceDraft(runtime));
+  }
+
+  return next;
+};
+
+const parseWorkspace = (raw: unknown): CourseDraftStore | null => {
+  const value = raw as Partial<CourseDraftStore> | null;
+  if (!value || value.version !== 2) return null;
+
+  const draftsByType = createTypeRecord(() => ({} as Record<string, CourseDraft>));
+  const topicsByType = createTypeRecord(() => [] as CourseTopicSummary[]);
+
+  COURSE_TYPES.forEach((courseType) => {
+    const rawDraftMap = (value.draftsByType as Record<string, Record<string, Partial<CourseDraft>>> | undefined)?.[courseType];
+    if (rawDraftMap && typeof rawDraftMap === 'object') {
+      Object.entries(rawDraftMap).forEach(([topicId, draft]) => {
+        if (!topicId) return;
+        draftsByType[courseType][topicId] = normalizeDraftForType(courseType, draft ?? null);
+      });
+    }
+
+    const rawTopics = Array.isArray(value.topicsByType?.[courseType])
+      ? (value.topicsByType?.[courseType] as CourseTopicSummary[])
+      : [];
+
+    const seen = new Set<string>();
+    rawTopics.forEach((item) => {
+      if (!item || typeof item.id !== 'string' || !item.id || seen.has(item.id)) return;
+      seen.add(item.id);
+      const linkedDraft = draftsByType[courseType][item.id];
+      topicsByType[courseType].push({
+        id: item.id,
+        title: typeof item.title === 'string' && item.title.trim()
+          ? item.title
+          : linkedDraft?.basicInfo.title.trim() || '未命名课题',
+        lastSavedAt: typeof item.lastSavedAt === 'string'
+          ? item.lastSavedAt
+          : linkedDraft?.meta.lastSavedAt || '',
+        status: item.status === 'published'
+          ? 'published'
+          : linkedDraft?.meta.status === 'published'
+            ? 'published'
+            : 'draft',
+      });
+    });
+
+    Object.entries(draftsByType[courseType]).forEach(([topicId, draft]) => {
+      if (seen.has(topicId)) return;
+      topicsByType[courseType].push(toTopicSummary(topicId, draft));
+    });
+
+    topicsByType[courseType].sort(sortTopicsByRecent);
+  });
+
+  let active: CourseDraftPointer | null = null;
+  if (isCourseType(value.active?.courseType) && typeof value.active?.topicId === 'string') {
+    const pointer = value.active as CourseDraftPointer;
+    if (draftsByType[pointer.courseType][pointer.topicId]) {
+      active = pointer;
+    }
+  }
+
+  if (!active) {
+    active = getLatestPointerAcrossTypes({
+      version: 2,
+      active: null,
+      topicsByType,
+      draftsByType,
+    });
+  }
+
+  return {
+    version: 2,
+    active,
+    topicsByType,
+    draftsByType,
+  };
+};
+
+const ensureStoreReady = (store: CourseDraftStore, runtime: RuntimeContext): CourseDraftStore => {
+  const pointer =
+    store.active && store.draftsByType[store.active.courseType][store.active.topicId]
+      ? store.active
+      : getLatestPointerAcrossTypes(store);
+
+  if (!pointer) {
+    return createTopicAndActivate(store, 'pbl', runtime);
+  }
+
+  return activateExistingTopic(store, pointer, runtime);
+};
+
+const buildStoreFromLegacy = (legacy: Partial<CourseDraft> | null, runtime: RuntimeContext): CourseDraftStore => {
+  let draft = mergeDraft(legacy);
+  draft = applyPresetIfNeeded(draft, runtime.preset);
+  draft = withBridgePatch(draft, runtime.bridgePatch);
+  if (!draft.meta.lastSavedAt) {
+    draft = withSavedTime(draft);
+  }
+
+  const pointer = { courseType: draft.courseType, topicId: createTopicId() };
+  const store = createEmptyStore();
+  return setActiveDraft(store, pointer, draft);
+};
+
+const getInitialStore = (runtime: RuntimeContext): CourseDraftStore => {
+  const v2 = parseWorkspace(safeJsonParse<unknown>(localStorage.getItem(STORAGE_KEY)));
+  if (v2) {
+    const withReferences = ensureReferenceTopics(v2, runtime);
+    const ready = ensureStoreReady(withReferences, runtime);
+    persist(ready);
+    return ready;
+  }
+
+  const legacy = safeJsonParse<Partial<CourseDraft>>(localStorage.getItem(LEGACY_STORAGE_KEY));
+  const fromLegacy = buildStoreFromLegacy(legacy, runtime);
+  const withReferences = ensureReferenceTopics(fromLegacy, runtime);
+  const ready = ensureStoreReady(withReferences, runtime);
+  persist(ready);
+  return ready;
+};
+
+interface CourseDraftProviderProps {
+  children: React.ReactNode;
+  preset?: string;
+  bridgePatch?: Partial<CourseDraft['integration']>;
+}
+
+export function CourseDraftProvider({
+  children,
+  preset = '',
+  bridgePatch = {}
+}: CourseDraftProviderProps) {
+  const runtimeContext = useMemo(() => ({
+    preset,
+    bridgePatch
+  }), [preset, bridgePatch]);
+  const [store, setStore] = useState<CourseDraftStore>(() => getInitialStore(runtimeContext));
+
+  const updateStore = (updater: (prev: CourseDraftStore) => CourseDraftStore) => {
+    setStore((prev) => {
+      const next = ensureStoreReady(updater(prev), runtimeContext);
+      persist(next);
+      return next;
+    });
+  };
+
+  const activePointer = store.active!;
+  const activeDraft = store.draftsByType[activePointer.courseType][activePointer.topicId]!;
+  const activeTopic = store.topicsByType[activePointer.courseType].find((item) => item.id === activePointer.topicId) ?? null;
+
+  const value = useMemo<CourseDraftContextValue>(() => {
+    const updateActiveDraft = (updater: (prev: CourseDraft) => CourseDraft) => {
+      updateStore((prevStore) => {
+        const pointer = prevStore.active!;
+        const currentDraft = prevStore.draftsByType[pointer.courseType][pointer.topicId]!;
+        const nextDraft = withSavedTime(
+          withBridgePatch(
+            normalizeDraftForType(pointer.courseType, updater(currentDraft)),
+            runtimeContext.bridgePatch,
+          ),
+        );
+        return setActiveDraft(prevStore, pointer, nextDraft);
+      });
+    };
+
+    return {
+      draft: activeDraft,
+      activeTopicId: activePointer.topicId,
+      activeTopic,
+      topicsByType: store.topicsByType,
+      setCourseType: (courseType) => {
+        updateStore((prevStore) => {
+          const latest = getLatestTopicPointerForType(prevStore, courseType);
+          if (latest) return activateExistingTopic(prevStore, latest, runtimeContext);
+          return createTopicAndActivate(prevStore, courseType, runtimeContext);
+        });
+      },
+      createTopic: (courseType) => {
+        updateStore((prevStore) => createTopicAndActivate(prevStore, courseType, runtimeContext));
+      },
+      openTopic: (courseType, topicId) => {
+        updateStore((prevStore) => {
+          if (prevStore.draftsByType[courseType][topicId]) {
+            return activateExistingTopic(prevStore, { courseType, topicId }, runtimeContext);
+          }
+          const latest = getLatestTopicPointerForType(prevStore, courseType);
+          if (latest) return activateExistingTopic(prevStore, latest, runtimeContext);
+          return createTopicAndActivate(prevStore, courseType, runtimeContext);
+        });
+      },
+      deleteTopic: (courseType, topicId) => {
+        updateStore((prevStore) => removeTopicFromStore(prevStore, courseType, topicId));
+      },
+      updatePreferences: (patch) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          preferences: {
+            ...prevDraft.preferences,
+            ...patch,
+            entryDifficulty: normalizeEntryDifficulty(
+              prevDraft.courseType,
+              patch.entryDifficulty ?? prevDraft.preferences.entryDifficulty,
+            ),
+          },
+        }));
+      },
+      updateBasicInfo: (patch) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          basicInfo: {
+            ...prevDraft.basicInfo,
+            ...patch,
+          },
+        }));
+      },
+      updateQuickDesign: (patch) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          quickDesign: {
+            ...prevDraft.quickDesign,
+            ...patch,
+          },
+        }));
+      },
+      updateTypedQuickDesign: (courseType, patch) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          typedQuickDesign: {
+            ...prevDraft.typedQuickDesign,
+            [courseType]: {
+              ...prevDraft.typedQuickDesign[courseType],
+              ...patch,
+            },
+          },
+        }));
+      },
+      saveDraft: () => {
+        updateActiveDraft((prevDraft) => ({ ...prevDraft }));
+      },
+      updateCoreDesign: (patch) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          coreDesign: {
+            ...prevDraft.coreDesign,
+            ...patch,
+          },
+        }));
+      },
+      addResource: (item) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          resources: [...prevDraft.resources, { ...item, id: createResourceId() }],
+        }));
+      },
+      removeResource: (id) => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          resources: prevDraft.resources.filter((resource) => resource.id !== id),
+        }));
+      },
+      markPublished: () => {
+        updateActiveDraft((prevDraft) => ({
+          ...prevDraft,
+          meta: {
+            ...prevDraft.meta,
+            status: 'published',
+            publishedAt: new Date().toISOString(),
+          },
+        }));
+      },
+    };
+  }, [activeDraft, activePointer.topicId, activeTopic, runtimeContext.bridgePatch, store.topicsByType]);
+
+  return (
+    <CourseDraftContext.Provider value={value}>
+      {children}
+    </CourseDraftContext.Provider>
+  );
+}
+
+export function useCourseDraft() {
+  const context = useContext(CourseDraftContext);
+  if (!context) {
+    throw new Error('useCourseDraft must be used inside CourseDraftProvider');
+  }
+  return context;
+}

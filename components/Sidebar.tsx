@@ -1,12 +1,14 @@
 import React, { useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ViewState } from '../types';
+import { ViewState, UserRole } from '../types';
 import { User } from '../types';
+import { canManageCategories } from '../utils/permissions';
 
 interface SidebarProps {
   currentView: ViewState;
   setView: (view: ViewState) => void;
   user: User;
+  onLogout?: () => void;
 }
 
 // 样式常量
@@ -18,31 +20,63 @@ const SIDEBAR_WIDTH = {
 const TOOLTIP_OFFSET = 92; // COLLAPSED + 12px gap
 
 // 菜单项配置（移到组件外部避免重复创建）
-const MENU_ITEMS: { id: ViewState; icon: string; label: string }[] = [
+const MENU_ITEMS: { id: ViewState; icon: string; label: string; requiresPermission?: (user: User) => boolean }[] = [
   { id: 'landing', icon: 'home', label: '首页' },
   { id: 'library', icon: 'school', label: '课程' },
   { id: 'dashboard', icon: 'person', label: '仪表盘' },
   { id: 'ide', icon: 'terminal', label: 'IDE' },
+  {
+    id: 'course_editor',
+    icon: 'edit_note',
+    label: '课程编辑器',
+    requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
+  },
+  {
+    id: 'course_creator',
+    icon: 'add_circle',
+    label: '课程创建器',
+    requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
+  },
+  {
+    id: 'category_management',
+    icon: 'category',
+    label: '分类管理',
+    requiresPermission: (user) => canManageCategories(user)
+  },
+  {
+    id: 'system_config',
+    icon: 'settings',
+    label: '系统配置',
+    requiresPermission: (user) => user.role === UserRole.ADMIN
+  },
 ];
 
 // 提取 Tooltip 组件消除重复
-const CollapsedTooltip: React.FC<{ text: string }> = ({ text }) => (
+const CollapsedTooltip = React.memo<{ text: string }>(({ text }) => (
   <div
     className="fixed bg-gray-800 text-white text-xs px-3 py-2 rounded-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-[9999] shadow-lg whitespace-nowrap"
     style={{ left: `${TOOLTIP_OFFSET}px` }}
   >
     {text}
   </div>
-);
+));
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user }) => {
+CollapsedTooltip.displayName = 'CollapsedTooltip';
+
+export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, onLogout }) => {
   // 使用 useMemo 缓存计算结果
   const isCollapsed = useMemo(
     () =>
       currentView === 'ide' ||
+      currentView === 'library' ||
+      currentView === 'dashboard' ||
       currentView === 'campus_course' ||
       currentView === 'solo_theory' ||
-      currentView === 'project_detail',
+      currentView === 'project_detail' ||
+      currentView === 'category_management' ||
+      currentView === 'course_editor' ||
+      currentView === 'course_creator' ||
+      currentView === 'system_config',
     [currentView]
   );
 
@@ -97,7 +131,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user }) 
 
         {/* Nav Links */}
         <nav className="flex flex-col gap-2">
-          {MENU_ITEMS.map((item) => {
+          {MENU_ITEMS.filter(item => {
+            // 如果没有权限要求，直接显示
+            if (!item.requiresPermission) return true;
+            // 如果有权限要求，检查用户是否满足
+            try {
+              return item.requiresPermission(user);
+            } catch (error) {
+              console.error('权限检查失败:', error);
+              return false;
+            }
+          }).map((item) => {
             const isActive = currentView === item.id;
             return (
               <button
@@ -133,8 +177,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user }) 
       <div className={`flex flex-col gap-4 ${isCollapsed ? 'px-2' : 'px-6'}`}>
         <button
           onClick={handleViewChange('ide')}
-          className={`flex cursor-pointer items-center overflow-hidden rounded-xl bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] active:scale-95 group relative
-            ${isCollapsed ? 'justify-center size-12 mx-auto' : 'w-full h-12 justify-center gap-2'}
+          className={`flex cursor-pointer items-center rounded-xl bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] active:scale-95 group relative
+            ${isCollapsed ? 'justify-center size-12 mx-auto' : 'w-full h-12 justify-center gap-2 overflow-hidden'}
           `}
         >
           <span className="material-symbols-outlined text-[20px]">add_circle</span>
@@ -151,7 +195,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user }) 
           {!isCollapsed && <span className="text-sm font-medium">设置</span>}
           {isCollapsed && <CollapsedTooltip text="设置" />}
         </button>
+
+        {onLogout && (
+          <button
+            onClick={onLogout}
+            className={`flex items-center text-red-500 hover:text-red-600 cursor-pointer transition-colors group relative
+              ${isCollapsed ? 'justify-center p-2' : 'gap-3 px-4 py-2 w-full'}
+            `}
+          >
+            <span className="material-symbols-outlined text-[20px]">logout</span>
+            {!isCollapsed && <span className="text-sm font-medium">退出登录</span>}
+            {isCollapsed && <CollapsedTooltip text="退出登录" />}
+          </button>
+        )}
       </div>
     </motion.aside>
   );
-};
+});
+
+Sidebar.displayName = 'Sidebar';

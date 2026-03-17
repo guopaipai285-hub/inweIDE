@@ -1,0 +1,319 @@
+// FutureIDE V1.7 - Prisma Schema
+// 数据库架构定义
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// 枚举类型
+// ============================================
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum CourseVisibility {
+  PRIVATE
+  PUBLIC
+  DRAFT
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+// ============================================
+// 用户表
+// ============================================
+
+model User {
+  id                String    @id @default(cuid())
+  name              String
+  studentId         String    @unique
+  email             String?   @unique
+  gender            Gender    @default(OTHER)
+  age               Int       @default(0)
+  avatar            String    @default("")
+  role              UserRole  @default(STUDENT)
+  passwordHash      String?   // 仅管理员使用
+
+  // 教师档案（JSONB）
+  teacherProfile    Json?
+
+  // 学生档案（JSONB）
+  studentProfile    Json?
+
+  // 用户统计
+  level             Int       @default(1)
+  points            Int       @default(0)
+  projectsCompleted Int       @default(0)
+
+  // 时间戳
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastLoginAt       DateTime?
+
+  // 关系
+  authoredCourses   Course[]           @relation("CourseAuthor")
+  enrollments       Enrollment[]
+  learningProgress  LearningProgress[]
+  submissions       Submission[]
+  ideProgress       IDEProgress[]
+  abilityScores     AbilityScore[]
+
+  @@index([studentId])
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+// ============================================
+// 分类表
+// ============================================
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String   @default("")
+  icon        String   @default("")
+  color       String   @default("#3B82F6")
+  order       Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系
+  courses     Course[]
+
+  @@index([slug])
+  @@map("categories")
+}
+
+// ============================================
+// 课程表
+// ============================================
+
+model Course {
+  id              String           @id @default(cuid())
+  title           String
+  description     String           @default("")
+  image           String           @default("")
+  difficulty      String           @default("beginner")
+  totalWeeks      Int              @default(0)
+  totalLessons    Int              @default(0)
+  estimatedHours  Float            @default(0)
+
+  // 课程内容（JSONB - WeekConfig[]）
+  weeks           Json             @default("[]")
+
+  // 作者信息
+  authorId        String
+  authorName      String
+  author          User             @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  // 分类
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id])
+
+  // 可见性和状态
+  visibility      CourseVisibility @default(PRIVATE)
+  status          CourseStatus     @default(DRAFT)
+
+  // 统计
+  enrolledCount   Int              @default(0)
+  viewCount       Int              @default(0)
+
+  // 时间戳
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  publishedAt     DateTime?
+
+  // 关系
+  enrollments     Enrollment[]
+  learningProgress LearningProgress[]
+  submissions     Submission[]
+  ideProgress     IDEProgress[]
+  abilityScores   AbilityScore[]
+
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([visibility])
+  @@map("courses")
+}
+
+// ============================================
+// 选课表
+// ============================================
+
+model Enrollment {
+  id                 String           @id @default(cuid())
+  userId             String
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId           String
+  course             Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  status             EnrollmentStatus @default(ACTIVE)
+  progressPercentage Float            @default(0)
+  completedLessons   Int              @default(0)
+  totalLessons       Int              @default(0)
+
+  enrolledAt         DateTime         @default(now())
+  completedAt        DateTime?
+  updatedAt          DateTime         @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+  @@map("enrollments")
+}
+
+// ============================================
+// 学习进度表
+// ============================================
+
+model LearningProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // 进度数据（JSONB）
+  // 格式: { weeks: { "1": { lessonsCompleted: [1,2,3] } } }
+  data      Json     @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@map("learning_progress")
+}
+
+// ============================================
+// 作业提交表
+// ============================================
+
+model Submission {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  week        Int
+  lesson      Int
+  fieldId     String
+  value       String    @db.Text
+  score       Float?
+  feedback    String?   @db.Text
+
+  submittedAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, courseId, week, lesson, fieldId])
+  @@index([userId, courseId])
+  @@index([week, lesson])
+  @@map("submissions")
+}
+
+// ============================================
+// IDE 进度表
+// ============================================
+
+model IDEProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // IDE 状态数据（JSONB）
+  // 格式: { currentStage, designGenerated, brainstormChats[], ... }
+  data      Json     @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@map("ide_progress")
+}
+
+// ============================================
+// 能力评分表
+// ============================================
+
+model AbilityScore {
+  id                      String   @id @default(cuid())
+  userId                  String
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId                String
+  course                  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  // 五大维度评分（0-100）
+  courseCompletionScore   Float    @default(0)
+  assignmentQualityScore  Float    @default(0)
+  ideInteractionScore     Float    @default(0)
+  learningActivityScore   Float    @default(0)
+  abilityGrowthScore      Float    @default(0)
+
+  // 总分和等级
+  totalScore              Float    @default(0)
+  grade                   String   @default("D") // S/A/B/C/D
+
+  // 详细数据（JSONB）
+  details                 Json     @default("{}")
+
+  calculatedAt            DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@index([grade])
+  @@index([totalScore])
+  @@map("ability_scores")
+}
+
+// ============================================
+// 系统配置表
+// ============================================
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedBy String
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+  @@map("system_configs")
+}
+

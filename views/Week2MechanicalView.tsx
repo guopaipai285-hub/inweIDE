@@ -655,17 +655,20 @@ export const Week2MechanicalView: React.FC<{
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                if (!file.type.startsWith('image/')) return;
-                const r = new FileReader();
-                r.onload = () => {
-                  const dataUrl = String(r.result ?? '');
-                  if (!dataUrl) return;
-                  onSubmit(dataUrl);
-                };
-                r.readAsDataURL(file);
+                if (!file.type.startsWith('image/')) {
+                  alert('只能上传图片文件');
+                  return;
+                }
+                try {
+                  const { compressImage } = await import('../utils/imageCompression');
+                  const compressedDataUrl = await compressImage(file);
+                  onSubmit(compressedDataUrl);
+                } catch (error) {
+                  alert(error instanceof Error ? error.message : '图片压缩失败');
+                }
                 e.target.value = '';
               }}
             />
@@ -700,14 +703,14 @@ export const Week2MechanicalView: React.FC<{
     photos: [],
   });
 
-  const addUploads = (key: 'structure' | 'mapping' | 'photos', files: FileList) => {
+  const addUploads = async (key: 'structure' | 'mapping' | 'photos', files: FileList) => {
     const list = Array.from(files).slice(0, 8);
-    list.forEach((f) => {
-      if (!f.type.startsWith('image/')) return;
-      const r = new FileReader();
-      r.onload = () => {
-        const dataUrl = String(r.result ?? '');
-        if (!dataUrl) return;
+    const { compressImage } = await import('../utils/imageCompression');
+
+    for (const f of list) {
+      if (!f.type.startsWith('image/')) continue;
+      try {
+        const dataUrl = await compressImage(f);
         setUploads((prev) => {
           const next = { ...prev };
           const arr = (next[key] ?? []).slice(0, 24);
@@ -715,9 +718,10 @@ export const Week2MechanicalView: React.FC<{
           next[key] = arr.slice(0, 24);
           return next;
         });
-      };
-      r.readAsDataURL(f);
-    });
+      } catch (error) {
+        console.error(`压缩图片 ${f.name} 失败:`, error);
+      }
+    }
   };
 
   const removeUpload = (key: 'structure' | 'mapping' | 'photos', id: string) => {

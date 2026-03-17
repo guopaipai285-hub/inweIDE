@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export const SaveableTextArea: React.FC<{
+export const SaveableTextArea = React.memo<{
   id: string;
   label: string;
   placeholder?: string;
@@ -9,7 +9,7 @@ export const SaveableTextArea: React.FC<{
   onSubmit: (value: string) => void;
   savedValue?: string;
   disabled?: boolean;
-}> = ({ id, label, placeholder, rows = 3, value, onSubmit, savedValue, disabled }) => {
+}>(({ id, label, placeholder, rows = 3, value, onSubmit, savedValue, disabled }) => {
   const [draft, setDraft] = useState(value ?? savedValue ?? '');
   const [justSaved, setJustSaved] = useState(false);
 
@@ -62,5 +62,7 @@ export const SaveableTextArea: React.FC<{
       </div>
     </div>
   );
-};
+});
+
+SaveableTextArea.displayName = 'SaveableTextArea';
 

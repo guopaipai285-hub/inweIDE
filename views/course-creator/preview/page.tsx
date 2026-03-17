@@ -1,0 +1,1778 @@
+import React from 'react';
+import { Header } from '../Header';
+import { StepIndicator } from '../StepIndicator';
+import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
+import {
+  buildCourseWaterfallTemplate,
+  createEmptyTemplateOverrides,
+  mergeTemplateOverrides,
+  modeLabels,
+  ModuleTone,
+  TemplateOverridePatch,
+  typeLabels,
+  WaterfallLesson,
+  WaterfallModule,
+} from '../preview/waterfallTemplate';
+
+type ChatMessage = { id: string; role: 'ai' | 'user'; text: string };
+type SegmentView = WaterfallLesson['segments'][number];
+type AnnotationConfig = NonNullable<NonNullable<SegmentView['practiceCard']>['annotate']>;
+type AnnotationPoint = { x: number; y: number };
+type AnnotationDraft = {
+  imageName: string;
+  imageSrc: string;
+  note: string;
+  strokes: AnnotationPoint[][];
+};
+
+type DraftPatches = {
+  basicInfo?: Partial<CourseDraft['basicInfo']>;
+  coreDesign?: Partial<CourseDraft['coreDesign']>;
+  quickDesign?: Partial<CourseDraft['quickDesign']>;
+  preferences?: Partial<CourseDraft['preferences']>;
+};
+
+type InstructionResult = {
+  reply: string;
+  patches: DraftPatches;
+  overridePatch?: TemplateOverridePatch;
+  resetOverrides?: boolean;
+};
+
+const moduleToneClass: Record<ModuleTone, string> = {
+  teal: 'border-primary-teal/30 bg-primary-teal/5',
+  emerald: 'border-emerald-300 bg-emerald-50',
+  slate: 'border-slate-300 bg-slate-50',
+  amber: 'border-amber-300 bg-amber-50',
+};
+
+const moduleToneChipClass: Record<ModuleTone, string> = {
+  teal: 'bg-primary-teal/15 text-primary-teal',
+  emerald: 'bg-emerald-100 text-emerald-700',
+  slate: 'bg-slate-200 text-slate-700',
+  amber: 'bg-amber-100 text-amber-700',
+};
+
+const moduleToneDotClass: Record<ModuleTone, string> = {
+  teal: 'bg-primary-teal',
+  emerald: 'bg-emerald-500',
+  slate: 'bg-slate-500',
+  amber: 'bg-amber-500',
+};
+
+const seedImage = (seed: string, width = 1400, height = 900) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/${width}/${height}`;
+
+const courseHeroSeed: Record<CourseType, string> = {
+  pbl: 'futureide-pbl-hero',
+  standard: 'futureide-standard-hero',
+  activity: 'futureide-activity-hero',
+  club: 'futureide-club-hero',
+};
+
+const moduleImageSeed: Record<CourseType, string[]> = {
+  pbl: ['pbl-phase-1', 'pbl-phase-2', 'pbl-phase-3'],
+  standard: ['standard-phase-1', 'standard-phase-2', 'standard-phase-3'],
+  activity: ['activity-phase-1', 'activity-phase-2', 'activity-phase-3'],
+  club: ['club-phase-1', 'club-phase-2', 'club-phase-3'],
+};
+
+const lessonImageSeed = ['lesson-river', 'lesson-forest', 'lesson-micro', 'lesson-ai', 'lesson-team', 'lesson-map'];
+const resourceImageSeed = ['resource-map', 'resource-scope', 'resource-data', 'resource-ai'];
+
+const foodHeroImage = '/pbl-assets/food/hero-food-packaging.svg';
+const foodModuleImages = [
+  '/pbl-assets/food/module-research.svg',
+  '/pbl-assets/food/module-packaging.svg',
+  '/pbl-assets/food/module-sharing.svg',
+  '/pbl-assets/food/module-showcase.svg',
+];
+const foodLessonImages = [
+  '/pbl-assets/food/lesson-worksheet.svg',
+  '/pbl-assets/food/module-research.svg',
+  '/pbl-assets/food/module-packaging.svg',
+  '/pbl-assets/food/module-sharing.svg',
+];
+const foodResourceImages = [
+  '/pbl-assets/food/resource-packaging.svg',
+  '/pbl-assets/food/resource-food-photo.svg',
+];
+
+const activityHeroImage = '/activity-assets/tangqiao-aerial.jpg';
+const activityModuleImages = [
+  '/activity-assets/zhangjiabang-river.jpg',
+  '/activity-assets/feather-closeup.jpg',
+  '/activity-assets/tangqiao-water-area.jpg',
+];
+const activityLessonImages = [
+  '/activity-assets/zhangjiabang-river-map.png',
+  '/activity-assets/water-sampling.jpg',
+  '/activity-assets/tangqiao-park.jpg',
+  '/activity-assets/water-quality-test.jpg',
+];
+const activityResourceImages = [
+  '/activity-assets/tangqiao-water-area.jpg',
+  '/activity-assets/zhangjiabang-river-1.png',
+  '/activity-assets/tangqiao-park.jpg',
+];
+
+type KidVisualThemeId = 'food' | 'activity' | 'eco' | 'default';
+type KidVisualTheme = {
+  id: KidVisualThemeId;
+  pageBgClass: string;
+  previewShellClass: string;
+  heroOverlayClass: string;
+  heroBadgeClass: string;
+  statCardClass: string;
+  lessonCardClass: string;
+  knowledgeCardClass: string;
+  practiceCardClass: string;
+  checklistCardClass: string;
+  submissionCardClass: string;
+  resourceCardClass: string;
+  lessonNavActiveClass: string;
+  lessonNavIdleClass: string;
+  lessonSwitchButtonClass: string;
+  helperText: string;
+};
+
+const kidVisualThemes: Record<KidVisualThemeId, KidVisualTheme> = {
+  food: {
+    id: 'food',
+    pageBgClass: 'bg-[#f9f7f2]',
+    previewShellClass: 'border-[#6a8a97] bg-gradient-to-br from-[#fffdf7] via-[#fff5df] to-[#ffeef3]',
+    heroOverlayClass: 'bg-gradient-to-r from-[#073b4c]/90 via-[#118ab2]/60 to-[#ef476f]/45',
+    heroBadgeClass: 'bg-white text-[#073b4c] border border-[#6a8a97]',
+    statCardClass: 'border-[#9eb7c1] bg-gradient-to-br from-white via-[#fffdf3] to-[#fff2da]',
+    lessonCardClass: 'border-[#9eb7c1] bg-gradient-to-b from-white via-[#fffaf0] to-[#ffefd2]',
+    knowledgeCardClass: 'border-[#aec3cc] bg-[#fff8de]',
+    practiceCardClass: 'border-[#aec3cc] bg-[#fff0f6]',
+    checklistCardClass: 'border-[#aec3cc] bg-[#f0fffb]',
+    submissionCardClass: 'border-[#aec3cc] bg-[#edf9ff]',
+    resourceCardClass: 'border-[#aec3cc] bg-gradient-to-b from-white to-[#f7fbff]',
+    lessonNavActiveClass: 'border-[#6a8a97] bg-[#118ab2] text-white',
+    lessonNavIdleClass: 'border-[#aec3cc] bg-white text-[#355765] hover:bg-[#fff8e6]',
+    lessonSwitchButtonClass: 'border-[#aec3cc] bg-white text-[#355765] hover:bg-[#fff8e6]',
+    helperText: '美食设计模式：先看图卡，再动手，最后提交作品。',
+  },
+  activity: {
+    id: 'activity',
+    pageBgClass: 'bg-[#edf8f0]',
+    previewShellClass: 'border-[#76a58d] bg-gradient-to-br from-[#f7fff8] via-[#eef9f2] to-[#e5f7ef]',
+    heroOverlayClass: 'bg-gradient-to-r from-[#0f3f2f]/80 via-[#1f7a50]/55 to-[#3aa66b]/35',
+    heroBadgeClass: 'bg-[#e8f7ed]/92 text-[#145338] border border-[#9cc9ad]',
+    statCardClass: 'border-[#b7d9c2] bg-gradient-to-br from-white via-[#f3fbf5] to-[#ebf7ef]',
+    lessonCardClass: 'border-[#b7d9c2] bg-gradient-to-b from-white via-[#f5fcf6] to-[#ebf8ef]',
+    knowledgeCardClass: 'border-[#9fd4b6] bg-[#ecfaef]',
+    practiceCardClass: 'border-[#9fd4b6] bg-[#f2fcf3]',
+    checklistCardClass: 'border-[#9fd4b6] bg-[#f8fff8]',
+    submissionCardClass: 'border-[#9fd4b6] bg-[#f0faf4]',
+    resourceCardClass: 'border-[#9fd4b6] bg-gradient-to-b from-white to-[#f2fbf5]',
+    lessonNavActiveClass: 'border-[#2e7d57] bg-[#2e7d57] text-white',
+    lessonNavIdleClass: 'border-[#b7d9c2] bg-white text-[#1f6b48] hover:bg-[#f2fbf4]',
+    lessonSwitchButtonClass: 'border-[#b7d9c2] bg-white text-[#1f6b48] hover:bg-[#f2fbf4]',
+    helperText: '生态文明活动模式：看自然证据、做任务挑战、交学习成果。',
+  },
+  eco: {
+    id: 'eco',
+    pageBgClass: 'bg-emerald-50',
+    previewShellClass: 'border-emerald-200 bg-emerald-50/70',
+    heroOverlayClass: 'bg-gradient-to-r from-emerald-950/80 via-teal-700/55 to-cyan-500/35',
+    heroBadgeClass: 'bg-emerald-100/90 text-emerald-900 border border-emerald-200',
+    statCardClass: 'border-emerald-200 bg-emerald-50',
+    lessonCardClass: 'border-emerald-200 bg-emerald-50/80',
+    knowledgeCardClass: 'border-cyan-200 bg-cyan-50',
+    practiceCardClass: 'border-teal-200 bg-teal-50',
+    checklistCardClass: 'border-emerald-200 bg-white',
+    submissionCardClass: 'border-emerald-200 bg-emerald-50',
+    resourceCardClass: 'border-emerald-200 bg-white',
+    lessonNavActiveClass: 'border-emerald-500 bg-emerald-100 text-emerald-900',
+    lessonNavIdleClass: 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50',
+    lessonSwitchButtonClass: 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50',
+    helperText: '生态探究模式：先观察图示，再填写学习单。',
+  },
+  default: {
+    id: 'default',
+    pageBgClass: 'bg-background-light',
+    previewShellClass: 'border-slate-200 bg-white',
+    heroOverlayClass: 'bg-gradient-to-r from-slate-900/75 via-slate-900/45 to-primary-teal/35',
+    heroBadgeClass: 'bg-white/20 text-white',
+    statCardClass: 'border-slate-200 bg-slate-50',
+    lessonCardClass: 'border-slate-200 bg-white',
+    knowledgeCardClass: 'border-sky-200 bg-sky-50',
+    practiceCardClass: 'border-violet-200 bg-violet-50',
+    checklistCardClass: 'border-slate-200 bg-slate-50',
+    submissionCardClass: 'border-slate-200 bg-slate-50',
+    resourceCardClass: 'border-slate-200 bg-white',
+    lessonNavActiveClass: 'border-primary-teal bg-primary-teal/10 text-primary-teal',
+    lessonNavIdleClass: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+    lessonSwitchButtonClass: 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+    helperText: '学生模式：每次只专注一个课时。',
+  },
+};
+
+const detectKidVisualTheme = (draft: CourseDraft): KidVisualTheme => {
+  if (draft.courseType === 'activity') return kidVisualThemes.activity;
+
+  const source = [
+    draft.basicInfo.title,
+    draft.basicInfo.summary,
+    draft.basicInfo.subject,
+    draft.quickDesign.coreTask,
+    draft.coreDesign.drivingQuestion,
+  ].join(' ').toLowerCase();
+
+  if (/(美食|舌尖|食品|包装|品牌|城隍庙|设计)/.test(source)) return kidVisualThemes.food;
+  if (/(生态|湿地|水质|鸟类|自然|河长|林长)/.test(source)) return kidVisualThemes.eco;
+  return kidVisualThemes.default;
+};
+
+const pickShortLines = (items: string[], expanded: boolean) => (expanded ? items : items.slice(0, 2));
+
+const simplifyText = (value: string, fallback: string) => {
+  const source = (value || fallback).replace(/\s+/g, ' ').trim();
+  const split = source.split(/[。！？!?；;\n]/).map((s) => s.trim()).filter(Boolean);
+  return (split.slice(0, 2).join('；') || source).slice(0, 90);
+};
+
+const expandText = (value: string, addon: string) => {
+  const base = value.trim();
+  if (!base) return addon;
+  if (base.includes(addon)) return base;
+  return `${base}；${addon}`;
+};
+
+const getSegmentIcon = (segment: SegmentView) => {
+  if (segment.practiceCard?.mode === 'game') return 'sports_esports';
+  if (segment.practiceCard?.mode === 'worksheet') return 'assignment';
+  if (segment.practiceCard?.mode === 'homework') return 'photo_camera';
+  if (segment.practiceCard?.mode === 'annotate') return 'draw';
+  if (segment.qa) return 'quiz';
+  if (segment.submission) return 'upload_file';
+  if (segment.knowledgeCard) return 'lightbulb';
+  return 'auto_awesome';
+};
+
+function SegmentAnnotator({
+  segmentId,
+  config,
+  draft,
+  onChange,
+}: {
+  segmentId: string;
+  config: AnnotationConfig;
+  draft?: AnnotationDraft;
+  onChange: (next: AnnotationDraft) => void;
+}) {
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = React.useRef(false);
+  const currentStrokeRef = React.useRef<AnnotationPoint[]>([]);
+  const CANVAS_WIDTH = 520;
+  const CANVAS_HEIGHT = 280;
+
+  const drawStrokes = React.useCallback((ctx: CanvasRenderingContext2D, strokes: AnnotationPoint[][]) => {
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    strokes.forEach((stroke) => {
+      if (!stroke.length) return;
+      ctx.beginPath();
+      ctx.moveTo(stroke[0].x, stroke[0].y);
+      stroke.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+      ctx.stroke();
+    });
+  }, []);
+
+  React.useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const render = () => {
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      drawStrokes(ctx, draft?.strokes ?? []);
+      if (!draft?.imageSrc) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('请先上传照片，再用画笔标注。', 14, 26);
+      }
+    };
+
+    if (draft?.imageSrc) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.drawImage(img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        drawStrokes(ctx, draft.strokes ?? []);
+      };
+      img.src = draft.imageSrc;
+    } else {
+      render();
+    }
+  }, [CANVAS_HEIGHT, CANVAS_WIDTH, draft?.imageSrc, draft?.strokes, drawStrokes]);
+
+  const getPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="text-[11px] text-slate-700 mb-1">上传标注照片</div>
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const imageSrc = typeof reader.result === 'string' ? reader.result : '';
+            onChange({
+              imageName: file.name,
+              imageSrc,
+              note: draft?.note ?? '',
+              strokes: [],
+            });
+          };
+          reader.readAsDataURL(file);
+        }}
+        className="block w-full text-[11px] text-slate-600 file:mr-2 file:h-7 file:px-2 file:rounded-md file:border file:border-violet-300 file:bg-white file:text-violet-700"
+      />
+      {draft?.imageName ? (
+        <div className="text-[11px] text-violet-700">已上传：{draft.imageName}</div>
+      ) : null}
+      <div className="rounded-lg border border-violet-200 bg-white p-2">
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
+          onPointerDown={(e) => {
+            if (!draft?.imageSrc) return;
+            const point = getPoint(e);
+            if (!point) return;
+            drawingRef.current = true;
+            currentStrokeRef.current = [point];
+          }}
+          onPointerMove={(e) => {
+            if (!drawingRef.current || !draft?.imageSrc) return;
+            const point = getPoint(e);
+            const canvas = canvasRef.current;
+            const ctx = canvas?.getContext('2d');
+            if (!point || !ctx) return;
+            const currentStroke = currentStrokeRef.current;
+            const lastPoint = currentStroke[currentStroke.length - 1];
+            currentStroke.push(point);
+            if (lastPoint) {
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#ec4899';
+              ctx.lineJoin = 'round';
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(lastPoint.x, lastPoint.y);
+              ctx.lineTo(point.x, point.y);
+              ctx.stroke();
+            }
+          }}
+          onPointerUp={() => {
+            if (!drawingRef.current) return;
+            drawingRef.current = false;
+            const stroke = currentStrokeRef.current;
+            currentStrokeRef.current = [];
+            if (!stroke.length) return;
+            onChange({
+              imageName: draft?.imageName ?? '',
+              imageSrc: draft?.imageSrc ?? '',
+              note: draft?.note ?? '',
+              strokes: [...(draft?.strokes ?? []), stroke],
+            });
+          }}
+          onPointerLeave={() => {
+            if (!drawingRef.current) return;
+            drawingRef.current = false;
+            const stroke = currentStrokeRef.current;
+            currentStrokeRef.current = [];
+            if (!stroke.length) return;
+            onChange({
+              imageName: draft?.imageName ?? '',
+              imageSrc: draft?.imageSrc ?? '',
+              note: draft?.note ?? '',
+              strokes: [...(draft?.strokes ?? []), stroke],
+            });
+          }}
+          className="w-full h-auto rounded-md border border-slate-200 touch-none"
+        />
+        <div className="mt-2 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              if (!draft?.imageSrc) return;
+              onChange({
+                imageName: draft.imageName,
+                imageSrc: draft.imageSrc,
+                note: draft.note,
+                strokes: [],
+              });
+            }}
+            className="h-7 px-2.5 rounded-md border border-slate-300 text-slate-700 text-[11px] hover:bg-slate-50"
+          >
+            清空标注
+          </button>
+          <span className="text-[11px] text-slate-500">标注笔画：{draft?.strokes?.length ?? 0}</span>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-violet-200 bg-white p-2">
+        <div className="text-[11px] text-slate-700 mb-1">{config.noteLabel}</div>
+        <textarea
+          rows={3}
+          value={draft?.note ?? ''}
+          onChange={(e) => {
+            onChange({
+              imageName: draft?.imageName ?? '',
+              imageSrc: draft?.imageSrc ?? '',
+              strokes: draft?.strokes ?? [],
+              note: e.target.value,
+            });
+          }}
+          placeholder={config.notePlaceholder}
+          className="w-full rounded-lg border border-violet-200 bg-white px-2 py-2 text-xs text-slate-700 outline-none focus:border-primary-teal resize-y"
+        />
+      </div>
+
+      <div className="rounded-lg border border-violet-200 bg-white p-2">
+        <div className="text-[11px] font-semibold text-violet-800 mb-1">标注目标提示</div>
+        <div className="space-y-1">
+          {config.targetHints.map((hint) => (
+            <div key={`${segmentId}-${hint}`} className="text-[11px] text-slate-700 flex items-start gap-1.5">
+              <span className="material-symbols-outlined text-[13px] leading-none mt-[1px]">draw</span>
+              <span>{hint}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const mergeDraftWithPatches = (draft: CourseDraft, patches: DraftPatches): CourseDraft => ({
+  ...draft,
+  preferences: { ...draft.preferences, ...(patches.preferences ?? {}) },
+  basicInfo: { ...draft.basicInfo, ...(patches.basicInfo ?? {}) },
+  coreDesign: { ...draft.coreDesign, ...(patches.coreDesign ?? {}) },
+  quickDesign: { ...draft.quickDesign, ...(patches.quickDesign ?? {}) },
+});
+
+function buildAutoPatches(draft: CourseDraft): DraftPatches {
+  const subject = draft.basicInfo.subject || '综合实践';
+  const grade = draft.basicInfo.grade || '本学段';
+  const title = draft.basicInfo.title || `${subject}创意任务`;
+
+  if (draft.courseType === 'pbl') {
+    return {
+      coreDesign: {
+        drivingQuestion: draft.coreDesign.drivingQuestion || `我们如何在${grade}的${subject}学习中，通过「${title}」解决一个真实问题？`,
+        scenario: draft.coreDesign.scenario || `${grade}学生在${subject}学习中常遇到“会做题但不会应用”的问题，本课程通过项目任务推动知识迁移与真实表达。`,
+        milestones: draft.coreDesign.milestones || '第1课时：问题导入与分组\n第2课时：方案设计与验证\n第3课时：制作迭代\n第4课时：展示反思',
+      },
+    };
+  }
+
+  const quickPatch: Partial<CourseDraft['quickDesign']> = {
+    coreTask: draft.quickDesign.coreTask || `围绕「${title}」完成一个可展示的${subject}学习任务。`,
+    activityFlow: draft.quickDesign.activityFlow || '导入与目标对齐（10分钟）\n任务实践（20分钟）\n展示反馈（10分钟）\n复盘与迁移（5分钟）',
+    expectedOutcome: draft.quickDesign.expectedOutcome || `学生能够在${subject}学习中完成任务产出，并清晰说明自己的思路与方法。`,
+    assessment: draft.quickDesign.assessment || '过程观察 + 小组互评 + 成果展示',
+  };
+
+  if (draft.preferences.entryDifficulty === 'advanced') {
+    quickPatch.supportPlan = draft.quickDesign.supportPlan || '对基础薄弱学生提供任务清单，对学有余力学生提供挑战包。';
+    quickPatch.extension = draft.quickDesign.extension || '可拓展为跨学科微项目并组织班级公开展示。';
+  }
+
+  return { quickDesign: quickPatch };
+}
+
+export default function PreviewPage() {
+  const {
+    draft,
+    updateBasicInfo,
+    updateCoreDesign,
+    updateQuickDesign,
+    updatePreferences,
+    markPublished,
+  } = useCourseDraft();
+
+  const [input, setInput] = React.useState('');
+  const [overrides, setOverrides] = React.useState(createEmptyTemplateOverrides);
+  const [activeModuleId, setActiveModuleId] = React.useState('');
+  const [activeLessonId, setActiveLessonId] = React.useState('');
+  const [expandedLessons, setExpandedLessons] = React.useState<Record<string, boolean>>({});
+  const [expandedKnowledge, setExpandedKnowledge] = React.useState<Record<string, boolean>>({});
+  const [checklistState, setChecklistState] = React.useState<Record<string, boolean[]>>({});
+  const [qaAnswers, setQaAnswers] = React.useState<Record<string, number>>({});
+  const [worksheetDrafts, setWorksheetDrafts] = React.useState<Record<string, string[]>>({});
+  const [homeworkDrafts, setHomeworkDrafts] = React.useState<Record<string, string>>({});
+  const [homeworkPhotos, setHomeworkPhotos] = React.useState<Record<string, string[]>>({});
+  const [annotationDrafts, setAnnotationDrafts] = React.useState<Record<string, AnnotationDraft>>({});
+  const [practiceSaved, setPracticeSaved] = React.useState<Record<string, boolean>>({});
+  const [submissionDrafts, setSubmissionDrafts] = React.useState<Record<string, string>>({});
+  const [submittedSegments, setSubmittedSegments] = React.useState<Record<string, boolean>>({});
+  const [publishHint, setPublishHint] = React.useState('');
+
+  const [messages, setMessages] = React.useState<ChatMessage[]>([
+    {
+      id: 'ai-1',
+      role: 'ai',
+      text: `已切换为学生展示视图：${typeLabels[draft.courseType]}，当前模式：${modeLabels[draft.preferences.entryDifficulty]}。`,
+    },
+    {
+      id: 'ai-2',
+      role: 'ai',
+      text: '可输入：一键补全 / 更简洁 / 更详细 / 改模块1标题：xxx / 改课时1标题：xxx / 改课时1目标：xxx',
+    },
+  ]);
+
+  const template = React.useMemo(
+    () => buildCourseWaterfallTemplate(draft, overrides),
+    [draft, overrides],
+  );
+
+  const moduleIdKey = React.useMemo(() => template.modules.map((module) => module.id).join('|'), [template]);
+  const lessonFlow = React.useMemo(
+    () => template.modules.flatMap((module) => module.lessons.map((lesson) => ({ module, lesson }))),
+    [template],
+  );
+
+  React.useEffect(() => {
+    if (!template.modules.length) return;
+    const found = template.modules.some((module) => module.id === activeModuleId);
+    if (!found) setActiveModuleId(template.modules[0].id);
+  }, [moduleIdKey, template.modules, activeModuleId]);
+
+  const activeModule = React.useMemo(
+    () => template.modules.find((module) => module.id === activeModuleId) ?? template.modules[0] ?? null,
+    [template, activeModuleId],
+  );
+  const activeLessons = activeModule?.lessons ?? [];
+  const activeLesson = React.useMemo(
+    () => activeLessons.find((lesson) => lesson.id === activeLessonId) ?? activeLessons[0] ?? null,
+    [activeLessons, activeLessonId],
+  );
+  const activeLessonIndex = React.useMemo(
+    () => (activeLesson ? activeLessons.findIndex((lesson) => lesson.id === activeLesson.id) : -1),
+    [activeLesson, activeLessons],
+  );
+
+  const visualTheme = React.useMemo(() => detectKidVisualTheme(draft), [draft]);
+  const isFoodTheme = visualTheme.id === 'food';
+  const isActivityTheme = visualTheme.id === 'activity';
+  const isPlayfulTheme = isFoodTheme || isActivityTheme;
+
+  React.useEffect(() => {
+    if (!activeLessons.length) {
+      setActiveLessonId('');
+      return;
+    }
+    const found = activeLessons.some((lesson) => lesson.id === activeLessonId);
+    if (!found) setActiveLessonId(activeLessons[0].id);
+  }, [activeLessonId, activeLessons]);
+
+  React.useEffect(() => {
+    if (!activeLesson) return;
+    setExpandedLessons((prev) => (prev[activeLesson.id] ? prev : { ...prev, [activeLesson.id]: true }));
+  }, [activeLesson]);
+
+  const resolveSegmentQa = (segment: SegmentView) => {
+    if (segment.practiceCard?.mode === 'game' && segment.practiceCard.game) {
+      return segment.practiceCard.game;
+    }
+    return segment.qa;
+  };
+
+  const isPracticeDone = React.useCallback((segment: SegmentView) => {
+    const practice = segment.practiceCard;
+    if (!practice) return false;
+
+    if (practice.mode === 'worksheet') {
+      const prompts = practice.worksheetPrompts ?? [];
+      const answers = worksheetDrafts[segment.id] ?? [];
+      return prompts.length > 0 && prompts.every((_, index) => (answers[index] ?? '').trim().length > 0);
+    }
+
+    if (practice.mode === 'game') {
+      return qaAnswers[segment.id] !== undefined;
+    }
+
+    if (practice.mode === 'homework') {
+      const text = (homeworkDrafts[segment.id] ?? '').trim();
+      const photos = homeworkPhotos[segment.id] ?? [];
+      if (!practice.homework?.requirePhoto) return text.length > 0;
+      return text.length > 0 && photos.length > 0;
+    }
+
+    if (practice.mode === 'annotate' && practice.annotate) {
+      const draft = annotationDrafts[segment.id];
+      const requireImage = practice.annotate.requireImage ?? true;
+      const requireText = practice.annotate.requireText ?? true;
+      const minStrokes = practice.annotate.minStrokes ?? 1;
+      const hasImage = requireImage ? Boolean(draft?.imageSrc) : true;
+      const hasText = requireText ? Boolean(draft?.note?.trim()) : true;
+      const strokeCount = draft?.strokes?.length ?? 0;
+      return hasImage && hasText && strokeCount >= minStrokes;
+    }
+
+    return false;
+  }, [annotationDrafts, homeworkDrafts, homeworkPhotos, qaAnswers, worksheetDrafts]);
+
+  const getLessonProgress = (lesson: WaterfallLesson) => {
+    let total = 0;
+    let done = 0;
+
+    lesson.segments.forEach((segment) => {
+      if (segment.practiceCard) {
+        total += 1;
+        if (isPracticeDone(segment)) done += 1;
+      }
+
+      if (segment.checklist && !segment.practiceCard) {
+        total += 1;
+        const current = checklistState[segment.id] ?? [];
+        if (segment.checklist.items.length > 0 && current.length === segment.checklist.items.length && current.every(Boolean)) {
+          done += 1;
+        }
+      }
+
+      if (segment.qa && !segment.practiceCard) {
+        total += 1;
+        if (qaAnswers[segment.id] !== undefined) done += 1;
+      }
+
+      if (segment.submission) {
+        total += 1;
+        if (submittedSegments[segment.id]) done += 1;
+      }
+    });
+
+    return {
+      total,
+      done,
+      ratio: total > 0 ? done / total : 1,
+    };
+  };
+
+  const getModuleProgress = (module: WaterfallModule) => {
+    const lessons = module.lessons.map((lesson) => getLessonProgress(lesson));
+    const total = lessons.reduce((sum, item) => sum + item.total, 0);
+    const done = lessons.reduce((sum, item) => sum + item.done, 0);
+    return {
+      total,
+      done,
+      ratio: total > 0 ? done / total : 0,
+    };
+  };
+
+  const quizStats = React.useMemo(() => {
+    let total = 0;
+    let answered = 0;
+    let correct = 0;
+    template.modules.forEach((module) => {
+      module.lessons.forEach((lesson) => {
+        lesson.segments.forEach((segment) => {
+          const quiz = resolveSegmentQa(segment);
+          if (!quiz) return;
+          total += 1;
+          const picked = qaAnswers[segment.id];
+          if (picked === undefined) return;
+          answered += 1;
+          if (picked === quiz.answerIndex) correct += 1;
+        });
+      });
+    });
+    return { total, answered, correct };
+  }, [template, qaAnswers]);
+
+  const submissionStats = React.useMemo(() => {
+    let total = 0;
+    let submitted = 0;
+    template.modules.forEach((module) => {
+      module.lessons.forEach((lesson) => {
+        lesson.segments.forEach((segment) => {
+          if (!segment.submission) return;
+          total += 1;
+          if (submittedSegments[segment.id]) submitted += 1;
+        });
+      });
+    });
+    return { total, submitted };
+  }, [template, submittedSegments]);
+
+  const applyPatches = (patches: DraftPatches) => {
+    if (patches.preferences) updatePreferences(patches.preferences);
+    if (patches.basicInfo) updateBasicInfo(patches.basicInfo);
+    if (patches.coreDesign) updateCoreDesign(patches.coreDesign);
+    if (patches.quickDesign) updateQuickDesign(patches.quickDesign);
+  };
+
+  const processInstruction = (content: string): InstructionResult => {
+    const cmd = content.trim();
+    const lower = cmd.toLowerCase();
+    let patches: DraftPatches = {};
+
+    const titleMatch = cmd.match(/改标题[:：]\s*(.+)$/);
+    const dqMatch = cmd.match(/改驱动问题[:：]\s*(.+)$/);
+    const taskMatch = cmd.match(/改核心任务[:：]\s*(.+)$/);
+    const flowMatch = cmd.match(/改活动流程[:：]\s*(.+)$/);
+    const outcomeMatch = cmd.match(/改预期成果[:：]\s*(.+)$/);
+    const evalMatch = cmd.match(/改评价[:：]\s*(.+)$/);
+    const supportMatch = cmd.match(/改分层[:：]\s*(.+)$/);
+    const extMatch = cmd.match(/改拓展[:：]\s*(.+)$/);
+
+    const moduleTitleMatch = cmd.match(/改模块\s*(\d+)\s*标题[:：]\s*(.+)$/);
+    const lessonTitleMatch = cmd.match(/改课时\s*(\d+)\s*(?:标题|主题)[:：]\s*(.+)$/);
+    const lessonObjectiveMatch = cmd.match(/改课时\s*(\d+)\s*目标[:：]\s*(.+)$/);
+
+    if (/清除自定义|重置模板/.test(cmd)) {
+      return { reply: '已重置模块与课时自定义命名。', patches: {}, resetOverrides: true };
+    }
+
+    if (moduleTitleMatch) {
+      return {
+        reply: `已更新模块 ${moduleTitleMatch[1]} 标题。`,
+        patches: {},
+        overridePatch: {
+          moduleTitles: { [Number(moduleTitleMatch[1])]: moduleTitleMatch[2].trim() },
+        },
+      };
+    }
+
+    if (lessonTitleMatch) {
+      return {
+        reply: `已更新课时 ${lessonTitleMatch[1]} 标题。`,
+        patches: {},
+        overridePatch: {
+          lessonTitles: { [Number(lessonTitleMatch[1])]: lessonTitleMatch[2].trim() },
+        },
+      };
+    }
+
+    if (lessonObjectiveMatch) {
+      return {
+        reply: `已更新课时 ${lessonObjectiveMatch[1]} 的最小模板目标。`,
+        patches: {},
+        overridePatch: {
+          lessonObjectives: { [Number(lessonObjectiveMatch[1])]: lessonObjectiveMatch[2].trim() },
+        },
+      };
+    }
+
+    if (titleMatch) {
+      patches.basicInfo = { title: titleMatch[1].trim() };
+      return { reply: '已更新课程标题，并刷新学生展示页。', patches };
+    }
+    if (dqMatch) {
+      patches.coreDesign = { drivingQuestion: dqMatch[1].trim() };
+      return { reply: '已更新驱动问题。', patches };
+    }
+    if (taskMatch) {
+      patches.quickDesign = { coreTask: taskMatch[1].trim() };
+      return { reply: '已更新核心任务。', patches };
+    }
+    if (flowMatch) {
+      patches.quickDesign = { activityFlow: flowMatch[1].trim() };
+      return { reply: '已更新活动流程。', patches };
+    }
+    if (outcomeMatch) {
+      patches.quickDesign = { expectedOutcome: outcomeMatch[1].trim() };
+      return { reply: '已更新预期成果。', patches };
+    }
+    if (evalMatch) {
+      patches.quickDesign = { assessment: evalMatch[1].trim() };
+      return { reply: '已更新评价方式。', patches };
+    }
+    if (supportMatch) {
+      patches.quickDesign = { supportPlan: supportMatch[1].trim() };
+      return { reply: '已更新分层支持方案。', patches };
+    }
+    if (extMatch) {
+      patches.quickDesign = { extension: extMatch[1].trim() };
+      return { reply: '已更新拓展任务。', patches };
+    }
+
+    if (/一键补全|自动补全|生成课程|生成预览/.test(cmd)) {
+      patches = buildAutoPatches(draft);
+      return { reply: '已完成一键补全，并刷新互动学习页。', patches };
+    }
+
+    if (/更简洁|太长|简短/.test(cmd)) {
+      if (draft.courseType === 'pbl') {
+        patches.coreDesign = {
+          drivingQuestion: simplifyText(draft.coreDesign.drivingQuestion, '我们如何通过本课程解决一个真实问题？'),
+          scenario: simplifyText(draft.coreDesign.scenario, '围绕真实场景开展任务，重在实践与表达。'),
+          milestones: simplifyText(draft.coreDesign.milestones, '导入；实践；展示'),
+        };
+      } else {
+        patches.quickDesign = {
+          coreTask: simplifyText(draft.quickDesign.coreTask, '完成一个可展示的学习任务。'),
+          activityFlow: simplifyText(draft.quickDesign.activityFlow, '导入；实践；展示'),
+          expectedOutcome: simplifyText(draft.quickDesign.expectedOutcome, '学生完成任务并表达思路。'),
+        };
+      }
+      return { reply: '已压缩为简洁表达。', patches };
+    }
+
+    if (/更详细|展开|丰富/.test(cmd)) {
+      if (draft.courseType === 'pbl') {
+        patches.coreDesign = {
+          scenario: expandText(
+            draft.coreDesign.scenario,
+            '可加入调研、分工协作与阶段复盘，确保过程证据可追溯。',
+          ),
+          milestones: expandText(
+            draft.coreDesign.milestones,
+            '建议每个里程碑都配一个可观测成果。',
+          ),
+        };
+      } else {
+        patches.quickDesign = {
+          activityFlow: expandText(
+            draft.quickDesign.activityFlow,
+            '建议加入中途反馈点与时间提醒。',
+          ),
+          expectedOutcome: expandText(
+            draft.quickDesign.expectedOutcome,
+            '同时关注知识掌握、过程参与与成果表达。',
+          ),
+        };
+      }
+      return { reply: '已扩展为详细版本。', patches };
+    }
+
+    if (lower.includes('轻量')) {
+      patches.preferences = { entryDifficulty: 'easy' };
+      return { reply: '已切换到轻量录入模式。', patches };
+    }
+    if (lower.includes('标准')) {
+      patches.preferences = { entryDifficulty: 'normal' };
+      return { reply: '已切换到标准录入模式。', patches };
+    }
+    if (lower.includes('进阶')) {
+      patches.preferences = { entryDifficulty: 'advanced' };
+      return { reply: '已切换到进阶录入模式。', patches };
+    }
+
+    return {
+      reply: '已记录。你可以继续改模块名、课时名或课时目标。',
+      patches: {},
+    };
+  };
+
+  const handleInstruction = (content: string) => {
+    if (!content.trim()) return;
+    const next = [...messages, { id: `user-${Date.now()}`, role: 'user', text: content } as ChatMessage];
+    const { reply, patches, overridePatch, resetOverrides } = processInstruction(content);
+    const draftAfter = mergeDraftWithPatches(draft, patches);
+
+    if (resetOverrides) {
+      setOverrides(createEmptyTemplateOverrides());
+    } else if (overridePatch) {
+      setOverrides((prev) => mergeTemplateOverrides(prev, overridePatch));
+    }
+
+    applyPatches(patches);
+    const expectedModuleCount = buildCourseWaterfallTemplate(
+      draftAfter,
+      resetOverrides ? createEmptyTemplateOverrides() : mergeTemplateOverrides(overrides, overridePatch),
+    ).modules.length;
+
+    setMessages([
+      ...next,
+      {
+        id: `ai-${Date.now()}`,
+        role: 'ai',
+        text: `${reply} 当前共 ${expectedModuleCount} 个阶段模块。`,
+      },
+    ]);
+    setInput('');
+  };
+
+  const handlePublishCourse = () => {
+    const courseTitle = draft.basicInfo.title.trim() || template.title;
+    markPublished();
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'futureide:course-published',
+        payload: {
+          projectId: draft.integration.projectId,
+          projectTitle: draft.integration.projectTitle,
+          courseTitle,
+        },
+      }, '*');
+    }
+    setPublishHint(`已发布：${courseTitle}`);
+  };
+
+  const heroImage = isFoodTheme
+    ? foodHeroImage
+    : isActivityTheme
+      ? activityHeroImage
+      : seedImage(courseHeroSeed[draft.courseType], 1600, 800);
+
+  const rootThemeClass = isFoodTheme
+    ? 'kid-theme-paper kid-theme-food'
+    : isActivityTheme
+      ? 'activity-theme-paper kid-theme-activity'
+      : '';
+
+  return (
+    <div className={`${visualTheme.pageBgClass} ${rootThemeClass} min-h-screen flex flex-col font-sans text-slate-900`}>
+      <Header themeColor="teal" />
+
+      <main className="flex-1 py-8 px-4 md:px-8 max-w-[1500px] mx-auto w-full">
+        <StepIndicator currentStep={4} />
+
+        <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6">
+          <section className={`bg-white rounded-2xl border border-slate-200 p-5 flex flex-col min-h-[720px] ${isPlayfulTheme ? 'kid-panel' : ''}`}>
+            <div className="mb-4">
+              <h2 className={`text-xl font-bold text-slate-900 flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
+                <span className="material-symbols-outlined text-[22px]">chat</span>
+                课程设计对话窗口
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">左侧微调设计，右侧实时生成学生端互动学习页。</p>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {messages.map((msg) => (
+                <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    msg.role === 'user'
+                      ? (isPlayfulTheme ? 'kid-chat-user' : 'bg-primary-teal text-white')
+                      : (isPlayfulTheme ? 'kid-chat-ai' : 'bg-slate-100 text-slate-700')
+                  }`}>
+                    {msg.text}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4">
+              <div className="flex gap-2">
+                <input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleInstruction(input);
+                  }}
+                  placeholder="例如：改模块1标题：生态科考；改课时2目标：..."
+                  className={`flex-1 h-11 px-4 rounded-lg border border-slate-300 focus:border-primary-teal outline-none ${isPlayfulTheme ? 'kid-input' : ''}`}
+                />
+                <button
+                  onClick={() => handleInstruction(input)}
+                  className={`px-4 h-11 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 ${isPlayfulTheme ? 'kid-send-btn' : ''}`}
+                >
+                  发送
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className={`relative overflow-hidden rounded-3xl border p-5 md:p-6 ${visualTheme.previewShellClass} ${isPlayfulTheme ? 'kid-shell' : ''}`}>
+            {isFoodTheme ? (
+              <>
+                <div className="pointer-events-none absolute -top-14 -right-14 h-40 w-40 rounded-full bg-[#118ab2]/30 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-14 -left-14 h-44 w-44 rounded-full bg-[#ef476f]/30 blur-2xl" />
+                <div className="pointer-events-none absolute top-3 right-5 text-2xl kid-sticker rounded-full px-2 py-1">🍜</div>
+                <div className="pointer-events-none absolute top-16 right-16 text-xl kid-sticker rounded-full px-2 py-1" style={{ animationDelay: '0.7s' }}>🍓</div>
+              </>
+            ) : isActivityTheme ? (
+              <>
+                <div className="pointer-events-none absolute -top-14 -right-14 h-44 w-44 rounded-full bg-emerald-300/35 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-14 -left-14 h-44 w-44 rounded-full bg-lime-300/30 blur-2xl" />
+                <div className="pointer-events-none absolute top-3 right-5 text-2xl kid-sticker rounded-full px-2 py-1">🌿</div>
+                <div className="pointer-events-none absolute top-16 right-16 text-xl kid-sticker rounded-full px-2 py-1" style={{ animationDelay: '0.7s' }}>🦆</div>
+              </>
+            ) : null}
+            <div className="relative overflow-hidden rounded-2xl min-h-[220px]">
+              <img
+                src={heroImage}
+                alt={template.title}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+              />
+              <div className={`absolute inset-0 ${visualTheme.heroOverlayClass}`} />
+              <div className="relative z-10 p-5 md:p-6 text-white">
+                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full backdrop-blur text-xs font-semibold ${visualTheme.heroBadgeClass} ${isPlayfulTheme ? 'kid-badge -rotate-1' : ''}`}>
+                  <span className="material-symbols-outlined text-sm">school</span>
+                  学生互动学习页
+                </div>
+                <h2 className={`mt-3 text-2xl md:text-3xl font-bold leading-tight ${isPlayfulTheme ? 'kid-hero-title' : ''}`}>{template.title}</h2>
+                <p className="mt-2 text-sm md:text-base text-white/90 max-w-3xl">{template.summary}</p>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  <span className={`px-2.5 py-1 rounded-md bg-white/20 ${isPlayfulTheme ? 'kid-chip' : ''}`}>{template.courseTypeLabel}</span>
+                  <span className={`px-2.5 py-1 rounded-md bg-white/20 ${isPlayfulTheme ? 'kid-chip' : ''}`}>{template.difficultyLabel}</span>
+                  <span className={`px-2.5 py-1 rounded-md bg-white/20 ${isPlayfulTheme ? 'kid-chip' : ''}`}>{lessonFlow.length} 课时</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+              <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card kid-highlight' : ''}`}>
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[14px]">quiz</span>
+                  互动问答
+                </div>
+                <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{quizStats.answered}/{quizStats.total}</div>
+                <div className="text-xs text-slate-500">已回答，正确 {quizStats.correct}</div>
+              </div>
+              <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[14px]">upload</span>
+                  学习提交
+                </div>
+                <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{submissionStats.submitted}/{submissionStats.total}</div>
+                <div className="text-xs text-slate-500">已完成提交记录</div>
+              </div>
+              <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[14px]">menu_book</span>
+                  课程标准
+                </div>
+                <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{template.standards.length} 条</div>
+                <div className="text-xs text-slate-500">已自动对齐</div>
+              </div>
+            </div>
+            <div className={`mt-3 rounded-xl border border-dashed border-slate-300/70 bg-white/70 px-3 py-2 text-xs text-slate-600 ${isPlayfulTheme ? 'kid-card kid-shimmer-strip' : ''}`}>
+              {visualTheme.helperText}
+            </div>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className={`text-base font-bold text-slate-900 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
+                  <span className="material-symbols-outlined text-[18px]">map</span>
+                  阶段导航（横向）
+                </h3>
+                <span className="text-xs text-slate-500">点击切换阶段</span>
+              </div>
+
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {template.modules.map((module, index) => {
+                  const progress = getModuleProgress(module);
+                  const selected = module.id === activeModule?.id;
+                  const moduleImage = isFoodTheme
+                    ? foodModuleImages[index % foodModuleImages.length]
+                    : isActivityTheme
+                      ? activityModuleImages[index % activityModuleImages.length]
+                      : seedImage(moduleImageSeed[draft.courseType][index] || `${draft.courseType}-module-${index + 1}`, 640, 360);
+                  const moduleIcon = isActivityTheme
+                    ? (module.icon || 'forest')
+                    : ['travel_explore', 'inventory_2', 'campaign', 'emoji_events'][index % 4];
+
+                  return (
+                    <button
+                      key={module.id}
+                      type="button"
+                      onClick={() => setActiveModuleId(module.id)}
+                      className={`min-w-[250px] rounded-2xl border text-left transition-all duration-300 overflow-hidden ${
+                        isPlayfulTheme
+                          ? `kid-module-card ${selected ? 'kid-module-card-active' : 'kid-module-card-idle'} ${index % 2 === 0 ? 'kid-tilt-left' : 'kid-tilt-right'}`
+                          : ''
+                      } ${
+                        !isPlayfulTheme
+                          ? selected
+                            ? 'border-primary-teal shadow-lg shadow-primary-teal/20 -translate-y-0.5'
+                            : 'border-slate-200 hover:border-primary-teal/40 hover:-translate-y-0.5'
+                          : ''
+                      }`}
+                    >
+                      <div className="relative h-28">
+                        <img src={moduleImage} alt={module.title} className="absolute inset-0 w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
+                        <div className="absolute left-2 top-2 rounded-full bg-white/90 px-1.5 py-1 text-[#073b4c]">
+                          <span className="material-symbols-outlined text-[14px] leading-none">{moduleIcon}</span>
+                        </div>
+                        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-white text-xs font-semibold">
+                          <span>{module.phase}</span>
+                          <span>{module.lessons.length} 课时</span>
+                        </div>
+                      </div>
+                      <div className="p-3">
+                        <div className={`font-bold text-slate-900 line-clamp-1 ${isPlayfulTheme ? 'kid-card-title' : ''}`}>{module.title}</div>
+                        <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div className={`h-full ${moduleToneDotClass[module.tone]}`} style={{ width: `${Math.round(progress.ratio * 100)}%` }} />
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">互动完成 {progress.done}/{progress.total || 0}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {activeModule ? (
+              <div className={`mt-5 rounded-2xl border p-4 ${moduleToneClass[activeModule.tone]} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                <div className="grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-4">
+                  <div className="relative h-36 lg:h-full min-h-[140px] rounded-xl overflow-hidden">
+                    <img
+                      src={isFoodTheme
+                        ? foodModuleImages[template.modules.findIndex((item) => item.id === activeModule.id) % foodModuleImages.length]
+                        : isActivityTheme
+                          ? activityModuleImages[template.modules.findIndex((item) => item.id === activeModule.id) % activityModuleImages.length]
+                        : seedImage(moduleImageSeed[draft.courseType][template.modules.findIndex((item) => item.id === activeModule.id)] || `${draft.courseType}-active`, 640, 360)}
+                      alt={activeModule.title}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 to-transparent" />
+                    <div className="absolute left-3 bottom-3 text-white text-sm font-semibold">{activeModule.phase}</div>
+                  </div>
+                  <div>
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h4 className={`text-xl font-bold text-slate-900 ${isPlayfulTheme ? 'kid-card-title' : ''}`}>{activeModule.title}</h4>
+                      <span className={`text-xs px-2 py-1 rounded-md ${moduleToneChipClass[activeModule.tone]} ${isPlayfulTheme ? 'kid-chip' : ''}`}>{activeModule.duration}</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {activeModule.objectives.slice(0, 4).map((item) => (
+                        <div key={item} className={`rounded-lg border border-white/70 bg-white/70 px-3 py-2 text-sm text-slate-700 ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                          <span className="material-symbols-outlined text-sm align-[-2px] mr-1">check_circle</span>
+                          {item}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {activeModule.tools.slice(0, 4).map((tool) => (
+                        <span key={tool} className={`text-xs px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-600 ${isPlayfulTheme ? 'kid-chip' : ''}`}>{tool}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className={`text-base font-bold text-slate-900 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
+                  <span className="material-symbols-outlined text-[18px]">auto_stories</span>
+                  课时学习面板
+                </h3>
+                <span className="text-xs text-slate-500">每次只看 1 个课时</span>
+              </div>
+
+              {activeLessons.length > 1 ? (
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {activeLessons.map((lesson) => {
+                    const selected = lesson.id === activeLesson?.id;
+                    return (
+                      <button
+                        key={`lesson-tab-${lesson.id}`}
+                        type="button"
+                        onClick={() => setActiveLessonId(lesson.id)}
+                        className={`h-9 px-3 rounded-lg border text-xs font-semibold transition-colors ${isPlayfulTheme ? 'kid-tab-btn' : ''} ${selected ? visualTheme.lessonNavActiveClass : visualTheme.lessonNavIdleClass}`}
+                      >
+                        第{lesson.order}课时
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {activeLessons.length > 1 ? (
+                <div className="mb-3 flex items-center justify-between">
+                  <button
+                    type="button"
+                    disabled={activeLessonIndex <= 0}
+                    onClick={() => {
+                      if (activeLessonIndex <= 0) return;
+                      setActiveLessonId(activeLessons[activeLessonIndex - 1].id);
+                    }}
+                    className={`h-8 px-3 rounded-lg border text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${isPlayfulTheme ? 'kid-action-btn' : ''} ${visualTheme.lessonSwitchButtonClass}`}
+                  >
+                    上一课时
+                  </button>
+                  <div className="text-xs text-slate-500">
+                    第 {activeLessonIndex + 1} / {activeLessons.length} 课时
+                  </div>
+                  <button
+                    type="button"
+                    disabled={activeLessonIndex >= activeLessons.length - 1}
+                    onClick={() => {
+                      if (activeLessonIndex >= activeLessons.length - 1) return;
+                      setActiveLessonId(activeLessons[activeLessonIndex + 1].id);
+                    }}
+                    className={`h-8 px-3 rounded-lg border text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${isPlayfulTheme ? 'kid-action-btn' : ''} ${visualTheme.lessonSwitchButtonClass}`}
+                  >
+                    下一课时
+                  </button>
+                </div>
+              ) : null}
+
+              <div>
+                {activeLessons.filter((lesson) => lesson.id === activeLesson?.id).map((lesson, lessonIndex) => {
+                  const lessonImage = isFoodTheme
+                    ? foodLessonImages[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % foodLessonImages.length]
+                    : isActivityTheme
+                      ? activityLessonImages[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % activityLessonImages.length]
+                    : seedImage(
+                      `${lessonImageSeed[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % lessonImageSeed.length]}-${draft.courseType}-${lesson.order}`,
+                      640,
+                      360,
+                    );
+                  const expanded = Boolean(expandedLessons[lesson.id]);
+                  const progress = getLessonProgress(lesson);
+
+                  return (
+                    <article
+                      key={lesson.id}
+                      className={`w-full rounded-2xl border shadow-sm hover:shadow-lg transition-all duration-300 ${visualTheme.lessonCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}
+                    >
+                      <div className="relative h-36 rounded-t-2xl overflow-hidden">
+                        <img src={lessonImage} alt={lesson.title} className="absolute inset-0 w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/5" />
+                        <div className="absolute left-3 right-3 bottom-2 text-white">
+                          <div className="text-[11px] uppercase tracking-wider">第 {lesson.order} 课时 · {lesson.duration}</div>
+                          <div className={`text-base font-bold line-clamp-1 ${isPlayfulTheme ? 'kid-card-title' : ''}`}>{lesson.title}</div>
+                        </div>
+                      </div>
+
+                      <div className="p-4">
+                        <p className="text-sm text-slate-700 leading-relaxed">{lesson.description}</p>
+
+                        <div className="mt-3 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div className={`h-full ${isFoodTheme ? 'bg-[#06d6a0]' : isActivityTheme ? 'bg-[#2e7d57]' : 'bg-primary-teal'}`} style={{ width: `${Math.round(progress.ratio * 100)}%` }} />
+                        </div>
+                        <div className="mt-1 text-[11px] text-slate-500">本课互动完成 {progress.done}/{progress.total || 0}</div>
+
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLessons((prev) => ({ ...prev, [lesson.id]: !prev[lesson.id] }))}
+                          className={`mt-3 w-full h-10 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 ${isPlayfulTheme ? 'kid-action-btn' : ''}`}
+                        >
+                          {expanded ? '收起本课详情' : '展开本课详情'}
+                        </button>
+
+                        {expanded ? (
+                          <div className="mt-3 space-y-3">
+                            {lesson.segments.map((segment, segmentIndex) => {
+                              const knowledgeCard = segment.knowledgeCard;
+                              const practiceCard = segment.practiceCard;
+                              const checklist = segment.checklist;
+                              const qa = segment.qa;
+                              const practiceGame = practiceCard?.mode === 'game' ? practiceCard.game : undefined;
+                              const submission = segment.submission;
+                              const resources = segment.resources;
+
+                              const checklistValues = checklist ? (checklistState[segment.id] ?? Array(checklist.items.length).fill(false)) : [];
+                              const checklistDone = checklistValues.filter(Boolean).length;
+                              const selectedAnswer = qa ? qaAnswers[segment.id] : undefined;
+                              const selectedPracticeAnswer = practiceGame ? qaAnswers[segment.id] : undefined;
+                              const practiceDone = practiceCard ? isPracticeDone(segment) : false;
+                              const worksheetAnswers = practiceCard?.mode === 'worksheet'
+                                ? (worksheetDrafts[segment.id] ?? Array(practiceCard.worksheetPrompts?.length ?? 0).fill(''))
+                                : [];
+                              const homeworkText = homeworkDrafts[segment.id] ?? '';
+                              const homeworkPhotoList = homeworkPhotos[segment.id] ?? [];
+                              const annotationDraft = annotationDrafts[segment.id];
+                              const submitted = Boolean(submittedSegments[segment.id]);
+
+                              const expandedKnowledgePoints = Boolean(expandedKnowledge[segment.id]);
+                              const visibleKnowledgePoints = knowledgeCard?.points
+                                ? pickShortLines(knowledgeCard.points, expandedKnowledgePoints)
+                                : [];
+
+                              return (
+                                <section key={segment.id} className={`rounded-xl border border-slate-200 bg-white p-3 ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className={`text-sm font-semibold text-slate-800 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-card-title' : ''}`}>
+                                      <span className="material-symbols-outlined text-[16px]">{getSegmentIcon(segment)}</span>
+                                      {segment.title}
+                                    </div>
+                                  <div className="text-[11px] text-slate-500">{segment.duration}</div>
+                                  </div>
+                                  <p className="text-xs text-slate-600 mt-1">{segment.description}</p>
+
+                                  {knowledgeCard?.points?.length ? (
+                                    <div className={`mt-3 rounded-lg border p-2.5 ${visualTheme.knowledgeCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                      <div className="text-xs font-semibold text-sky-800">{knowledgeCard.title}</div>
+                                      <div className="mt-2 space-y-1.5">
+                                        {visibleKnowledgePoints.map((point) => (
+                                          <div key={`${segment.id}-knowledge-${point}`} className="text-xs text-sky-900 flex items-start gap-1.5">
+                                            <span className="material-symbols-outlined text-[14px] leading-none mt-[1px]">lightbulb</span>
+                                            <span>{point}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                      {knowledgeCard.points.length > 2 ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setExpandedKnowledge((prev) => ({ ...prev, [segment.id]: !prev[segment.id] }))}
+                                          className={`mt-2 text-[11px] font-semibold text-primary-teal hover:underline ${isPlayfulTheme ? 'kid-card-title' : ''}`}
+                                        >
+                                          {expandedKnowledgePoints ? '收起文字说明' : `展开剩余 ${knowledgeCard.points.length - 2} 条说明`}
+                                        </button>
+                                      ) : null}
+                                      {knowledgeCard.media?.length ? (
+                                        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                                          {knowledgeCard.media.map((media, mediaIndex) => {
+                                            const cover = media.type === 'video'
+                                              ? (media.thumbnail || seedImage(`knowledge-video-${segment.id}-${mediaIndex}`, 420, 240))
+                                              : media.url;
+                                            return (
+                                              <a
+                                                key={`${segment.id}-knowledge-media-${media.title}-${mediaIndex}`}
+                                                href={media.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className={`min-w-[180px] max-w-[200px] rounded-lg border border-sky-200 bg-white overflow-hidden hover:border-primary-teal/40 ${isPlayfulTheme ? 'kid-card' : ''}`}
+                                              >
+                                                <div className="relative h-20">
+                                                  <img src={cover} alt={media.title} className="absolute inset-0 w-full h-full object-cover" />
+                                                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                                                  <div className="absolute top-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-white/85 text-slate-700">
+                                                    {media.type === 'video' ? 'B站视频' : media.type === 'gif' ? '动图' : '示意图'}
+                                                  </div>
+                                                  <div className="absolute left-2 right-2 bottom-1 text-white text-[11px] font-semibold line-clamp-1">{media.title}</div>
+                                                </div>
+                                                {media.note ? (
+                                                  <div className="px-2 py-1.5 text-[11px] text-slate-600 line-clamp-2">{media.note}</div>
+                                                ) : null}
+                                              </a>
+                                            );
+                                          })}
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+
+                                  {practiceCard ? (
+                                    <div className={`mt-3 rounded-lg border p-2.5 ${visualTheme.practiceCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="text-xs font-semibold text-violet-800">{practiceCard.title}</div>
+                                        <span className={`text-[11px] ${practiceDone ? 'text-emerald-700 font-semibold' : 'text-violet-700'}`}>
+                                          {practiceDone ? '已达成' : '进行中'}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 text-[11px] text-violet-700">{practiceCard.guide}</div>
+
+                                      {practiceCard.mode === 'worksheet' ? (
+                                        <div className="mt-2 space-y-2">
+                                          {(practiceCard.worksheetPrompts ?? []).map((prompt, promptIndex) => (
+                                            <div key={`${segment.id}-worksheet-${prompt}`}>
+                                              <div className="text-[11px] text-slate-700 mb-1">{prompt}</div>
+                                              <textarea
+                                                rows={2}
+                                                value={worksheetAnswers[promptIndex] ?? ''}
+                                                onChange={(e) => {
+                                                  const value = e.target.value;
+                                                  setWorksheetDrafts((prev) => {
+                                                    const current = prev[segment.id] ?? Array(practiceCard.worksheetPrompts?.length ?? 0).fill('');
+                                                    const next = [...current];
+                                                    next[promptIndex] = value;
+                                                    return { ...prev, [segment.id]: next };
+                                                  });
+                                                  setPracticeSaved((prev) => ({ ...prev, [segment.id]: false }));
+                                                }}
+                                                placeholder="请输入你的学习单答案..."
+                                                className="w-full rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none focus:border-primary-teal resize-y"
+                                              />
+                                            </div>
+                                          ))}
+                                          <div className="flex items-center justify-between">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (!isPracticeDone(segment)) return;
+                                                setPracticeSaved((prev) => ({ ...prev, [segment.id]: true }));
+                                              }}
+                                              className={`h-8 px-3 rounded-lg text-xs font-semibold ${
+                                                isFoodTheme
+                                                  ? 'kid-action-btn bg-[#118ab2] text-white hover:bg-[#0f7b9d]'
+                                                  : isActivityTheme
+                                                    ? 'kid-action-btn bg-[#2e7d57] text-white hover:bg-[#236446]'
+                                                  : 'bg-violet-600 text-white hover:bg-violet-700'
+                                              }`}
+                                            >
+                                              保存学习单
+                                            </button>
+                                            <span className={`text-[11px] ${practiceSaved[segment.id] ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                                              {practiceSaved[segment.id] ? '已保存' : '未保存'}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ) : null}
+
+                                      {practiceCard.mode === 'game' && practiceGame ? (
+                                        <div className="mt-2">
+                                          <div className="text-xs text-slate-700">{practiceGame.question}</div>
+                                          <div className="mt-2 grid grid-cols-1 gap-1.5">
+                                            {practiceGame.options.map((option, optionIndex) => {
+                                              const selected = selectedPracticeAnswer === optionIndex;
+                                              return (
+                                                <button
+                                                  key={`${segment.id}-practice-game-${option}`}
+                                                  type="button"
+                                                  onClick={() => setQaAnswers((prev) => ({ ...prev, [segment.id]: optionIndex }))}
+                                                  className={`text-left rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                                                    selected
+                                                      ? 'border-violet-500 bg-violet-100 text-violet-800 font-semibold'
+                                                      : 'border-violet-200 bg-white text-slate-700 hover:bg-slate-50'
+                                                  }`}
+                                                >
+                                                  {option}
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                          {selectedPracticeAnswer !== undefined ? (
+                                            <div className={`mt-2 rounded-lg border px-2 py-1.5 text-[11px] ${
+                                              selectedPracticeAnswer === practiceGame.answerIndex
+                                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                                : 'border-amber-300 bg-amber-50 text-amber-800'
+                                            }`}>
+                                              {selectedPracticeAnswer === practiceGame.answerIndex ? '闯关成功。' : '已作答。'} {practiceGame.explanation}
+                                            </div>
+                                          ) : null}
+                                        </div>
+                                      ) : null}
+
+                                      {practiceCard.mode === 'homework' && practiceCard.homework ? (
+                                        <div className="mt-2 space-y-2">
+                                          <div>
+                                            <div className="text-[11px] text-slate-700 mb-1">{practiceCard.homework.textLabel}</div>
+                                            <textarea
+                                              rows={3}
+                                              value={homeworkText}
+                                              onChange={(e) => {
+                                                setHomeworkDrafts((prev) => ({ ...prev, [segment.id]: e.target.value }));
+                                                setPracticeSaved((prev) => ({ ...prev, [segment.id]: false }));
+                                              }}
+                                              placeholder={practiceCard.homework.textPlaceholder}
+                                              className="w-full rounded-lg border border-violet-200 bg-white px-2 py-2 text-xs text-slate-700 outline-none focus:border-primary-teal resize-y"
+                                            />
+                                          </div>
+                                          <div>
+                                            <div className="text-[11px] text-slate-700 mb-1">{practiceCard.homework.photoLabel || '上传照片（可选）'}</div>
+                                            <input
+                                              type="file"
+                                              accept="image/*"
+                                              multiple
+                                              onChange={(e) => {
+                                                const fileList = e.target.files;
+                                                const files = fileList ? Array.from(fileList).map((file: File) => file.name) : [];
+                                                setHomeworkPhotos((prev) => ({ ...prev, [segment.id]: files }));
+                                                setPracticeSaved((prev) => ({ ...prev, [segment.id]: false }));
+                                              }}
+                                              className="block w-full text-[11px] text-slate-600 file:mr-2 file:h-7 file:px-2 file:rounded-md file:border file:border-violet-300 file:bg-white file:text-violet-700"
+                                            />
+                                            {homeworkPhotoList.length > 0 ? (
+                                              <div className="mt-1 flex flex-wrap gap-1">
+                                                {homeworkPhotoList.map((name) => (
+                                                  <span key={`${segment.id}-photo-${name}`} className="text-[10px] px-2 py-0.5 rounded bg-white border border-violet-200 text-violet-700">{name}</span>
+                                                ))}
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                          <div className="flex items-center justify-between">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (!isPracticeDone(segment)) return;
+                                                setPracticeSaved((prev) => ({ ...prev, [segment.id]: true }));
+                                              }}
+                                              className={`h-8 px-3 rounded-lg text-xs font-semibold ${
+                                                isFoodTheme
+                                                  ? 'kid-action-btn bg-[#06d6a0] text-[#073b4c] hover:bg-[#04c494]'
+                                                  : isActivityTheme
+                                                    ? 'kid-action-btn bg-[#3aa66b] text-white hover:bg-[#2f8f58]'
+                                                  : 'bg-violet-600 text-white hover:bg-violet-700'
+                                              }`}
+                                            >
+                                              提交作业
+                                            </button>
+                                            <span className={`text-[11px] ${practiceSaved[segment.id] ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                                              {practiceSaved[segment.id]
+                                                ? '已提交'
+                                                : practiceCard.homework.requirePhoto
+                                                  ? '需文字+照片'
+                                                  : '需文字说明'}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ) : null}
+
+                                      {practiceCard.mode === 'annotate' && practiceCard.annotate ? (
+                                        <div className="mt-2 space-y-2">
+                                          <SegmentAnnotator
+                                            segmentId={segment.id}
+                                            config={practiceCard.annotate}
+                                            draft={annotationDraft}
+                                            onChange={(next) => {
+                                              setAnnotationDrafts((prev) => ({ ...prev, [segment.id]: next }));
+                                              setPracticeSaved((prev) => ({ ...prev, [segment.id]: false }));
+                                            }}
+                                          />
+                                          <div className="flex items-center justify-between">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (!isPracticeDone(segment)) return;
+                                                setPracticeSaved((prev) => ({ ...prev, [segment.id]: true }));
+                                              }}
+                                              className={`h-8 px-3 rounded-lg text-xs font-semibold ${
+                                                isFoodTheme
+                                                  ? 'kid-action-btn bg-[#ffd166] text-[#073b4c] hover:bg-[#ffc74f]'
+                                                  : isActivityTheme
+                                                    ? 'kid-action-btn bg-[#8ecf8f] text-[#15593b] hover:bg-[#7bc27c]'
+                                                  : 'bg-violet-600 text-white hover:bg-violet-700'
+                                              }`}
+                                            >
+                                              提交标注成果
+                                            </button>
+                                            <span className={`text-[11px] ${practiceSaved[segment.id] ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                                              {practiceSaved[segment.id]
+                                                ? '已提交'
+                                                : `需上传+标注${practiceCard.annotate.requireText ? '+说明' : ''}`}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+
+                                  {checklist ? (
+                                    <div className={`mt-3 rounded-lg border p-2.5 ${visualTheme.checklistCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                      <div className="flex items-center justify-between">
+                                        <div className="text-xs font-semibold text-slate-700">{checklist.title || '任务清单'}</div>
+                                        <div className="text-[11px] text-slate-500">
+                                          {practiceCard ? (practiceDone ? checklist.items.length : 0) : checklistDone}/{checklist.items.length}
+                                        </div>
+                                      </div>
+                                      {checklist.note ? (
+                                        <div className="mt-1 text-[11px] text-slate-500">{checklist.note}</div>
+                                      ) : null}
+                                      <div className="mt-2 space-y-1.5">
+                                        {checklist.items.map((item, itemIndex) => {
+                                          if (practiceCard) {
+                                            return (
+                                              <div
+                                                key={`${segment.id}-${item}`}
+                                                className={`w-full text-left rounded-lg border px-2 py-1.5 text-xs flex items-center gap-2 ${
+                                                  practiceDone
+                                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                                    : 'border-slate-200 bg-white text-slate-700'
+                                                }`}
+                                              >
+                                                <span className={`size-4 rounded-full border flex items-center justify-center ${practiceDone ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-white'}`}>
+                                                  {practiceDone ? <span className="material-symbols-outlined text-[11px] text-white">check</span> : null}
+                                                </span>
+                                                <span>{item}</span>
+                                              </div>
+                                            );
+                                          }
+
+                                          const checked = checklistValues[itemIndex];
+                                          return (
+                                            <button
+                                              key={`${segment.id}-${item}`}
+                                              type="button"
+                                              onClick={() => {
+                                                setChecklistState((prev) => {
+                                                  const current = prev[segment.id] ?? Array(checklist.items.length).fill(false);
+                                                  const next = [...current];
+                                                  next[itemIndex] = !next[itemIndex];
+                                                  return { ...prev, [segment.id]: next };
+                                                });
+                                              }}
+                                              className={`w-full text-left rounded-lg border px-2 py-1.5 text-xs flex items-center gap-2 transition-colors ${
+                                                checked
+                                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                              }`}
+                                            >
+                                              <span className={`size-4 rounded-full border flex items-center justify-center ${checked ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-white'}`}>
+                                                {checked ? <span className="material-symbols-outlined text-[11px] text-white">check</span> : null}
+                                              </span>
+                                              <span>{item}</span>
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ) : null}
+
+                                  {qa && !practiceCard ? (
+                                    <div className={`mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                      <div className="text-xs font-semibold text-slate-700">互动提问</div>
+                                      <div className="text-xs text-slate-700 mt-1">{qa.question}</div>
+                                      <div className="mt-2 grid grid-cols-1 gap-1.5">
+                                        {qa.options.map((option, optionIndex) => {
+                                          const selected = selectedAnswer === optionIndex;
+                                          return (
+                                            <button
+                                              key={`${segment.id}-qa-${option}`}
+                                              type="button"
+                                              onClick={() => setQaAnswers((prev) => ({ ...prev, [segment.id]: optionIndex }))}
+                                              className={`text-left rounded-lg border px-2 py-1.5 text-xs transition-colors ${
+                                                selected
+                                                  ? 'border-primary-teal bg-primary-teal/10 text-primary-teal font-semibold'
+                                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                              }`}
+                                            >
+                                              {option}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+
+                                      {selectedAnswer !== undefined ? (
+                                        <div className={`mt-2 rounded-lg border px-2 py-1.5 text-[11px] ${
+                                          selectedAnswer === qa.answerIndex
+                                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                            : 'border-amber-300 bg-amber-50 text-amber-800'
+                                        }`}>
+                                          {selectedAnswer === qa.answerIndex ? '回答正确。' : '已作答。'} {qa.explanation}
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+
+                                  {submission ? (
+                                    <div className={`mt-3 rounded-lg border p-2.5 ${visualTheme.submissionCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
+                                      <div className="text-xs font-semibold text-slate-700">{submission.label}</div>
+                                      <textarea
+                                        rows={3}
+                                        value={submissionDrafts[segment.id] ?? ''}
+                                        onChange={(e) => setSubmissionDrafts((prev) => ({ ...prev, [segment.id]: e.target.value }))}
+                                        placeholder={submission.placeholder}
+                                        className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700 outline-none focus:border-primary-teal resize-y"
+                                      />
+                                      <div className="mt-2 flex items-center justify-between">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const text = (submissionDrafts[segment.id] ?? '').trim();
+                                            if (!text) return;
+                                            setSubmittedSegments((prev) => ({ ...prev, [segment.id]: true }));
+                                          }}
+                                          className={`h-8 px-3 rounded-lg text-xs font-semibold ${
+                                            isFoodTheme
+                                              ? 'kid-action-btn bg-[#ef476f] text-white hover:bg-[#dd3f65]'
+                                              : isActivityTheme
+                                                ? 'kid-action-btn bg-[#1f7a50] text-white hover:bg-[#16623f]'
+                                              : 'bg-primary-teal text-white hover:bg-primary-teal/90'
+                                          }`}
+                                        >
+                                          提交学习记录
+                                        </button>
+                                        <span className={`text-[11px] ${submitted ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                                          {submitted ? '已完成提交' : '未提交'}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ) : null}
+
+                                  {resources?.length ? (
+                                    <div className="mt-3">
+                                      <div className="text-xs font-semibold text-slate-700 mb-2">图文资源</div>
+                                      <div className="flex gap-2 overflow-x-auto pb-1">
+                                        {resources.map((resource, resourceIndex) => {
+                                          const resourceImage = resource.image || seedImage(
+                                            `${resourceImageSeed[(segmentIndex + resourceIndex) % resourceImageSeed.length]}-${lessonIndex}-${resourceIndex}`,
+                                            420,
+                                            240,
+                                          );
+                                          const finalResourceImage = isFoodTheme
+                                            ? (resource.image || foodResourceImages[(segmentIndex + resourceIndex) % foodResourceImages.length])
+                                            : isActivityTheme
+                                              ? (resource.image || activityResourceImages[(segmentIndex + resourceIndex) % activityResourceImages.length])
+                                            : resourceImage;
+                                          return (
+                                            <a
+                                              key={`${segment.id}-resource-${resource.title}`}
+                                              href={resource.url}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className={`min-w-[185px] rounded-lg border overflow-hidden hover:border-primary-teal/40 ${visualTheme.resourceCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}
+                                            >
+                                              <div className="relative h-20">
+                                                <img src={finalResourceImage} alt={resource.title} className="absolute inset-0 w-full h-full object-cover" />
+                                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                                                <div className="absolute left-2 right-2 bottom-1 text-white text-[11px] font-semibold line-clamp-1">{resource.title}</div>
+                                              </div>
+                                              {resource.note ? (
+                                                <div className="px-2 py-1.5 text-[11px] text-slate-600 line-clamp-2">{resource.note}</div>
+                                              ) : null}
+                                            </a>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </section>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3">
+              {template.standards.map((standard, index) => (
+                <a
+                  key={standard.id}
+                  href={standard.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`rounded-xl border overflow-hidden hover:border-primary-teal/40 transition-colors ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}
+                >
+                  <div className="relative h-20">
+                    <img src={seedImage(`standard-${index}-${standard.id}`, 520, 240)} alt={standard.title} className="absolute inset-0 w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                    <div className="absolute left-3 right-3 bottom-2 text-white text-xs font-semibold line-clamp-1">课程标准链接</div>
+                  </div>
+                  <div className="p-3">
+                    <div className="text-sm font-semibold text-slate-800 line-clamp-2">{standard.title}</div>
+                    <p className="text-xs text-slate-600 mt-1 line-clamp-2">{standard.keyPoint}</p>
+                  </div>
+                </a>
+              ))}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+              {publishHint ? (
+                <span className="text-xs text-emerald-700 font-semibold">{publishHint}</span>
+              ) : null}
+              <button
+                type="button"
+                onClick={handlePublishCourse}
+                className={`h-11 px-6 rounded-xl text-sm font-bold ${
+                  isFoodTheme
+                    ? 'kid-action-btn bg-[#ef476f] text-white hover:bg-[#dd3f65]'
+                    : isActivityTheme
+                      ? 'kid-action-btn bg-[#1f7a50] text-white hover:bg-[#16623f]'
+                      : 'bg-primary-teal text-white hover:bg-primary-teal/90'
+                }`}
+              >
+                发布课程
+              </button>
+            </div>
+          </section>
+        </div>
+
+      </main>
+    </div>
+  );
+}

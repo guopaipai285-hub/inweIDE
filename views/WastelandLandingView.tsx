@@ -1,96 +1,82 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { ViewState } from '../types';
-
-// GenState enum
-enum GenState {
-  IDLE = 'IDLE',
-  GENERATING = 'GENERATING',
-  PLAYING = 'PLAYING',
-  FINISHED = 'FINISHED',
-  ERROR = 'ERROR'
-}
+import React, { useState } from 'react';
+import { ViewState, User } from '../types';
+import { RegistrationModal } from '../components/RegistrationModal';
 
 interface WastelandLandingViewProps {
   setView: (view: ViewState) => void;
+  user?: { name: string } | null;
+  onRegister?: (user: User) => void;
 }
 
-const VEO_PROMPT = "Cinematic, dark cartoon wasteland industrial style. Close up of a child's hand flipping a rusty switch. Electric current zaps, sparks fly, zizi sound visual representation. Camera follows electricity through red and blue wires, transformers, gauges, steam, and small colored light beads. Final destination: a huge lightbulb. It flashes bright white. Text overlay 'Aike~' in jagged red and white punk font.";
+export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setView, user, onRegister }) => {
+  const [showRegister, setShowRegister] = useState(false);
 
-export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setView }) => {
-  const [genState, setGenState] = useState<GenState>(GenState.IDLE);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [showOverlay, setShowOverlay] = useState(true);
-
-  useEffect(() => {
-    if (genState === GenState.PLAYING && videoRef.current) {
-      videoRef.current.play().catch(e => console.error("Autoplay failed:", e));
-      setShowOverlay(false);
-    } else if (genState === GenState.FINISHED || genState === GenState.IDLE) {
-      setShowOverlay(true);
-    }
-  }, [genState]);
-
-  const handleStartGeneration = useCallback(async () => {
-    if (genState === GenState.GENERATING) return;
-
-    // 如果已有视频，直接播放
-    if (videoUrl) {
-      setGenState(GenState.PLAYING);
-      return;
-    }
-
-    // 模拟视频生成（实际应该调用 Gemini API）
-    setGenState(GenState.GENERATING);
-
-    // 这里应该调用真实的 Gemini Veo API
-    // 暂时使用占位逻辑
-    setTimeout(() => {
-      alert("视频生成功能需要配置 Gemini API Key。点击确定后将进入主站。");
-      setGenState(GenState.IDLE);
+  const handleEnter = () => {
+    if (user) {
       setView('library');
-    }, 2000);
-  }, [genState, videoUrl, setView]);
+    } else {
+      setShowRegister(true);
+    }
+  };
 
-  const handleVideoEnded = useCallback(() => {
-    setGenState(GenState.FINISHED);
-  }, []);
+  const handleRegisterClick = () => {
+    if (user) {
+      setView('library');
+    } else {
+      setShowRegister(true);
+    }
+  };
+
+  const handleRegistered = (u: User) => {
+    setShowRegister(false);
+    onRegister?.(u);
+    setView('library');
+  };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 font-display text-gray-800 selection:bg-red-600 selection:text-white overflow-hidden">
+    <div className="flex flex-col h-screen bg-surface-light font-display text-text-main selection:bg-primary selection:text-white overflow-hidden">
+      {/* Registration Modal Overlay */}
+      {showRegister && !user && (
+        <div className="fixed inset-0 z-[100]">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowRegister(false)}></div>
+          <div className="relative z-10">
+            <RegistrationModal onSubmit={handleRegistered} onClose={() => setShowRegister(false)} />
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="flex items-center justify-between border-b border-gray-200 bg-white/95 backdrop-blur-sm px-8 py-4 sticky top-0 z-50 h-20 shadow-sm">
+        {/* Logo Area */}
         <div className="flex items-center gap-3">
-          <div className="relative flex items-center justify-center size-10 bg-gradient-to-tr from-cyan-500 to-green-500 rounded-xl shadow-lg text-white overflow-visible group">
+          <div className="relative flex items-center justify-center size-10 bg-gradient-to-tr from-primary to-accent-green rounded-xl shadow-lg text-white overflow-visible group">
             <span className="material-symbols-outlined absolute text-[28px] mt-1 text-white z-10">smart_toy</span>
             <span className="material-symbols-outlined absolute -top-2 -right-2 text-[20px] text-yellow-300 drop-shadow-[0_0_5px_rgba(253,224,71,0.8)] z-20 animate-pulse bg-white/10 rounded-full backdrop-blur-[1px]">lightbulb</span>
           </div>
           <div>
-            <h2 className="text-gray-900 text-2xl font-bold tracking-tight font-display">
-              Aike<span className="text-cyan-500">IDE</span>
+            <h2 className="text-text-dark text-2xl font-bold tracking-tight font-display">
+              Aike<span className="text-primary">IDE</span>
             </h2>
           </div>
         </div>
 
+        {/* Navigation */}
         <div className="flex items-center gap-6">
           <button
-            onClick={() => setView('library')}
-            className="text-sm font-medium text-gray-500 hover:text-cyan-500 transition-colors"
+            onClick={handleRegisterClick}
+            className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
           >
-            返回首页
-          </button>
-          <button
-            onClick={() => setView('dashboard')}
-            className="text-sm font-medium text-gray-500 hover:text-cyan-500 transition-colors"
-          >
-            注册登陆
+            <span className="flex items-center justify-center gap-2 font-sc">
+              <span className="material-symbols-outlined text-[18px]">person</span>
+              <span>{user ? '进入工作台' : '注册 / 登录'}</span>
+            </span>
           </button>
 
           <button
-            onClick={() => setView('library')}
-            className="relative group overflow-hidden rounded-full bg-gray-900 px-6 py-2.5 transition-all hover:bg-cyan-500 hover:shadow-[0_0_20px_rgba(0,184,212,0.4)]"
+            onClick={handleEnter}
+            className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
           >
-            <span className="relative z-10 flex items-center gap-2 text-sm font-bold text-white">
+            <span className="flex items-center justify-center gap-2 font-sc">
               <span>开始创造</span>
               <span className="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">rocket_launch</span>
             </span>
@@ -100,19 +86,20 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
 
       {/* Main Stage */}
       <main className="flex-1 relative shadow-xl z-10 p-2 h-[calc(100vh-80px)]">
-        <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black group selection:bg-red-600 selection:text-white rounded-2xl ring-1 ring-white/10 shadow-2xl">
+        <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-black group selection:bg-punk-red selection:text-white rounded-2xl ring-1 ring-white/10 shadow-2xl">
 
-          {/* Background Image */}
-          <div className={`absolute inset-0 z-0 transition-opacity duration-1000 ${genState === GenState.PLAYING ? 'opacity-0' : 'opacity-100'}`}>
+          {/* Background Image: Wasteland Style */}
+          <div className="absolute inset-0 z-0">
             <img
               alt="Wasteland industrial background"
               className="w-full h-full object-cover opacity-60 grayscale-[30%] contrast-125"
               src="https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=2070&auto=format&fit=crop"
             />
+            {/* Deep Industrial Overlay */}
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/40"></div>
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,transparent_0%,#000000_100%)]"></div>
 
-            {/* Decorative Wires */}
+            {/* Decorative Hanging Wires (SVG) */}
             <svg className="absolute top-0 left-0 w-full h-full pointer-events-none opacity-40" preserveAspectRatio="none">
               <path d="M-50,0 Q100,200 300,0" fill="none" stroke="#374151" strokeWidth="2" />
               <path d="M100%,0 Q80%,300 50%,0" fill="none" stroke="#1f2937" strokeWidth="3" />
@@ -120,42 +107,16 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
             </svg>
           </div>
 
-          {/* Video Player */}
-          {videoUrl && (
-            <video
-              ref={videoRef}
-              src={videoUrl}
-              className={`absolute inset-0 w-full h-full object-contain z-10 transition-opacity duration-500 ${genState === GenState.PLAYING ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-              onEnded={handleVideoEnded}
-              controls={false}
-            />
-          )}
+          {/* Central Content */}
+          <div className="relative z-20 flex flex-col items-center justify-center text-center w-full max-w-7xl mx-auto px-4 h-full pb-20">
 
-          {/* Loading Overlay */}
-          {genState === GenState.GENERATING && (
-            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 backdrop-blur-md">
-              <div className="relative mb-8">
-                <div className="absolute inset-0 border-4 border-transparent border-t-cyan-500/60 border-b-cyan-500/60 rounded-full animate-spin"></div>
-                <div className="absolute inset-2 border-4 border-transparent border-l-red-600/60 border-r-red-600/60 rounded-full animate-spin [animation-direction:reverse]"></div>
-                <span className="material-symbols-outlined text-6xl text-white animate-pulse">memory</span>
-              </div>
-              <p className="text-xl font-bold text-cyan-500 tracking-[0.2em] animate-pulse">
-                &lt; 正在编译创意回路... /&gt;
-              </p>
-            </div>
-          )}
-
-          {/* Central Content - Lightbulb */}
-          <div
-            className={`
-              relative z-20 flex flex-col items-center justify-center text-center w-full max-w-7xl mx-auto transition-all duration-700 px-4 h-full pb-20
-              ${showOverlay && genState !== GenState.GENERATING ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'}
-            `}
-          >
+            {/* Main Visual Block */}
             <div className="relative mb-2 sm:mb-4 flex flex-col items-center">
+
+              {/* The Hanging Lightbulb Assembly */}
               <div
                 className="relative flex flex-col items-center cursor-pointer group/bulb transform scale-75 sm:scale-100 origin-top"
-                onClick={handleStartGeneration}
+                onClick={handleEnter}
               >
                 {/* Wire */}
                 <div className="w-1 h-8 sm:h-16 bg-gradient-to-b from-gray-800 via-gray-700 to-black -mb-1 relative z-0"></div>
@@ -168,54 +129,82 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
 
                 {/* Bulb */}
                 <div className="relative -mt-2 z-20">
-                  <div className="w-24 h-32 bg-gradient-to-b from-yellow-200/90 via-yellow-100/80 to-yellow-50/70 rounded-[50%] shadow-[0_0_40px_rgba(253,224,71,0.6)] group-hover/bulb:shadow-[0_0_80px_rgba(253,224,71,0.9)] transition-all duration-300 border-2 border-yellow-300/30"></div>
+                  <div className="absolute inset-0 bg-amber-500/20 blur-[60px] rounded-full scale-[2.5] group-hover/bulb:bg-amber-400/30 transition-colors duration-300"></div>
+                  <div className="absolute top-10 left-10 right-10 bottom-10 bg-white/10 blur-[30px] rounded-full animate-pulse"></div>
 
-                  {/* Filament */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-8 h-16 border-2 border-orange-400/60 rounded-full"></div>
-                  </div>
+                  <span className="relative material-symbols-outlined text-[160px] sm:text-[240px] text-amber-50 drop-shadow-[0_0_25px_rgba(245,158,11,0.8)] group-hover/bulb:drop-shadow-[0_0_40px_rgba(251,191,36,1)] transition-all duration-300">
+                    lightbulb
+                  </span>
 
-                  {/* Glow Effect */}
-                  <div className="absolute inset-0 bg-yellow-300/20 rounded-[50%] blur-xl group-hover/bulb:bg-yellow-300/40 transition-all"></div>
+                  <span className="absolute inset-0 material-symbols-outlined text-[160px] sm:text-[240px] text-amber-200/50 pointer-events-none mix-blend-overlay">
+                    lightbulb
+                  </span>
                 </div>
 
-                {/* Base */}
-                <div className="w-12 h-8 bg-gradient-to-b from-gray-700 to-gray-900 -mt-1 relative z-10 shadow-md">
-                  <div className="w-full h-1 bg-gray-600 mb-0.5"></div>
-                  <div className="w-full h-1 bg-gray-600 mb-0.5"></div>
-                  <div className="w-full h-1 bg-gray-600"></div>
+                {/* Sparks */}
+                <div className="absolute top-40 -right-12 text-punk-red animate-pulse delay-75 z-30 opacity-80">
+                  <span className="material-symbols-outlined text-6xl rotate-12 drop-shadow-[0_0_10px_rgba(242,13,13,1)]">flash_on</span>
+                </div>
+                <div className="absolute top-48 -left-12 text-blue-400 animate-pulse delay-700 z-30 opacity-80">
+                  <span className="material-symbols-outlined text-5xl -rotate-12 drop-shadow-[0_0_10px_rgba(59,130,246,1)]">electric_bolt</span>
+                </div>
+              </div>
+
+              {/* Title */}
+              <div className="relative scale-125 sm:scale-150 origin-top mt-0 z-40">
+                <h1 className="text-white text-6xl sm:text-8xl font-punk leading-none relative drop-shadow-[4px_4px_0px_#f20d0d] -rotate-2 transform skew-x-[-5deg]">
+                  Aike~
+                </h1>
+              </div>
+            </div>
+
+            {/* Info Card */}
+            <div className="w-full max-w-3xl mt-10 sm:mt-20 mx-auto">
+              <div className="flex items-end justify-between mb-2 px-4 opacity-60">
+                <span className="text-xs font-mono text-primary/80">SYS.VER.4.0.1</span>
+                <div className="h-px bg-primary/30 flex-grow mx-4"></div>
+                <span className="text-xs font-mono text-primary/80">READY_STATE</span>
+              </div>
+
+              <div className="relative bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] group/card hover:border-primary/30 transition-colors duration-500">
+                <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary/50 rounded-tl-lg"></div>
+                <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary/50 rounded-br-lg"></div>
+
+                <div className="flex flex-col md:flex-row items-stretch">
+                  <div className="flex-1 p-6 md:p-8 text-left relative z-10">
+                    <div className="inline-block px-3 py-1 bg-primary/10 border border-primary/20 rounded-full text-primary text-xs font-bold font-sc tracking-wide mb-3">
+                      EDU-OS / KERNEL
+                    </div>
+                    <h2 className="text-2xl md:text-3xl font-bold font-sc text-white mb-2 tracking-wide">
+                      Aike 爱客教学操作系统
+                    </h2>
+                    <p className="text-gray-400 text-base md:text-lg font-sc leading-relaxed border-l-2 border-gray-700 pl-4">
+                      把<span className="text-gray-200">课程开发</span>、<span className="text-gray-200">学习引导</span>与<span className="text-gray-200">智能评估</span>合为一体。
+                      <span className="text-sm mt-1 block opacity-80">Make learning traceable, interpretable, and self-paced.</span>
+                    </p>
+                  </div>
+
+                  <div className="md:w-56 bg-white/5 border-l border-white/5 flex flex-col items-center justify-center p-4 gap-3 relative overflow-hidden">
+                    <div className="absolute inset-0 opacity-10" style={{backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '10px 10px'}}></div>
+
+                    <button
+                      onClick={handleEnter}
+                      className="relative w-full py-3 bg-white text-black font-bold text-base rounded-lg shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group/btn"
+                    >
+                      <span className="flex items-center justify-center gap-2">
+                        <span className="font-sc">立即体验</span>
+                        <span className="material-symbols-outlined text-lg group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
+                      </span>
+                    </button>
+
+                    <div className="flex gap-2 text-gray-500 text-xs font-mono">
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> ONLINE</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Title */}
-            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white mb-4 sm:mb-6 tracking-tight leading-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
-              点亮创意的<span className="text-cyan-400">火花</span>
-            </h1>
-
-            {/* Subtitle */}
-            <p className="text-base sm:text-lg md:text-xl text-gray-300 max-w-2xl mb-6 sm:mb-8 leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-              在废土般的现实中，用代码与想象力重建未来。<br className="hidden sm:inline" />
-              每一次点击，都是一次创造的开始。
-            </p>
-
-            {/* CTA Button */}
-            <button
-              onClick={handleStartGeneration}
-              className="group relative overflow-hidden rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-8 py-4 text-lg font-bold text-white shadow-[0_0_30px_rgba(6,182,212,0.5)] transition-all hover:shadow-[0_0_50px_rgba(6,182,212,0.8)] hover:scale-105 active:scale-95"
-            >
-              <span className="relative z-10 flex items-center gap-3">
-                <span className="material-symbols-outlined text-2xl">bolt</span>
-                <span>启动创意引擎</span>
-                <span className="material-symbols-outlined text-2xl group-hover:translate-x-1 transition-transform">arrow_forward</span>
-              </span>
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-cyan-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            </button>
-
-            {/* Hint Text */}
-            <p className="mt-6 text-xs sm:text-sm text-gray-400 animate-pulse">
-              点击灯泡或按钮开始你的创造之旅
-            </p>
           </div>
         </div>
       </main>

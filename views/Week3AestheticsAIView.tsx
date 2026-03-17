@@ -403,16 +403,18 @@ const ImageFourUpPicker: React.FC<{
     { src: '', name: '', updatedAt: 0 },
   ]);
 
-  const pickFile = (i: number, f: File) => {
-    const r = new FileReader();
-    r.onload = () => {
+  const pickFile = async (i: number, f: File) => {
+    try {
+      const { compressImage } = await import('../utils/imageCompression');
+      const compressedDataUrl = await compressImage(f);
       setSlots((prev) => {
         const next = prev.slice();
-        next[i] = { src: String(r.result ?? ''), name: f.name, updatedAt: Date.now() };
+        next[i] = { src: compressedDataUrl, name: f.name, updatedAt: Date.now() };
         return next;
       });
-    };
-    r.readAsDataURL(f);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '图片压缩失败');
+    }
   };
 
   return (
