@@ -1,0 +1,82 @@
+name: 自动部署到腾讯云
+
+# 触发条件：每晚23点（北京时间）自动部署 + 手动触发
+on:
+  schedule:
+    # UTC 15:00 = 北京时间 23:00
+    - cron: '0 15 * * *'
+  # 也可以手动触发（在 GitHub Actions 页面点按钮）
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # 只部署 main 分支
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      # 1. 拉取代码
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      # 2. 安装 Node.js
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # 3. 安装依赖
+      - name: 安装依赖
+        run: npm ci
+
+      # 4. 构建项目
+      - name: 构建项目
+        run: npm run build
+
+      # 5. 部署到腾讯云服务器
+      - name: 部署到服务器
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            cd /var/www/futureide
+            # 备份当前版本
+            mkdir -p backups
+            tar -czf backups/backup_$(date +%Y%m%d_%H%M%S).tar.gz dist/ 2>/dev/null || true
+
+      # 6. 上传构建产物到服务器
+      - name: 上传构建产物
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          source: "dist/*"
+          target: "/var/www/futureide/"
+          strip_components: 0
+
+      # 7. 重启应用
+      - name: 重启应用
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            cd /var/www/futureide
+            pm2 restart futureide || pm2 start ecosystem.config.js
+            sleep 3
+            # 健康检查
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000)
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "✅ 部署成功！应用运行正常"
+            else
+              echo "⚠️ 应用返回 HTTP $HTTP_CODE，请检查日志"
+              pm2 logs futureide --lines 20
+            fi
