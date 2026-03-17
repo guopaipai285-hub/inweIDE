@@ -1,41 +1,69 @@
 name: 自动部署到腾讯云
 
-# 触发条件：每晚23点（北京时间）自动部署 + 手动触发
 on:
+  # 推送到 main 分支时触发（但不立即部署，只是标记有更新）
+  push:
+    branches: [main]
+  # 每天凌晨3点（北京时间）检查是否有新提交，有则部署
   schedule:
     # UTC 19:00 = 北京时间 03:00
     - cron: '0 19 * * *'
-  # 也可以手动触发（在 GitHub Actions 页面点按钮）
+  # 手动触发（在 GitHub Actions 页面点按钮）
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # 只部署 main 分支
-    if: github.ref == 'refs/heads/main'
 
     steps:
       # 1. 拉取代码
       - name: 拉取代码
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
-      # 2. 安装 Node.js
+      # 2. 检查是否有新提交需要部署（定时触发时检查，手动和push触发跳过检查）
+      - name: 检查是否需要部署
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # 检查最近24小时是否有新提交
+            LAST_COMMIT_TIME=$(git log -1 --format=%ct)
+            NOW=$(date +%s)
+            DIFF=$((NOW - LAST_COMMIT_TIME))
+            if [ $DIFF -gt 86400 ]; then
+              echo "skip=true" >> $GITHUB_OUTPUT
+              echo "⏭️ 最近24小时无新提交，跳过部署"
+            else
+              echo "skip=false" >> $GITHUB_OUTPUT
+              echo "✅ 检测到新提交，开始部署"
+            fi
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "✅ 手动/推送触发，开始部署"
+          fi
+
+      # 3. 安装 Node.js
       - name: 安装 Node.js
+        if: steps.check.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
 
-      # 3. 安装依赖
+      # 4. 安装依赖
       - name: 安装依赖
+        if: steps.check.outputs.skip != 'true'
         run: npm ci
 
-      # 4. 构建项目
+      # 5. 构建项目
       - name: 构建项目
+        if: steps.check.outputs.skip != 'true'
         run: npm run build
 
-      # 5. 部署到腾讯云服务器
-      - name: 部署到服务器
+      # 6. 备份服务器当前版本
+      - name: 备份服务器当前版本
+        if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.TENGXUNCLOUD_IP }}
@@ -44,12 +72,12 @@ jobs:
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
           script: |
             cd /var/www/futureide
-            # 备份当前版本
             mkdir -p backups
             tar -czf backups/backup_$(date +%Y%m%d_%H%M%S).tar.gz dist/ 2>/dev/null || true
 
-      # 6. 上传构建产物到服务器
+      # 7. 上传构建产物到服务器
       - name: 上传构建产物
+        if: steps.check.outputs.skip != 'true'
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.TENGXUNCLOUD_IP }}
@@ -60,8 +88,9 @@ jobs:
           target: "/var/www/futureide/"
           strip_components: 0
 
-      # 7. 重启应用
+      # 8. 重启应用
       - name: 重启应用
+        if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.TENGXUNCLOUD_IP }}
@@ -72,7 +101,6 @@ jobs:
             cd /var/www/futureide
             pm2 restart futureide || pm2 start ecosystem.config.js
             sleep 3
-            # 健康检查
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "✅ 部署成功！应用运行正常"
