@@ -3,8 +3,8 @@ name: 自动部署到腾讯云
 # 触发条件：每晚23点（北京时间）自动部署 + 手动触发
 on:
   schedule:
-    # UTC 15:00 = 北京时间 23:00
-    - cron: '0 15 * * *'
+    # UTC 19:00 = 北京时间 03:00
+    - cron: '0 19 * * *'
   # 也可以手动触发（在 GitHub Actions 页面点按钮）
   workflow_dispatch:
 
