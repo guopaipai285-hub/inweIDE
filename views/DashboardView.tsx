@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { IMAGES, PROJECTS, DEFAULT_PROJECT_ID } from '../constants';
 import { IDEProjectTelemetry, IDEStage, IDEProgressStore, LearningProgressStore, SubmissionsStore, User, UserRole, WeekNumber } from '../types';
 import { AbilityScoreSection } from '../components/AbilityScoreSection';
+import { AikeGradientTitle } from '../components/AikeGradientTitle';
 
 const PLATFORM_BADGES: { id: string; icon: string; label: string; hint: string }[] = [
   { id: 'starter', icon: 'school', label: '平台启航', hint: '完成首次学习记录' },
@@ -320,7 +321,7 @@ export const DashboardView: React.FC<{
   return (
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
         <header className="mb-8 flex items-center justify-between">
-             <h2 className="text-2xl font-black tracking-tight text-text-main">评估仪表盘</h2>
+             <AikeGradientTitle title="评估仪表盘" />
              {user.role === '教师' && setView && (
                <button
                  onClick={() => setView('course_editor')}

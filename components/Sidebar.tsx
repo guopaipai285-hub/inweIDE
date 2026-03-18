@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ViewState, UserRole } from '../types';
 import { User } from '../types';
@@ -26,15 +26,9 @@ const MENU_ITEMS: { id: ViewState; icon: string; label: string; requiresPermissi
   { id: 'dashboard', icon: 'person', label: '仪表盘' },
   { id: 'ide', icon: 'terminal', label: 'IDE' },
   {
-    id: 'course_editor',
-    icon: 'edit_note',
-    label: '课程编辑器',
-    requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
-  },
-  {
     id: 'course_creator',
-    icon: 'add_circle',
-    label: '课程创建器',
+    icon: 'smart_toy',
+    label: 'Aike教研中心',
     requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
   },
   {
@@ -64,8 +58,10 @@ const CollapsedTooltip = React.memo<{ text: string }>(({ text }) => (
 CollapsedTooltip.displayName = 'CollapsedTooltip';
 
 export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, onLogout }) => {
+  const [isHovered, setIsHovered] = useState(false);
+
   // 使用 useMemo 缓存计算结果
-  const isCollapsed = useMemo(
+  const shouldAutoCollapse = useMemo(
     () =>
       currentView === 'ide' ||
       currentView === 'library' ||
@@ -80,6 +76,8 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
     [currentView]
   );
 
+  const isCollapsed = shouldAutoCollapse && !isHovered;
+
   // 使用 useCallback 缓存回调函数
   const handleViewChange = useCallback(
     (view: ViewState) => () => setView(view),
@@ -91,6 +89,8 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
       initial={{ width: SIDEBAR_WIDTH.EXPANDED }}
       animate={{ width: isCollapsed ? SIDEBAR_WIDTH.COLLAPSED : SIDEBAR_WIDTH.EXPANDED }}
       transition={{ duration: 0.3, ease: "easeInOut" }}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       className="hidden lg:flex flex-col bg-surface-light border-r border-slate-100 h-full py-6 justify-between flex-shrink-0 z-[100]"
     >
       <div className={`flex flex-col overflow-hidden ${isCollapsed ? 'px-2 gap-6' : 'px-6 gap-8'}`}>
@@ -119,10 +119,10 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
               animate={{ opacity: 1 }}
               className="flex flex-col whitespace-nowrap overflow-hidden"
             >
-              <h1 className="text-text-main text-base font-bold leading-tight group-hover:text-primary transition-colors">
+              <h1 className="text-primary text-base font-bold leading-tight transition-colors">
                 {user.name}
               </h1>
-              <p className="text-text-sub text-xs font-medium">Lv.3 工程师</p>
+              <p className="text-primary/70 text-xs font-medium">Lv.3 工程师</p>
             </motion.div>
           )}
 
@@ -166,7 +166,17 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
                 >
                   {item.icon}
                 </span>
-                {!isCollapsed && <span className="text-sm">{item.label}</span>}
+                {!isCollapsed && (
+                  <motion.span
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className={`text-sm ${
+                      isActive ? 'text-primary' : 'text-primary/85'
+                    }`}
+                  >
+                    {item.label}
+                  </motion.span>
+                )}
                 {isCollapsed && <CollapsedTooltip text={item.label} />}
               </button>
             );
@@ -182,7 +192,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
           `}
         >
           <span className="material-symbols-outlined text-[20px]">add_circle</span>
-          {!isCollapsed && <span className="text-sm font-bold tracking-wide">新建项目</span>}
+          {!isCollapsed && <span className="text-sm font-bold tracking-wide text-white">新建项目</span>}
           {isCollapsed && <CollapsedTooltip text="新建项目" />}
         </button>
 
@@ -192,7 +202,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
           `}
         >
           <span className="material-symbols-outlined text-[20px]">settings</span>
-          {!isCollapsed && <span className="text-sm font-medium">设置</span>}
+          {!isCollapsed && <span className="text-sm font-medium text-primary/85">设置</span>}
           {isCollapsed && <CollapsedTooltip text="设置" />}
         </button>
 

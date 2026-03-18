@@ -16,9 +16,10 @@ const Week4PitchCompetitionView = lazy(() =>
 
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
+import { LessonTimelineNav } from '../components/LessonTimelineNav';
 import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
-import { SyncStatusBadge, type SyncStatus } from '../components/SyncStatusBadge';
+import type { SyncStatus } from '../components/SyncStatusBadge';
 import {
   fetchProjectProgress,
   fetchProjectSubmissions,
@@ -908,6 +909,34 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     return Math.max(0, Math.min(100, Math.round((completed / totalLessons) * 100)));
   })();
 
+  const lessonTimelineByWeek: Record<WeekNumber, { id: string; label: string }[]> = {
+    1: [
+      { id: 'w1l1', label: '第一课时' },
+      { id: 'w1l2', label: '第二课时' },
+      { id: 'w1l3', label: '第三课时' },
+      { id: 'w1l4', label: '第四课时' },
+    ],
+    2: [
+      { id: 'w2l1', label: '第一课时' },
+      { id: 'w2l2', label: '第二课时' },
+      { id: 'w2l3', label: '第三课时' },
+      { id: 'w2l4', label: '第四课时' },
+    ],
+    3: [
+      { id: 'w3l1', label: '第一课时' },
+      { id: 'w3l2', label: '第二课时' },
+      { id: 'w3l3', label: '第三课时' },
+      { id: 'w3l4', label: '第四课时' },
+    ],
+    4: [
+      { id: 'w4l1', label: '第一课时' },
+      { id: 'w4l2', label: '第二课时' },
+      { id: 'w4l3', label: '第三课时' },
+      { id: 'w4l4', label: '第四课时' },
+    ],
+  };
+  const activeTimelineTheme = activeWeek === 1 ? 'blue' : activeWeek === 2 ? 'cyan' : activeWeek === 3 ? 'purple' : 'amber';
+
   const LockedLessonCard: React.FC<{ week: WeekNumber; lesson: LessonNumber }> = ({ week, lesson }) => (
     <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
       <div className="flex items-start gap-3">
@@ -959,7 +988,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                      : 'W4. 开题汇报与竞赛对接'}
                </div>
            </div>
-           <SyncStatusBadge status={projectSyncStatus} label="课程云端" compact />
            <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
                <div
                  className="h-full bg-blue-500 rounded-full transition-all"
@@ -970,37 +998,12 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <div className="max-w-5xl mx-auto p-4 md:p-8 flex gap-8 relative">
-        
-        {/* Left Timeline Rail */}
-        <div className="hidden md:flex flex-col items-center pt-8 w-16 flex-shrink-0 relative">
-            <div className="sticky top-24 flex flex-col items-center">
-                <div
-                  className={`w-12 h-12 rounded-full border-4 bg-white flex items-center justify-center font-black text-sm shadow-lg z-10 ${
-                    activeWeek === 1
-                      ? 'border-blue-500 text-blue-600'
-                      : activeWeek === 2
-                        ? 'border-cyan-500 text-cyan-700'
-                        : activeWeek === 3
-                          ? 'border-purple-500 text-purple-700'
-                          : 'border-amber-500 text-amber-700'
-                  }`}
-                >
-                    {activeWeek === 1 ? 'W1' : activeWeek === 2 ? 'W2' : activeWeek === 3 ? 'W3' : 'W4'}
-                </div>
-                <div
-                  className={`w-1 h-[calc(100vh)] -mt-2 rounded-full ${
-                    activeWeek === 1
-                      ? 'bg-blue-100'
-                      : activeWeek === 2
-                        ? 'bg-cyan-100'
-                        : activeWeek === 3
-                          ? 'bg-purple-100'
-                          : 'bg-amber-100'
-                  }`}
-                ></div>
-            </div>
-        </div>
+      <div className="max-w-6xl mx-auto p-4 md:p-8 flex gap-8 relative">
+        <LessonTimelineNav
+          weekLabel={`W${activeWeek}`}
+          lessons={lessonTimelineByWeek[activeWeek]}
+          theme={activeTimelineTheme}
+        />
 
         {/* Content Feed */}
         <div className="flex-1 flex flex-col gap-5 pb-20">
@@ -1084,6 +1087,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             </motion.div>
 
             {/* ========== 第一课时 (0-45') ========== */}
+            <div id="w1l1" className="scroll-mt-32">
             <LessonFrame>
             <div className="bg-gradient-to-r from-yellow-500 to-orange-500 rounded-2xl p-3 text-white">
                 <div className="flex items-center justify-between gap-3">
@@ -1330,8 +1334,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               onComplete={() => completeLesson(1, 1)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第二课时 (45-90') ========== */}
+            <div id="w1l2" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-green-500 to-emerald-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 2) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1471,8 +1477,10 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 2)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第三课时 (90-135') ========== */}
+            <div id="w1l3" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-cyan-500 to-blue-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 3) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1699,8 +1707,10 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 3)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第四课时 (135-180') ========== */}
+            <div id="w1l4" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-pink-500 to-rose-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 4) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1838,6 +1848,7 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 4)}
             />
             </LessonFrame>
+            </div>
 
             <div className="mt-6 rounded-2xl bg-slate-900 border border-slate-700 p-5 text-white">
               <div className="flex items-center justify-between gap-3">

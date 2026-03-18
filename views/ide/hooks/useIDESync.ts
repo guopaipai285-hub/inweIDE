@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IDEProgressStore, IDEProjectTelemetry } from '../../../types';
 import { fetchIdeProgress, saveIdeProgress } from '../../../api';
 import { SyncStatus } from '../../../components/SyncStatusBadge';
+import { shouldApplyRemoteIdeTelemetry } from '../../../utils/ideTelemetry';
 
 export function useIDESync(
   userId: string,
@@ -26,13 +27,20 @@ export function useIDESync(
         const remote = await fetchIdeProgress(userId, projectId);
         if (cancelled || !remote) return;
 
-        setIdeStore(prev => ({
-          ...prev,
-          projects: {
-            ...prev.projects,
-            [projectId]: remote as IDEProjectTelemetry
+        setIdeStore(prev => {
+          const local = prev.projects[projectId];
+          if (!shouldApplyRemoteIdeTelemetry(local, remote as IDEProjectTelemetry)) {
+            return prev;
           }
-        }));
+
+          return {
+            ...prev,
+            projects: {
+              ...prev.projects,
+              [projectId]: remote as IDEProjectTelemetry
+            }
+          };
+        });
 
         setSyncStatus('synced');
       } catch {

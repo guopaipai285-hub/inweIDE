@@ -23,6 +23,7 @@ import { fetchIdeProgress, fetchProjectProgress, fetchProjectSubmissions } from 
 import { RegistrationModal } from './components/RegistrationModal';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import { DEFAULT_CATEGORIES } from './utils/categoryMigration';
+import { shouldApplyRemoteIdeTelemetry } from './utils/ideTelemetry';
 import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
@@ -102,13 +103,20 @@ const App: React.FC = () => {
       try {
         const remoteIde = await fetchIdeProgress(userId, DEFAULT_PROJECT_ID);
         if (!cancelled && remoteIde) {
-          setIdeStore((prev) => ({
-            ...prev,
-            projects: {
-              ...prev.projects,
-              [DEFAULT_PROJECT_ID]: remoteIde,
-            },
-          }));
+          setIdeStore((prev) => {
+            const local = prev.projects[DEFAULT_PROJECT_ID];
+            if (!shouldApplyRemoteIdeTelemetry(local, remoteIde)) {
+              return prev;
+            }
+
+            return {
+              ...prev,
+              projects: {
+                ...prev.projects,
+                [DEFAULT_PROJECT_ID]: remoteIde,
+              },
+            };
+          });
         }
       } catch (error) {
         console.error('同步 IDE 进度失败:', error);

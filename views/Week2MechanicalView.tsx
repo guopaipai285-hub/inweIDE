@@ -576,7 +576,7 @@ const LessonHeader: React.FC<{
   locked: boolean;
 }> = ({ label, title, subtitle, gradient, id, locked }) => {
   return (
-    <div id={id} className={`rounded-2xl p-3 text-white ${gradient} ${locked ? 'opacity-60' : ''}`}>
+    <div id={id} className={`scroll-mt-32 rounded-2xl p-3 text-white ${gradient} ${locked ? 'opacity-60' : ''}`}>
       <div className="flex items-center gap-3">
         <span className="bg-white/20 px-2 py-0.5 rounded text-xs font-bold">{label}</span>
         <div className="flex flex-col">

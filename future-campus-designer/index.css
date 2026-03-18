@@ -1,0 +1,195 @@
+/* Intentionally minimal; Tailwind is loaded via CDN in index.html. */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.future-campus-designer-module {
+  background-color: #f9f7f2;
+  background-image: radial-gradient(#e5e5e5 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.future-campus-designer-module .font-display {
+  font-family: 'Fredoka', 'Noto Sans SC', sans-serif;
+}
+
+.future-campus-designer-module .font-body {
+  font-family: 'Noto Sans SC', 'Spline Sans', sans-serif;
+}
+
+*:focus-visible {
+  outline: 3px solid rgba(17, 138, 178, 0.55);
+  outline-offset: 2px;
+}
+
+@keyframes lesson-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.lesson-shimmer-strip {
+  background: linear-gradient(
+    110deg,
+    rgba(17, 138, 178, 0.12) 0%,
+    rgba(6, 214, 160, 0.10) 25%,
+    rgba(255, 209, 102, 0.14) 50%,
+    rgba(239, 71, 111, 0.10) 75%,
+    rgba(17, 138, 178, 0.12) 100%
+  );
+  background-size: 220% 220%;
+  animation: lesson-shimmer 7.5s ease-in-out infinite;
+  box-shadow: 0 10px 24px rgba(7, 59, 76, 0.06);
+  will-change: background-position;
+}
+
+@keyframes confetti-fly {
+  0% {
+    opacity: 0;
+    transform: translate(var(--x), 0) rotate(var(--rot));
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) + var(--dx)), -280px) rotate(calc(var(--rot) + 240deg));
+  }
+}
+
+.confetti-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 78%;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  transform: translate(var(--x), 0) rotate(var(--rot));
+  animation: confetti-fly 900ms cubic-bezier(0.18, 0.9, 0.2, 1) forwards;
+  animation-delay: var(--delay);
+  box-shadow: 0 10px 24px rgba(7, 59, 76, 0.12);
+  will-change: transform, opacity;
+}
+
+.deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 1000px;
+}
+
+@keyframes ai-trigger-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(17, 138, 178, 0.38);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 10px rgba(17, 138, 178, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(17, 138, 178, 0);
+  }
+}
+
+.ai-trigger-btn {
+  animation: ai-trigger-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes glossary-bulb-pulse {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 209, 102, 0));
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
+    filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.75));
+  }
+  100% {
+    opacity: 0.76;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 209, 102, 0));
+  }
+}
+
+.glossary-bulb {
+  border: 0;
+  background: transparent;
+  animation: glossary-bulb-pulse 1.25s ease-in-out infinite;
+  transition: transform 0.16s ease;
+}
+
+.glossary-bulb:hover {
+  transform: scale(1.32);
+}
+
+.glossary-chat-bubble {
+  position: relative;
+  display: block;
+  background: #ffffff;
+  border: 1px solid rgba(7, 59, 76, 0.14);
+  border-radius: 14px;
+  padding: 10px 11px;
+  box-shadow: 0 8px 18px rgba(7, 59, 76, 0.14);
+}
+
+.glossary-chat-bubble::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 14px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border-left: 1px solid rgba(7, 59, 76, 0.14);
+  border-top: 1px solid rgba(7, 59, 76, 0.14);
+  transform: rotate(45deg);
+}
+
+.glossary-chat-meta {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #118ab2;
+  background: rgba(17, 138, 178, 0.1);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

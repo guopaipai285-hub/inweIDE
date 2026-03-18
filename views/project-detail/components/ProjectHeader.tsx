@@ -1,6 +1,6 @@
 import React from 'react';
 import { Project } from '../../../types';
-import { SyncStatusBadge, SyncStatus } from '../../../components/SyncStatusBadge';
+import type { SyncStatus } from '../../../components/SyncStatusBadge';
 
 interface ProjectHeaderProps {
   project: Project;
@@ -29,7 +29,6 @@ export const ProjectHeader = React.memo<ProjectHeaderProps>(({
             <p className="text-sm text-gray-500 mt-0.5">{project.category}</p>
           </div>
         </div>
-        <SyncStatusBadge status={syncStatus} />
       </div>
     </div>
   );

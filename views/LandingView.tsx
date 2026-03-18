@@ -17,7 +17,7 @@ export const LandingView: React.FC<{ setView: (view: ViewState) => void }> = ({ 
                     <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary/20 hover:scale-105 transition-transform">
                         <span className="material-symbols-outlined text-2xl">smart_toy</span>
                     </div>
-                    <span className="text-2xl font-bold text-corporate-blue tracking-tight font-display">因未IDE</span>
+                    <span className="text-2xl font-bold text-corporate-blue tracking-tight font-logo">因未IDE</span>
                 </div>
                 <div className="flex items-center gap-6">
                     <button className="hidden md:block text-slate-500 font-bold hover:text-corporate-blue transition-colors text-sm">返回官网</button>
