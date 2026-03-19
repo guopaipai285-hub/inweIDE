@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { IMAGES, PROJECTS, DEFAULT_PROJECT_ID } from '../constants';
 import { IDEProjectTelemetry, IDEStage, IDEProgressStore, LearningProgressStore, SubmissionsStore, User, UserRole, WeekNumber } from '../types';
@@ -12,6 +12,35 @@ const PLATFORM_BADGES: { id: string; icon: string; label: string; hint: string }
   { id: 'breakthrough', icon: 'bolt', label: '突破自己', hint: '阶段能力明显跃迁' },
 ];
 
+const SOLO_LABELS = ['前结构', '单点结构', '多点结构', '关联结构', '拓展抽象'] as const;
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  [UserRole.STUDENT]: '学生',
+  [UserRole.TEACHER]: '老师',
+  [UserRole.ADMIN]: '管理员',
+};
+
+type TeacherWorkspace = 'classes' | 'accounts' | 'insights';
+
+type TeacherStudentRecord = {
+  name: string;
+  studentId: string;
+  className: string;
+  grade: string;
+  projectTitle: string;
+  lessonProgress: number;
+  ideProgress: number;
+  overallProgress: number;
+  ideStageLabel: string;
+  soloLevel: number;
+  lastActiveLabel: string;
+  isActiveToday: boolean;
+  status: '稳定推进' | '需关注' | '重点跟进';
+};
+
+const clampPercent = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
+const clampSoloLevel = (value: number) => Math.max(0, Math.min(4, Math.round(value)));
+
 export const DashboardView: React.FC<{
   user: User;
   completedWeeks: WeekNumber[];
@@ -20,6 +49,9 @@ export const DashboardView: React.FC<{
   submissionsStore: SubmissionsStore;
   setView?: (view: import('../types').ViewState) => void;
 }> = ({ user, completedWeeks, progressStore, ideStore, submissionsStore, setView }) => {
+  const [teacherWorkspace, setTeacherWorkspace] = useState<TeacherWorkspace>('classes');
+  const [teacherSearch, setTeacherSearch] = useState('');
+  const [teacherActionNote, setTeacherActionNote] = useState('');
   const currentLevel = 3;
   const stageIndex: Record<IDEStage, number> = {
     brainstorm: 0,
@@ -27,6 +59,7 @@ export const DashboardView: React.FC<{
     engineering: 2,
     simulation: 3,
   };
+  const roleLabel = ROLE_LABELS[user.role] ?? '用户';
 
   const getLessonCompletedCount = (projectId: string) => {
     const p = progressStore.projects[projectId];
@@ -108,8 +141,6 @@ export const DashboardView: React.FC<{
     if (termHits >= 3 && hasLinking && hasAbstract) return 4;
     return 2;
   };
-
-  const SOLO_LABELS = ['前结构', '单点结构', '多点结构', '关联结构', '拓展抽象'] as const;
 
   // 缓存 SOLO 维度计算
   const dims = useMemo(() => {
@@ -282,6 +313,753 @@ export const DashboardView: React.FC<{
       { label: '模拟', color: 'bg-purple-500', bg: 'bg-purple-50' },
   ];
 
+  const weeklyRhythmPercent = clampPercent((completedWeeks.length / 4) * 100);
+  const teacherClassSeeds = [
+    { name: '七年级 AI 创客 1 班', grade: '七年级', focus: '六足机器人', capacity: 28, accountPrefix: 'AIKE-7A', schedule: '周二 16:10-17:40' },
+    { name: '未来设计实验班', grade: '八年级', focus: '未来校园设计师', capacity: 32, accountPrefix: 'AIKE-8D', schedule: '周三 18:30-20:00' },
+    { name: '智能工程进阶班', grade: '九年级', focus: '智能温室大棚', capacity: 24, accountPrefix: 'AIKE-9E', schedule: '周六 09:30-11:30' },
+  ] as const;
+  const teacherStudentSeeds = [
+    { name: '林若溪', className: '七年级 AI 创客 1 班', grade: '七年级', projectTitle: '六足机器人', lessonDelta: 18, ideDelta: 16, soloDelta: 1, lastActiveMinutes: 8 },
+    { name: '周承安', className: '七年级 AI 创客 1 班', grade: '七年级', projectTitle: '六足机器人', lessonDelta: 10, ideDelta: 8, soloDelta: 0, lastActiveMinutes: 35 },
+    { name: '陈语棠', className: '七年级 AI 创客 1 班', grade: '七年级', projectTitle: '六足机器人', lessonDelta: -4, ideDelta: -6, soloDelta: -1, lastActiveMinutes: 160 },
+    { name: '沈知远', className: '七年级 AI 创客 1 班', grade: '七年级', projectTitle: '六足机器人', lessonDelta: 6, ideDelta: 4, soloDelta: 0, lastActiveMinutes: 420 },
+    { name: '顾星河', className: '未来设计实验班', grade: '八年级', projectTitle: '未来校园设计师', lessonDelta: 14, ideDelta: 10, soloDelta: 1, lastActiveMinutes: 14 },
+    { name: '许今禾', className: '未来设计实验班', grade: '八年级', projectTitle: '未来校园设计师', lessonDelta: 5, ideDelta: 2, soloDelta: 0, lastActiveMinutes: 75 },
+    { name: '唐可宁', className: '未来设计实验班', grade: '八年级', projectTitle: '未来校园设计师', lessonDelta: -6, ideDelta: -3, soloDelta: -1, lastActiveMinutes: 540 },
+    { name: '邱柏言', className: '未来设计实验班', grade: '八年级', projectTitle: '未来校园设计师', lessonDelta: 9, ideDelta: 6, soloDelta: 0, lastActiveMinutes: 180 },
+    { name: '魏以衡', className: '智能工程进阶班', grade: '九年级', projectTitle: '智能温室大棚', lessonDelta: 20, ideDelta: 14, soloDelta: 1, lastActiveMinutes: 22 },
+    { name: '姜念初', className: '智能工程进阶班', grade: '九年级', projectTitle: '智能温室大棚', lessonDelta: 8, ideDelta: 10, soloDelta: 0, lastActiveMinutes: 55 },
+    { name: '宋沐川', className: '智能工程进阶班', grade: '九年级', projectTitle: '智能温室大棚', lessonDelta: -10, ideDelta: -12, soloDelta: -1, lastActiveMinutes: 960 },
+    { name: '程叙白', className: '智能工程进阶班', grade: '九年级', projectTitle: '智能温室大棚', lessonDelta: 4, ideDelta: 1, soloDelta: 0, lastActiveMinutes: 260 },
+  ] as const;
+  const teacherLessonBaseline = Math.max(hexLessonPercent, 36);
+  const teacherIdeBaseline = Math.max(hexIdePercent, 32);
+  const teacherSoloBaseline = Math.max(avgSoloLevel, 2);
+  const teacherStudents: TeacherStudentRecord[] = teacherStudentSeeds.map((seed, index) => {
+    const lessonProgress = clampPercent(teacherLessonBaseline + seed.lessonDelta);
+    const ideProgress = clampPercent(teacherIdeBaseline + seed.ideDelta);
+    const overallProgress = clampPercent(lessonProgress * 0.58 + ideProgress * 0.42);
+    const soloLevel = clampSoloLevel(teacherSoloBaseline + seed.soloDelta);
+    const ideStageLabel =
+      ideProgress >= 76 ? '模拟运行' :
+      ideProgress >= 52 ? '工程核心' :
+      ideProgress >= 28 ? '外观造型' :
+      '头脑风暴';
+    const status: TeacherStudentRecord['status'] =
+      overallProgress >= 72 ? '稳定推进' :
+      overallProgress >= 48 ? '需关注' :
+      '重点跟进';
+    const lastActiveLabel =
+      seed.lastActiveMinutes < 60 ? `${seed.lastActiveMinutes} 分钟前` :
+      seed.lastActiveMinutes < 1440 ? `${Math.floor(seed.lastActiveMinutes / 60)} 小时前` :
+      '1 天前';
+
+    return {
+      name: seed.name,
+      studentId: `${seed.className.includes('七年级') ? 'G7' : seed.className.includes('八年级') ? 'G8' : 'G9'}-${100 + index}`,
+      className: seed.className,
+      grade: seed.grade,
+      projectTitle: seed.projectTitle,
+      lessonProgress,
+      ideProgress,
+      overallProgress,
+      ideStageLabel,
+      soloLevel,
+      lastActiveLabel,
+      isActiveToday: seed.lastActiveMinutes < 720,
+      status,
+    };
+  });
+  const teacherClasses = teacherClassSeeds.map((seed) => {
+    const students = teacherStudents.filter((student) => student.className === seed.name);
+    const studentCount = students.length;
+    const avgLessonProgress = clampPercent(students.reduce((sum, student) => sum + student.lessonProgress, 0) / Math.max(1, studentCount));
+    const avgIdeProgress = clampPercent(students.reduce((sum, student) => sum + student.ideProgress, 0) / Math.max(1, studentCount));
+    const avgOverallProgress = clampPercent(students.reduce((sum, student) => sum + student.overallProgress, 0) / Math.max(1, studentCount));
+    const activeStudents = students.filter((student) => student.isActiveToday).length;
+    const alerts = students.filter((student) => student.status !== '稳定推进').length;
+
+    return {
+      ...seed,
+      studentCount,
+      avgLessonProgress,
+      avgIdeProgress,
+      avgOverallProgress,
+      activeStudents,
+      alerts,
+      pendingAccounts: Math.max(0, seed.capacity - studentCount),
+    };
+  });
+  const totalTeacherStudents = teacherStudents.length;
+  const teacherAvgSoloLevel = clampSoloLevel(
+    teacherStudents.reduce((sum, student) => sum + student.soloLevel, 0) / Math.max(1, totalTeacherStudents)
+  );
+  const teacherSummary = {
+    classCount: teacherClasses.length,
+    studentCount: totalTeacherStudents,
+    activeToday: teacherStudents.filter((student) => student.isActiveToday).length,
+    avgProgress: clampPercent(teacherClasses.reduce((sum, classItem) => sum + classItem.avgOverallProgress, 0) / Math.max(1, teacherClasses.length)),
+    pendingAccounts: teacherClasses.reduce((sum, classItem) => sum + classItem.pendingAccounts, 0),
+    focusStudents: teacherStudents.filter((student) => student.status !== '稳定推进').length,
+  };
+  const teacherStageDistribution = ['头脑风暴', '外观造型', '工程核心', '模拟运行'].map((label) => {
+    const count = teacherStudents.filter((student) => student.ideStageLabel === label).length;
+    return {
+      label,
+      count,
+      percent: clampPercent((count / Math.max(1, totalTeacherStudents)) * 100),
+    };
+  });
+  const teacherSoloDistribution = SOLO_LABELS.map((label, level) => {
+    const count = teacherStudents.filter((student) => student.soloLevel === level).length;
+    return {
+      label,
+      level,
+      count,
+      percent: clampPercent((count / Math.max(1, totalTeacherStudents)) * 100),
+    };
+  });
+  const focusStudents = teacherStudents
+    .filter((student) => student.status !== '稳定推进')
+    .sort((a, b) => a.overallProgress - b.overallProgress)
+    .slice(0, 4);
+  const teacherWorkspaceTitle =
+    teacherWorkspace === 'classes' ? '建班工作台' :
+    teacherWorkspace === 'accounts' ? '批量账号申请' :
+    '班级数据分析';
+  const teacherWorkspaceDesc =
+    teacherWorkspace === 'classes'
+      ? '先配置班级，再把课程与名额一次性规划好。'
+      : teacherWorkspace === 'accounts'
+        ? '一键整理批量开通模板，直接提交给管理员或运营同学。'
+        : '按班级、阶段和 SOLO 层级查看总体教学进展。';
+  const bulkAccountTemplate = [
+    '班级名称,年级,课程方向,计划人数,账号前缀,默认密码',
+    ...teacherClasses.map((classItem) =>
+      `${classItem.name},${classItem.grade},${classItem.focus},${classItem.capacity},${classItem.accountPrefix},Aike@2026`
+    ),
+  ].join('\n');
+  const teacherReportExportText = [
+    `教师：${user.name}`,
+    `部门：${user.teacherProfile?.department || 'Aike 教学中心'}`,
+    `职称：${user.teacherProfile?.title || '课程导师'}`,
+    `班级数：${teacherSummary.classCount}`,
+    `已开通学生：${teacherSummary.studentCount}`,
+    `今日活跃：${teacherSummary.activeToday}`,
+    `平均学习进度：${teacherSummary.avgProgress}%`,
+    `待申请账号：${teacherSummary.pendingAccounts}`,
+    '',
+    '班级进度概览：',
+    ...teacherClasses.map((classItem) =>
+      `- ${classItem.name}｜课程 ${classItem.focus}｜完课 ${classItem.avgLessonProgress}%｜IDE ${classItem.avgIdeProgress}%｜活跃 ${classItem.activeStudents}/${classItem.studentCount}`
+    ),
+  ].join('\n');
+  const filteredTeacherStudents = teacherStudents.filter((student) => {
+    const keyword = teacherSearch.trim().toLowerCase();
+    if (!keyword) return true;
+    return [student.name, student.studentId, student.className, student.projectTitle]
+      .join(' ')
+      .toLowerCase()
+      .includes(keyword);
+  });
+  const handleCopyBulkTemplate = async () => {
+    try {
+      await navigator.clipboard.writeText(bulkAccountTemplate);
+      setTeacherActionNote('批量账号模板已复制，可直接提交给管理员。');
+    } catch (error) {
+      console.error('复制批量账号模板失败:', error);
+      setTeacherActionNote('浏览器未完成复制，请手动复制面板中的模板内容。');
+    }
+  };
+  const handleExportTeacherReport = () => {
+    const blob = new Blob([teacherReportExportText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `班级管理仪表盘-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setTeacherActionNote('班级周报已导出到本地，可直接发送给教务。');
+  };
+
+  if (user.role === UserRole.TEACHER) {
+    return (
+      <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
+        <header className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div>
+            <AikeGradientTitle title="班级管理仪表盘" />
+            <p className="mt-3 text-sm text-slate-600">
+              面向老师的班级运营主页，支持创建班级、批量申请账号、实时查看学生进度，并保留 SOLO 评估体系理论入口。
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setTeacherWorkspace('classes')}
+              className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${
+                teacherWorkspace === 'classes'
+                  ? 'bg-primary text-white shadow-lg shadow-primary/20'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              创建班级
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeacherWorkspace('accounts')}
+              className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${
+                teacherWorkspace === 'accounts'
+                  ? 'bg-primary text-white shadow-lg shadow-primary/20'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              批量申请账号
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeacherWorkspace('insights')}
+              className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${
+                teacherWorkspace === 'insights'
+                  ? 'bg-primary text-white shadow-lg shadow-primary/20'
+                  : 'bg-white text-slate-700 border border-slate-200 hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              总体进度分析
+            </button>
+          </div>
+        </header>
+
+        {teacherActionNote ? (
+          <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+            {teacherActionNote}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 pb-10">
+          <motion.section
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="xl:col-span-7 rounded-[32px] border border-slate-100 bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.18),transparent_36%),linear-gradient(135deg,#ffffff_0%,#f0fdfa_48%,#ecfeff_100%)] p-6 shadow-soft"
+          >
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex items-start gap-4">
+                <div
+                  className="size-20 rounded-3xl border-4 border-white bg-cover bg-center shadow-lg"
+                  style={{ backgroundImage: `url('${user.avatar}')` }}
+                />
+                <div>
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-primary shadow-sm">
+                    <span className="material-symbols-outlined text-[16px]">school</span>
+                    {roleLabel}
+                  </div>
+                  <h2 className="mt-3 text-2xl font-black text-slate-900">{user.name}</h2>
+                  <p className="mt-1 text-sm font-semibold text-slate-600">
+                    {user.teacherProfile?.title || '课程导师'} · {user.teacherProfile?.department || 'Aike 教学中心'}
+                  </p>
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+                    {user.teacherProfile?.bio || '围绕项目制学习开展班级教学、学习诊断与课程运营，把课堂推进节奏和学生进步轨迹集中放到一个页面里。'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 lg:max-w-xs lg:justify-end">
+                {(user.teacherProfile?.specialties?.length ? user.teacherProfile.specialties : ['项目制学习', 'AI 教学设计', '班级诊断']).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-primary/15 bg-white/90 px-3 py-1 text-xs font-bold text-primary"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+                <div className="text-xs font-black text-slate-500">班级排课</div>
+                <div className="mt-2 text-2xl font-black text-slate-900">{teacherSummary.classCount}</div>
+                <div className="mt-1 text-sm text-slate-600">当前已配置 {teacherSummary.classCount} 个教学班</div>
+              </div>
+              <div className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+                <div className="text-xs font-black text-slate-500">账号准备</div>
+                <div className="mt-2 text-2xl font-black text-slate-900">{teacherSummary.pendingAccounts}</div>
+                <div className="mt-1 text-sm text-slate-600">还可继续为新班级批量申请账号</div>
+              </div>
+              <div className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+                <div className="text-xs font-black text-slate-500">课堂节奏</div>
+                <div className="mt-2 text-2xl font-black text-slate-900">{weeklyRhythmPercent}%</div>
+                <div className="mt-1 text-sm text-slate-600">按四周节奏估算的当前推进水平</div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setTeacherWorkspace('accounts');
+                  setTeacherActionNote('已切换到批量账号申请面板，可以直接复制模板。');
+                }}
+                className="rounded-2xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/25 hover:bg-primary-dark transition-colors"
+              >
+                立即申请批量账号
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTeacherWorkspace('classes');
+                  setTeacherActionNote('建班参数已就绪，建议先完成班级创建再进行账号开通。');
+                }}
+                className="rounded-2xl border border-primary/20 bg-white px-5 py-3 text-sm font-black text-primary hover:border-primary/40 transition-colors"
+              >
+                配置新班级
+              </button>
+              {setView ? (
+                <button
+                  type="button"
+                  onClick={() => setView('course_creator')}
+                  className="rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 hover:border-primary/30 hover:text-primary transition-colors"
+                >
+                  进入 Aike 教研中心
+                </button>
+              ) : null}
+            </div>
+          </motion.section>
+
+          <section className="xl:col-span-5 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">{teacherWorkspaceTitle}</h3>
+                <p className="mt-1 text-sm text-slate-500">{teacherWorkspaceDesc}</p>
+              </div>
+              <div className="rounded-2xl bg-slate-50 px-3 py-2 text-xs font-black text-slate-500">
+                实时更新
+              </div>
+            </div>
+
+            {teacherWorkspace === 'classes' ? (
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+                    班级名称
+                    <input
+                      defaultValue={`${user.teacherProfile?.department || 'Aike'}春季创新班`}
+                      className="mt-2 w-full bg-transparent text-sm font-bold text-slate-900 outline-none"
+                    />
+                  </label>
+                  <label className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+                    年级学段
+                    <input defaultValue="七至九年级混合班" className="mt-2 w-full bg-transparent text-sm font-bold text-slate-900 outline-none" />
+                  </label>
+                  <label className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+                    课程方向
+                    <input defaultValue="六足机器人 + 未来校园设计师" className="mt-2 w-full bg-transparent text-sm font-bold text-slate-900 outline-none" />
+                  </label>
+                  <label className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">
+                    计划人数
+                    <input defaultValue="30" className="mt-2 w-full bg-transparent text-sm font-bold text-slate-900 outline-none" />
+                  </label>
+                </div>
+
+                <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 text-sm leading-6 text-slate-600">
+                  当前建议：建班后优先绑定 1 个核心项目和 1 个延展项目，便于老师在课堂中分层推进。
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setTeacherActionNote('建班方案已生成，可继续为该班级批量申请学生账号。')}
+                  className="w-full rounded-2xl bg-primary px-4 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors"
+                >
+                  生成建班方案
+                </button>
+
+                <div className="grid gap-3">
+                  {teacherClasses.map((classItem) => (
+                    <div key={classItem.name} className="rounded-2xl border border-slate-200 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-black text-slate-900">{classItem.name}</div>
+                          <div className="mt-1 text-xs text-slate-500">{classItem.focus} · {classItem.schedule}</div>
+                        </div>
+                        <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">
+                          {classItem.studentCount}/{classItem.capacity}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {teacherWorkspace === 'accounts' ? (
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-slate-50 p-4 text-center">
+                    <div className="text-xs font-black text-slate-500">待开通</div>
+                    <div className="mt-2 text-2xl font-black text-slate-900">{teacherSummary.pendingAccounts}</div>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-4 text-center">
+                    <div className="text-xs font-black text-slate-500">已建班级</div>
+                    <div className="mt-2 text-2xl font-black text-slate-900">{teacherSummary.classCount}</div>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-4 text-center">
+                    <div className="text-xs font-black text-slate-500">默认密码</div>
+                    <div className="mt-2 text-lg font-black text-slate-900">Aike@2026</div>
+                  </div>
+                </div>
+
+                <textarea
+                  readOnly
+                  value={bulkAccountTemplate}
+                  className="h-48 w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700 outline-none"
+                />
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyBulkTemplate}
+                    className="rounded-2xl bg-primary px-4 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors"
+                  >
+                    复制账号模板
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportTeacherReport}
+                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 hover:border-primary/30 hover:text-primary transition-colors"
+                  >
+                    导出班级周报
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {teacherWorkspace === 'insights' ? (
+              <div className="mt-5 space-y-4">
+                <div className="rounded-2xl bg-slate-50 p-4">
+                  <div className="text-sm font-black text-slate-900">总体分析结论</div>
+                  <div className="mt-3 space-y-3 text-sm leading-6 text-slate-600">
+                    <p>当前三个班级平均学习进度为 {teacherSummary.avgProgress}%，其中今日活跃学生 {teacherSummary.activeToday} 人。</p>
+                    <p>需要重点跟进的学生共有 {teacherSummary.focusStudents} 人，建议优先关注完课率和 IDE 进度同时偏低的同学。</p>
+                    <p>班级平均 SOLO 水平处于 {SOLO_LABELS[teacherAvgSoloLevel]}，适合在课堂复盘中增加“因果解释”和“迁移应用”提问。</p>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {teacherClasses.map((classItem) => (
+                    <div key={classItem.name} className="rounded-2xl border border-slate-200 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-sm font-black text-slate-900">{classItem.name}</div>
+                        <div className="text-xs font-bold text-primary">{classItem.avgOverallProgress}%</div>
+                      </div>
+                      <div className="mt-3 h-2 rounded-full bg-slate-100">
+                        <div className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green" style={{ width: `${classItem.avgOverallProgress}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleExportTeacherReport}
+                  className="w-full rounded-2xl bg-primary px-4 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors"
+                >
+                  导出总体分析报告
+                </button>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="xl:col-span-12 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              { icon: 'groups', label: '班级总数', value: teacherSummary.classCount, hint: '当前教学班' },
+              { icon: 'badge', label: '已开通学生', value: teacherSummary.studentCount, hint: '可继续扩容' },
+              { icon: 'bolt', label: '今日活跃', value: teacherSummary.activeToday, hint: '最近 12 小时' },
+              { icon: 'monitoring', label: '平均学习进度', value: `${teacherSummary.avgProgress}%`, hint: '课程 + IDE 综合' },
+            ].map((item) => (
+              <div key={item.label} className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-soft">
+                <div className="flex items-center justify-between">
+                  <div className="rounded-2xl bg-primary/10 p-3 text-primary">
+                    <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
+                  </div>
+                  <div className="text-xs font-black text-slate-400">{item.hint}</div>
+                </div>
+                <div className="mt-5 text-sm font-black text-slate-500">{item.label}</div>
+                <div className="mt-2 text-3xl font-black text-slate-900">{item.value}</div>
+              </div>
+            ))}
+          </section>
+
+          <section className="xl:col-span-7 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">班级实时进度</h3>
+                <p className="mt-1 text-sm text-slate-500">按班级查看课程、IDE 与预警状态，帮助老师快速掌握教学节奏。</p>
+              </div>
+              <div className="rounded-2xl bg-slate-50 px-3 py-2 text-xs font-black text-slate-500">
+                平均 SOLO：{SOLO_LABELS[teacherAvgSoloLevel]}
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              {teacherClasses.map((classItem) => (
+                <div key={classItem.name} className="rounded-[28px] border border-slate-200 p-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                      <div className="text-lg font-black text-slate-900">{classItem.name}</div>
+                      <div className="mt-1 text-sm text-slate-500">{classItem.grade} · 主项目 {classItem.focus} · {classItem.schedule}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">
+                        活跃 {classItem.activeStudents}/{classItem.studentCount}
+                      </span>
+                      <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">
+                        待申请 {classItem.pendingAccounts}
+                      </span>
+                      <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-black text-rose-700">
+                        预警 {classItem.alerts}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    {[
+                      { label: '课程完课率', value: classItem.avgLessonProgress, tone: 'from-cyan-500 to-sky-500' },
+                      { label: 'IDE 进度', value: classItem.avgIdeProgress, tone: 'from-primary to-[#15bfb7]' },
+                      { label: '综合推进', value: classItem.avgOverallProgress, tone: 'from-emerald-500 to-teal-500' },
+                    ].map((metric) => (
+                      <div key={metric.label} className="rounded-2xl bg-slate-50 p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm font-bold text-slate-600">{metric.label}</div>
+                          <div className="text-sm font-black text-slate-900">{metric.value}%</div>
+                        </div>
+                        <div className="mt-3 h-2 rounded-full bg-white">
+                          <div className={`h-full rounded-full bg-gradient-to-r ${metric.tone}`} style={{ width: `${metric.value}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="xl:col-span-5 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <h3 className="text-lg font-black text-slate-900">总体学习分析</h3>
+            <p className="mt-1 text-sm text-slate-500">看清全班当前集中在哪个阶段，以及哪门项目最需要老师介入。</p>
+
+            <div className="mt-5">
+              <div className="text-sm font-black text-slate-900">IDE 阶段分布</div>
+              <div className="mt-3 space-y-3">
+                {teacherStageDistribution.map((item) => (
+                  <div key={item.label}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-semibold text-slate-600">{item.label}</span>
+                      <span className="font-black text-slate-900">{item.count} 人</span>
+                    </div>
+                    <div className="mt-2 h-2 rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green" style={{ width: `${item.percent}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <div className="text-sm font-black text-slate-900">课程推进热度</div>
+              <div className="mt-3 space-y-3">
+                {teacherClasses.map((classItem) => (
+                  <div key={classItem.focus} className="rounded-2xl bg-slate-50 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-semibold text-slate-700">{classItem.focus}</span>
+                      <span className="text-sm font-black text-slate-900">{classItem.avgOverallProgress}%</span>
+                    </div>
+                    <div className="mt-2 text-xs text-slate-500">{classItem.name}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 rounded-[28px] border border-dashed border-primary/30 bg-primary/5 p-4">
+              <div className="text-sm font-black text-slate-900">教学提醒</div>
+              <div className="mt-2 text-sm leading-6 text-slate-600">
+                建议优先处理 <span className="font-black text-primary">{teacherSummary.focusStudents}</span> 名进度偏慢学生，
+                先补足完课率，再推进 IDE 阶段任务，整体提升会更稳定。
+              </div>
+            </div>
+          </section>
+
+          <section className="xl:col-span-8 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">学生学习进度追踪</h3>
+                <p className="mt-1 text-sm text-slate-500">支持按姓名、学号、班级或项目名称快速筛选。</p>
+              </div>
+              <label className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                <span className="material-symbols-outlined text-[18px]">search</span>
+                <input
+                  value={teacherSearch}
+                  onChange={(event) => setTeacherSearch(event.target.value)}
+                  placeholder="搜索学生 / 学号 / 班级 / 项目"
+                  className="w-64 max-w-full bg-transparent text-sm font-semibold text-slate-900 outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 overflow-x-auto">
+              <table className="min-w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-100 text-xs font-black uppercase tracking-[0.18em] text-slate-400">
+                    <th className="px-3 py-3">学生</th>
+                    <th className="px-3 py-3">班级</th>
+                    <th className="px-3 py-3">项目</th>
+                    <th className="px-3 py-3">课程进度</th>
+                    <th className="px-3 py-3">IDE 阶段</th>
+                    <th className="px-3 py-3">SOLO</th>
+                    <th className="px-3 py-3">最近活跃</th>
+                    <th className="px-3 py-3">状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTeacherStudents.map((student) => (
+                    <tr key={student.studentId} className="border-b border-slate-100 last:border-0">
+                      <td className="px-3 py-4">
+                        <div className="font-black text-slate-900">{student.name}</div>
+                        <div className="mt-1 text-xs font-semibold text-slate-500">{student.studentId}</div>
+                      </td>
+                      <td className="px-3 py-4 text-sm font-semibold text-slate-700">{student.className}</td>
+                      <td className="px-3 py-4 text-sm font-semibold text-slate-700">{student.projectTitle}</td>
+                      <td className="px-3 py-4">
+                        <div className="text-sm font-black text-slate-900">{student.lessonProgress}%</div>
+                        <div className="mt-2 h-2 w-24 rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-500" style={{ width: `${student.lessonProgress}%` }} />
+                        </div>
+                      </td>
+                      <td className="px-3 py-4">
+                        <div className="text-sm font-black text-slate-900">{student.ideStageLabel}</div>
+                        <div className="mt-1 text-xs font-semibold text-slate-500">{student.ideProgress}%</div>
+                      </td>
+                      <td className="px-3 py-4 text-sm font-black text-primary">{SOLO_LABELS[student.soloLevel]}</td>
+                      <td className="px-3 py-4 text-sm font-semibold text-slate-700">{student.lastActiveLabel}</td>
+                      <td className="px-3 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-black ${
+                            student.status === '稳定推进'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : student.status === '需关注'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {student.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {filteredTeacherStudents.length === 0 ? (
+                <div className="py-10 text-center text-sm font-semibold text-slate-500">
+                  暂无匹配结果，请换一个关键词试试。
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="xl:col-span-4 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <h3 className="text-lg font-black text-slate-900">重点跟进清单</h3>
+            <p className="mt-1 text-sm text-slate-500">优先处理课程和 IDE 同时偏慢的学生。</p>
+
+            <div className="mt-5 space-y-3">
+              {focusStudents.map((student) => (
+                <div key={student.studentId} className="rounded-2xl border border-slate-200 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-black text-slate-900">{student.name}</div>
+                      <div className="mt-1 text-xs font-semibold text-slate-500">{student.className}</div>
+                    </div>
+                    <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-black text-rose-700">{student.status}</span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <div className="rounded-2xl bg-slate-50 p-3">
+                      <div className="text-xs font-black text-slate-400">课程</div>
+                      <div className="mt-1 font-black text-slate-900">{student.lessonProgress}%</div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 p-3">
+                      <div className="text-xs font-black text-slate-400">IDE</div>
+                      <div className="mt-1 font-black text-slate-900">{student.ideProgress}%</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 rounded-[28px] border border-dashed border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+              建议在每次课后优先联系这部分学生，安排补交记录、补做建模或工程任务，避免下一周继续掉队。
+            </div>
+          </section>
+
+          <section className="xl:col-span-7 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">SOLO 评估体系理论</h3>
+                <p className="mt-1 text-sm text-slate-500">老师端保留 SOLO 理论入口，同时给出班级整体认知层级分布。</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="rounded-2xl bg-primary/10 px-3 py-2 text-xs font-black text-primary">
+                  当前班级均值：{SOLO_LABELS[teacherAvgSoloLevel]}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open_solo_theory'))}
+                  className="rounded-2xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors"
+                >
+                  SOLO分类理论
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4">
+              {teacherSoloDistribution.map((item) => (
+                <div key={item.label} className="rounded-2xl bg-slate-50 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-black text-slate-900">{item.label}</div>
+                      <div className="mt-1 text-xs font-semibold text-slate-500">L{item.level} 层级</div>
+                    </div>
+                    <div className="text-sm font-black text-slate-900">{item.count} 人</div>
+                  </div>
+                  <div className="mt-3 h-2 rounded-full bg-white">
+                    <div className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green" style={{ width: `${item.percent}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="xl:col-span-5 rounded-[32px] border border-slate-100 bg-white p-6 shadow-soft">
+            <h3 className="text-lg font-black text-slate-900">教师使用建议</h3>
+            <p className="mt-1 text-sm text-slate-500">把 SOLO 理论直接用于课堂提问、复盘和分层反馈。</p>
+
+            <div className="mt-5 space-y-3">
+              {[
+                '课中追问：让学生从“结论”继续补充“证据”和“因果关系”，帮助 L2 升到 L3。',
+                '课后复盘：让学生把当前项目迁移到另一个生活场景，训练 L4 的抽象与推广能力。',
+                '分层反馈：对进度偏慢的学生优先检查是否只停留在关键词堆叠，避免表层完成。 ',
+              ].map((tip) => (
+                <div key={tip} className="rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+                  {tip}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
   const soloSteps = [
     { name: '前结构', key: 'L0', desc: '偏题/无关', cue: '我还没抓住问题' },
     { name: '单点结构', key: 'L1', desc: '只说一个点', cue: '我知道一个关键词' },
@@ -322,15 +1100,6 @@ export const DashboardView: React.FC<{
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
         <header className="mb-8 flex items-center justify-between">
              <AikeGradientTitle title="评估仪表盘" />
-             {user.role === '教师' && setView && (
-               <button
-                 onClick={() => setView('course_editor')}
-                 className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm"
-               >
-                 <span className="material-symbols-outlined text-base">edit_note</span>
-                 课程管理
-               </button>
-             )}
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-10">
@@ -342,7 +1111,7 @@ export const DashboardView: React.FC<{
 	                </div>
 	                <div className="flex flex-col flex-1">
 	                    <h2 className="text-xl font-bold text-text-main">{user.name}</h2>
-	                    <p className="text-text-sub text-xs mb-2">{user.role}</p>
+	                    <p className="text-text-sub text-xs mb-2">{roleLabel}</p>
 	                    <div className="mb-2 grid grid-cols-2 gap-1 text-[11px] text-slate-600">
 	                      <div className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1">编号：{user.studentId}</div>
 	                      <div className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1">性别：{user.gender}</div>
