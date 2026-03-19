@@ -152,7 +152,7 @@ export default function BasicInfoPage() {
           </button>
           <button
             onClick={() => navigate(nextPath)}
-            className="px-8 py-2.5 rounded-lg bg-primary-teal text-white font-bold shadow-lg shadow-primary-teal/20 hover:bg-primary-teal/90"
+            className="px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-bold shadow-[0_14px_28px_rgba(15,160,189,0.22)] hover:brightness-105"
           >
             {draft.courseType === 'pbl' ? '下一步：核心设计' : '下一步：快速录入'}
           </button>

@@ -631,6 +631,7 @@ export const Week3AestheticsAIView: React.FC<{
   onBackToWeek2: () => void;
   onOpenIDE: () => void;
   onGoToWeek4?: () => void;
+  onExportLocalData?: () => void;
   week4Unlocked?: boolean;
   lessonsCompleted: number[];
   onCompleteLesson: (lesson: 1 | 2 | 3 | 4) => void;
@@ -643,6 +644,7 @@ export const Week3AestheticsAIView: React.FC<{
   onBackToWeek2,
   onOpenIDE,
   onGoToWeek4,
+  onExportLocalData,
   week4Unlocked,
   lessonsCompleted,
   onCompleteLesson,
@@ -909,6 +911,18 @@ export const Week3AestheticsAIView: React.FC<{
           </button>
         </div>
       </div>
+      {import.meta.env.DEV && onExportLocalData && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={onExportLocalData}
+            className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+            title="导出本地数据（仅开发环境）"
+          >
+            导出本地数据
+          </button>
+        </div>
+      )}
     </div>
   );
 };

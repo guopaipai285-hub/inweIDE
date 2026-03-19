@@ -458,7 +458,7 @@ function SegmentAnnotator({
         <div className="space-y-1">
           {config.targetHints.map((hint) => (
             <div key={`${segmentId}-${hint}`} className="text-[11px] text-slate-700 flex items-start gap-1.5">
-              <span className="material-symbols-outlined text-[13px] leading-none mt-[1px]">draw</span>
+              <span className="material-symbols-outlined text-[13px] leading-none mt-[1px] text-primary-teal">draw</span>
               <span>{hint}</span>
             </div>
           ))}
@@ -948,7 +948,7 @@ export default function PreviewPage() {
           <section className={`bg-white rounded-2xl border border-slate-200 p-5 flex flex-col min-h-[720px] ${isPlayfulTheme ? 'kid-panel' : ''}`}>
             <div className="mb-4">
               <h2 className={`text-xl font-bold text-slate-900 flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
-                <span className="material-symbols-outlined text-[22px]">chat</span>
+                <span className="material-symbols-outlined text-[22px] text-primary-teal">chat</span>
                 课程设计对话窗口
               </h2>
               <p className="text-sm text-slate-500 mt-1">左侧微调设计，右侧实时生成学生端互动学习页。</p>
@@ -1014,7 +1014,7 @@ export default function PreviewPage() {
               <div className={`absolute inset-0 ${visualTheme.heroOverlayClass}`} />
               <div className="relative z-10 p-5 md:p-6 text-white">
                 <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full backdrop-blur text-xs font-semibold ${visualTheme.heroBadgeClass} ${isPlayfulTheme ? 'kid-badge -rotate-1' : ''}`}>
-                  <span className="material-symbols-outlined text-sm">school</span>
+                  <span className="material-symbols-outlined text-sm text-primary-teal">school</span>
                   学生互动学习页
                 </div>
                 <h2 className={`mt-3 text-2xl md:text-3xl font-bold leading-tight ${isPlayfulTheme ? 'kid-hero-title' : ''}`}>{template.title}</h2>
@@ -1030,7 +1030,7 @@ export default function PreviewPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
               <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card kid-highlight' : ''}`}>
                 <div className="text-xs text-slate-500 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[14px]">quiz</span>
+                  <span className="material-symbols-outlined text-[14px] text-primary-teal">quiz</span>
                   互动问答
                 </div>
                 <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{quizStats.answered}/{quizStats.total}</div>
@@ -1038,7 +1038,7 @@ export default function PreviewPage() {
               </div>
               <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
                 <div className="text-xs text-slate-500 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[14px]">upload</span>
+                  <span className="material-symbols-outlined text-[14px] text-primary-teal">upload</span>
                   学习提交
                 </div>
                 <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{submissionStats.submitted}/{submissionStats.total}</div>
@@ -1046,7 +1046,7 @@ export default function PreviewPage() {
               </div>
               <div className={`rounded-xl border p-3 ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}>
                 <div className="text-xs text-slate-500 flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[14px]">menu_book</span>
+                  <span className="material-symbols-outlined text-[14px] text-primary-teal">menu_book</span>
                   课程标准
                 </div>
                 <div className={`mt-1 text-lg font-bold text-slate-900 ${isPlayfulTheme ? 'kid-number' : ''}`}>{template.standards.length} 条</div>
@@ -1060,7 +1060,7 @@ export default function PreviewPage() {
             <div className="mt-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className={`text-base font-bold text-slate-900 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
-                  <span className="material-symbols-outlined text-[18px]">map</span>
+                  <span className="material-symbols-outlined text-[18px] text-primary-teal">map</span>
                   阶段导航（横向）
                 </h3>
                 <span className="text-xs text-slate-500">点击切换阶段</span>
@@ -1099,7 +1099,7 @@ export default function PreviewPage() {
                       <div className="relative h-28">
                         <img src={moduleImage} alt={module.title} className="absolute inset-0 w-full h-full object-cover" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
-                        <div className="absolute left-2 top-2 rounded-full bg-white/90 px-1.5 py-1 text-[#073b4c]">
+                        <div className="absolute left-2 top-2 rounded-full bg-white/90 px-1.5 py-1 text-primary-teal">
                           <span className="material-symbols-outlined text-[14px] leading-none">{moduleIcon}</span>
                         </div>
                         <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-white text-xs font-semibold">
@@ -1144,7 +1144,7 @@ export default function PreviewPage() {
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {activeModule.objectives.slice(0, 4).map((item) => (
                         <div key={item} className={`rounded-lg border border-white/70 bg-white/70 px-3 py-2 text-sm text-slate-700 ${isPlayfulTheme ? 'kid-card' : ''}`}>
-                          <span className="material-symbols-outlined text-sm align-[-2px] mr-1">check_circle</span>
+                          <span className="material-symbols-outlined text-sm align-[-2px] mr-1 text-primary-teal">check_circle</span>
                           {item}
                         </div>
                       ))}
@@ -1162,7 +1162,7 @@ export default function PreviewPage() {
             <div className="mt-6">
               <div className="flex items-center justify-between mb-3">
                 <h3 className={`text-base font-bold text-slate-900 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
-                  <span className="material-symbols-outlined text-[18px]">auto_stories</span>
+                  <span className="material-symbols-outlined text-[18px] text-primary-teal">auto_stories</span>
                   课时学习面板
                 </h3>
                 <span className="text-xs text-slate-500">每次只看 1 个课时</span>
@@ -1293,7 +1293,7 @@ export default function PreviewPage() {
                                 <section key={segment.id} className={`rounded-xl border border-slate-200 bg-white p-3 ${isPlayfulTheme ? 'kid-card' : ''}`}>
                                   <div className="flex items-center justify-between gap-2">
                                     <div className={`text-sm font-semibold text-slate-800 flex items-center gap-1.5 ${isPlayfulTheme ? 'kid-card-title' : ''}`}>
-                                      <span className="material-symbols-outlined text-[16px]">{getSegmentIcon(segment)}</span>
+                                      <span className="material-symbols-outlined text-[16px] text-primary-teal">{getSegmentIcon(segment)}</span>
                                       {segment.title}
                                     </div>
                                   <div className="text-[11px] text-slate-500">{segment.duration}</div>
@@ -1306,7 +1306,7 @@ export default function PreviewPage() {
                                       <div className="mt-2 space-y-1.5">
                                         {visibleKnowledgePoints.map((point) => (
                                           <div key={`${segment.id}-knowledge-${point}`} className="text-xs text-sky-900 flex items-start gap-1.5">
-                                            <span className="material-symbols-outlined text-[14px] leading-none mt-[1px]">lightbulb</span>
+                                            <span className="material-symbols-outlined text-[14px] leading-none mt-[1px] text-primary-teal">lightbulb</span>
                                             <span>{point}</span>
                                           </div>
                                         ))}

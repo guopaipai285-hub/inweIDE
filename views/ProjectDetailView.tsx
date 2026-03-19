@@ -57,6 +57,7 @@ interface ProjectDetailViewProps {
   setProgressStore: React.Dispatch<React.SetStateAction<LearningProgressStore>>;
   submissionsStore: SubmissionsStore;
   setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
+  onExportLocalData: () => void;
 }
 
 const shuffle = <T,>(arr: T[]) => {
@@ -571,6 +572,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   setProgressStore,
   submissionsStore,
   setSubmissionsStore,
+  onExportLocalData,
 }) => {
   const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
   const lessonsPerWeek = (week: WeekNumber) => LESSONS_PER_WEEK[week] ?? 5;
@@ -954,10 +956,11 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   );
 
   return (
-    <div ref={scrollRef} className="flex-1 h-full overflow-y-auto bg-[#eff6ff] scroll-smooth relative">
-      <ConfettiBurst show={showConfetti} onDone={() => setShowConfetti(false)} />
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
+    <div className="flex h-full flex-col bg-[#eff6ff]">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#eff6ff] scroll-smooth relative">
+        <ConfettiBurst show={showConfetti} onDone={() => setShowConfetti(false)} />
+        {/* Top Navigation Bar */}
+        <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
           <button 
             onClick={onBack}
@@ -1006,7 +1009,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         />
 
         {/* Content Feed */}
-        <div className="flex-1 flex flex-col gap-5 pb-20">
+        <div className="flex-1 flex flex-col gap-5 pb-8">
           {/* Week Selector */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <div className="flex items-center justify-between gap-3 mb-3">
@@ -1873,6 +1876,18 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </button>
               </div>
             </div>
+            {import.meta.env.DEV && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={onExportLocalData}
+                  className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+                  title="导出本地数据（仅开发环境）"
+                >
+                  导出本地数据
+                </button>
+              </div>
+            )}
 
             </>
           ) : activeWeek === 2 ? (
@@ -1886,6 +1901,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 onBackToWeek1={() => setActiveWeek(1)}
                 onOpenIDE={() => setView('ide')}
                 onGoToWeek3={() => (isWeekUnlocked(3) ? setActiveWeek(3) : null)}
+                onExportLocalData={onExportLocalData}
                 week3Unlocked={isWeekUnlocked(3)}
                 lessonsCompleted={getWeekLessons(2)}
                 onCompleteLesson={(l) => completeLesson(2, l)}
@@ -1909,6 +1925,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 onBackToWeek2={() => setActiveWeek(2)}
                 onOpenIDE={() => setView('ide')}
                 onGoToWeek4={() => (isWeekUnlocked(4) ? setActiveWeek(4) : null)}
+                onExportLocalData={onExportLocalData}
                 week4Unlocked={isWeekUnlocked(4)}
                 lessonsCompleted={getWeekLessons(3)}
                 onCompleteLesson={(l) => completeLesson(3, l)}
@@ -1931,6 +1948,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 storageKeyPrefix={`futureide_${project.id}_w4_v1`}
                 onBackToWeek3={() => setActiveWeek(3)}
                 onOpenIDE={() => setView('ide')}
+                onExportLocalData={onExportLocalData}
                 lessonsCompleted={getWeekLessons(4)}
                 onCompleteLesson={(l) => completeLesson(4, l)}
                 getSubmission={(lesson, fieldId) => getSubmission(4, lesson as LessonNumber, fieldId)}
@@ -1966,6 +1984,8 @@ pixel.size = ${toolTourState.pixelSize};`}
           )}
         </div>
       </div>
+      </div>
+
     </div>
   );
 };

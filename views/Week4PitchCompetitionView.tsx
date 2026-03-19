@@ -377,6 +377,7 @@ export const Week4PitchCompetitionView: React.FC<{
   storageKeyPrefix: string;
   onBackToWeek3: () => void;
   onOpenIDE: () => void;
+  onExportLocalData?: () => void;
   lessonsCompleted: number[];
   onCompleteLesson: (lesson: 1 | 2 | 3 | 4) => void;
   getSubmission: (lesson: 1 | 2 | 3 | 4, fieldId: string) => string;
@@ -387,6 +388,7 @@ export const Week4PitchCompetitionView: React.FC<{
   storageKeyPrefix,
   onBackToWeek3,
   onOpenIDE,
+  onExportLocalData,
   lessonsCompleted,
   onCompleteLesson,
   getSubmission,
@@ -682,14 +684,27 @@ export const Week4PitchCompetitionView: React.FC<{
             <LockedPlaceholder need={4} />
           </div>
         )}
-        <LessonCompleteButton
-          locked={!isLessonUnlocked(4)}
-          completed={isLessonCompleted(4)}
-          canComplete={canCompleteLesson(4)}
-          blockReason={getBlockReason(4)}
-          onComplete={() => onCompleteLesson(4)}
-        />
+      <LessonCompleteButton
+        locked={!isLessonUnlocked(4)}
+        completed={isLessonCompleted(4)}
+        canComplete={canCompleteLesson(4)}
+        blockReason={getBlockReason(4)}
+        onComplete={() => onCompleteLesson(4)}
+      />
       </LessonFrame>
+
+      {import.meta.env.DEV && onExportLocalData && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={onExportLocalData}
+            className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+            title="导出本地数据（仅开发环境）"
+          >
+            导出本地数据
+          </button>
+        </div>
+      )}
     </div>
   );
 };

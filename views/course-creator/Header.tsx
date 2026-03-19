@@ -45,7 +45,7 @@ export function Header({ themeColor = 'teal', onBack }: HeaderProps) {
         <button
           type="button"
           onClick={handleSave}
-          className="px-3 py-1.5 rounded-lg bg-primary-teal text-white text-xs font-semibold hover:bg-primary-teal/90"
+          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white text-xs font-semibold shadow-[0_10px_22px_rgba(15,160,189,0.22)] hover:brightness-105"
         >
           保存草稿
         </button>

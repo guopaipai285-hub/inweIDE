@@ -24,6 +24,7 @@ export interface CourseHostBridge {
   removePersistedState?: (key: string) => void;
   onOpenLink?: (payload: CourseLinkPayload) => void;
   onUnlockTerm?: (payload: CourseUnlockPayload) => void;
+  onExportLocalData?: () => void;
 }
 
 const EMPTY_BRIDGE: CourseHostBridge = {};

@@ -178,7 +178,7 @@ export default function CoreDesignPage() {
           </button>
           <button
             onClick={() => navigate('/preview')}
-            className="px-8 py-2.5 rounded-lg bg-primary-teal text-white font-bold hover:bg-primary-teal/90"
+            className="px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-bold shadow-[0_14px_28px_rgba(15,160,189,0.22)] hover:brightness-105"
           >
             生成对话预览
           </button>

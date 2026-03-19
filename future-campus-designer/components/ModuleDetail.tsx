@@ -10,7 +10,7 @@ import { SegmentPromptBuilder } from './SegmentPromptBuilder';
 import { SegmentImageAnnotator } from './SegmentImageAnnotator';
 import { GlossaryHintText } from './GlossaryHintText';
 import { HostLink } from './HostLink';
-import { useCoursePersistence } from './HostBridge';
+import { useCourseHostBridge, useCoursePersistence } from './HostBridge';
 import {
   evaluateOverallSolo,
   evaluateSoloLevel,
@@ -141,6 +141,7 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
   const [aiInput, setAiInput] = useState('');
   const [aiAbility, setAiAbility] = useState(1);
   const [aiContext, setAiContext] = useState(defaultContext);
+  const courseHostBridge = useCourseHostBridge();
   const { getItem, setItem } = useCoursePersistence();
 
   useEffect(() => {
@@ -394,6 +395,18 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
         </div>
 
       </div>
+      {import.meta.env.DEV && courseHostBridge.onExportLocalData && (
+        <div className="max-w-6xl mx-auto px-4 md:px-8 mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={courseHostBridge.onExportLocalData}
+            className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+            title="导出本地数据（仅开发环境）"
+          >
+            导出本地数据
+          </button>
+        </div>
+      )}
       </div>
 
       <AIAssistantPanel
