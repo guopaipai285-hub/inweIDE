@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 
 function apiProxyPlugin() {
   return {
@@ -120,7 +121,16 @@ export default defineConfig(({ command, mode }) => {
       port: 3000,
       host: '0.0.0.0',
     },
-    plugins: [react(), apiProxyPlugin()],
+    plugins: [
+      react(),
+      apiProxyPlugin(),
+      ViteImageOptimizer({
+        png: { quality: 75 },
+        jpeg: { quality: 75 },
+        jpg: { quality: 75 },
+        webp: { quality: 75 },
+      }),
+    ],
     preview: {
       host: '0.0.0.0',
       port: 4173,
