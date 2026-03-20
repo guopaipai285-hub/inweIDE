@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CourseConfig } from '../../types/course';
 import { readJson, writeJson } from '../../storage';
 import * as aiConvService from '../../services/aiConversationService';
+import { sendToAI } from '../../lib/ai-chat-kit';
 
 interface AIAssistantPanelProps {
   course: CourseConfig;
@@ -23,8 +24,9 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   selectedWeek,
   selectedLesson,
   userId,
-  onSuggestion
+  onSuggestion: _onSuggestion
 }) => {
+  void _onSuggestion; // 保留接口，供后续扩展使用
   // 从 localStorage 加载历史对话
   const storageKey = getStorageKey(userId, course.id);
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
@@ -33,7 +35,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -76,45 +78,38 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
     });
 
     try {
-      const response = await fetch('/api/ai-assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: newMessages,
-          context: {
-            courseTitle: course.title,
-            courseCategory: course.category,
-            selectedWeek,
-            selectedLesson,
-            weekTitle: course.weeks[selectedWeek - 1]?.title || '',
-            lessonTitle: course.weeks[selectedWeek - 1]?.lessons[selectedLesson - 1]?.title || '',
-          }
-        })
+      const weekTitle = course.weeks[selectedWeek - 1]?.title || '';
+      const lessonTitle = course.weeks[selectedWeek - 1]?.lessons[selectedLesson - 1]?.title || '';
+
+      const systemPrompt = `你是一个专业的课程设计助手，帮助老师设计和优化 STEAM 教育课程内容。
+你的能力：理解教学需求、生成课程内容（教学目标、引入活动、互动环节、作业等）、优化教学流程。
+回复要求：使用中文、内容具体可操作、适合 K12 STEAM 教育、考虑 45 分钟课时限制。
+
+当前课程上下文：
+- 课程名称：${course.title}
+- 课程分类：${course.category}
+- 当前编辑：第 ${selectedWeek} 周「${weekTitle}」· 第 ${selectedLesson} 课时「${lessonTitle}」`;
+
+      const reply = await sendToAI({
+        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
+        systemPrompt,
+        temperature: 0.8,
       });
 
-      const data = await response.json();
-      const finalMessages = [...newMessages, { role: 'assistant' as const, content: data.message }];
+      const finalMessages = [...newMessages, { role: 'assistant' as const, content: reply }];
       setMessages(finalMessages);
 
       // 同步 AI 回复到后端
       aiConvService.appendMessage('COURSE_EDITOR', userId, course.id, {
         role: 'assistant',
-        content: data.message,
+        content: reply,
       });
-
-      if (data.suggestion) {
-        onSuggestion(data.suggestion);
-      }
-    } catch {
-      const errorMsg = '抱歉，AI 助手暂时无法响应，请稍后重试。';
+    } catch (err: any) {
+      const errorMsg = `抱歉，AI 暂时无法回复：${err?.message || '网络错误'}`;
       setMessages([
         ...newMessages,
         { role: 'assistant', content: errorMsg }
       ]);
-      aiConvService.appendMessage('COURSE_EDITOR', userId, course.id, {
-        role: 'assistant',
-        content: errorMsg,
-      });
     } finally {
       setLoading(false);
     }

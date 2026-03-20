@@ -1,10 +1,10 @@
+import OpenAI from 'openai';
 import { getSystemConfig } from '../services/configService';
 
 export async function POST(req: Request) {
   try {
     const { messages, model, temperature = 0.7, stream = false } = await req.json();
 
-    // 从配置服务获取 API Key
     const config = getSystemConfig();
     const API_KEY = config.qwen.apiKey;
     const API_BASE = config.qwen.apiBase;
@@ -17,49 +17,56 @@ export async function POST(req: Request) {
       );
     }
 
-    const response = await fetch(
-      `${API_BASE}/services/aigc/text-generation/generation`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${API_KEY}`,
-          'Content-Type': 'application/json',
-          ...(stream ? { 'X-DashScope-SSE': 'enable' } : {})
-        },
-        body: JSON.stringify({
-          model: DEFAULT_MODEL,
-          input: { messages },
-          parameters: {
-            temperature,
-            result_format: 'message',
-            ...(stream ? { incremental_output: true } : {})
-          }
-        })
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
-      return new Response(
-        JSON.stringify({ error: error.message || 'API 调用失败' }),
-        { status: response.status, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+    const origin = new URL(API_BASE).origin;
+    const client = new OpenAI({
+      apiKey: API_KEY,
+      baseURL: `${origin}/compatible-mode/v1`,
+    });
 
     if (stream) {
-      // 流式响应
-      return new Response(response.body, {
+      const completion = await client.chat.completions.create({
+        model: DEFAULT_MODEL,
+        messages,
+        temperature,
+        stream: true,
+      });
+
+      // 将 SDK 的流转换为 SSE 格式
+      const encoder = new TextEncoder();
+      const readable = new ReadableStream({
+        async start(controller) {
+          try {
+            for await (const chunk of completion) {
+              const content = chunk.choices[0]?.delta?.content || '';
+              if (content) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+              }
+            }
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          } catch (err) {
+            controller.error(err);
+          }
+        },
+      });
+
+      return new Response(readable, {
         headers: {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache',
-          'Connection': 'keep-alive'
-        }
+          'Connection': 'keep-alive',
+        },
       });
     } else {
-      // 非流式响应
-      const data = await response.json();
-      return new Response(JSON.stringify(data), {
-        headers: { 'Content-Type': 'application/json' }
+      const completion = await client.chat.completions.create({
+        model: DEFAULT_MODEL,
+        messages,
+        temperature,
+        stream: false,
+      });
+
+      return new Response(JSON.stringify(completion), {
+        headers: { 'Content-Type': 'application/json' },
       });
     }
   } catch (error: any) {

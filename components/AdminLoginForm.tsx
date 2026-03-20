@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User } from '../types';
 import { ADMIN_ACCOUNT, verifyPassword } from '../utils/auth';
 import { createAdminUser } from '../utils/userFactory';
+import { adminLogin as apiAdminLogin } from '../apiClient';
 
 interface AdminLoginFormProps {
   onSuccess: (user: User) => void;
@@ -35,8 +36,17 @@ export default function AdminLoginForm({ onSuccess, onBack }: AdminLoginFormProp
         return;
       }
 
-      // 创建管理员用户
+      // 创建管理员用户（前端）
       const adminUser = createAdminUser(username, ADMIN_ACCOUNT.passwordHash);
+
+      // 同时调后端获取 JWT token（用于后续 API 调用）
+      try {
+        await apiAdminLogin(username, password);
+      } catch {
+        // 后端登录失败不阻塞，管理员功能仍可用（部分功能可能受限）
+        console.warn('后端管理员登录失败，部分功能可能受限');
+      }
+
       onSuccess(adminUser);
     } catch (err) {
       setError('登录失败，请重试');

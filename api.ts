@@ -56,8 +56,8 @@ export async function requestIDETextChat(options: {
     });
   });
 
-  // 调用通义千问 API
-  const response = await fetch('/api/qwen-chat', {
+  // 调用通义千问 API（通过 NestJS 后端）
+  const response = await fetch(`${getApiBaseUrl()}/api/qwen-chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -76,7 +76,8 @@ export async function requestIDETextChat(options: {
   }
 
   const data = await response.json();
-  const text = data?.output?.choices?.[0]?.message?.content;
+  // OpenAI 兼容格式
+  const text = data?.choices?.[0]?.message?.content;
 
   if (!text || typeof text !== 'string') {
     throw new Error('AI 响应格式异常');

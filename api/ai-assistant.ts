@@ -1,3 +1,4 @@
+import OpenAI from 'openai';
 import { getSystemConfig } from '../services/configService';
 
 interface AIAssistantRequest {
@@ -31,7 +32,6 @@ export async function POST(req: Request) {
   try {
     const { messages, context }: AIAssistantRequest = await req.json();
 
-    // 从配置服务获取 API Key
     const config = getSystemConfig();
     const API_KEY = config.qwen.apiKey;
     const API_BASE = config.qwen.apiBase;
@@ -48,40 +48,22 @@ export async function POST(req: Request) {
 - 课程分类：${context.courseCategory}
 - 当前编辑：第 ${context.selectedWeek} 周「${context.weekTitle}」· 第 ${context.selectedLesson} 课时「${context.lessonTitle}」`;
 
-    const qwenMessages = [
-      { role: 'system' as const, content: SYSTEM_PROMPT + '\n\n' + contextPrompt },
-      ...messages.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }))
-    ];
+    const origin = new URL(API_BASE).origin;
+    const client = new OpenAI({
+      apiKey: API_KEY,
+      baseURL: `${origin}/compatible-mode/v1`,
+    });
 
-    const response = await fetch(
-      `${API_BASE}/services/aigc/text-generation/generation`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: config.qwen.model,
-          input: { messages: qwenMessages },
-          parameters: {
-            temperature: 0.8,
-            result_format: 'message',
-          }
-        })
-      }
-    );
+    const completion = await client.chat.completions.create({
+      model: config.qwen.model,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT + '\n\n' + contextPrompt },
+        ...messages.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+      ],
+      temperature: 0.8,
+    });
 
-    if (!response.ok) {
-      const error = await response.json();
-      return new Response(
-        JSON.stringify({ message: `AI 调用失败：${error.message || '未知错误'}` }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const data = await response.json();
-    const aiContent = data?.output?.choices?.[0]?.message?.content || '抱歉，未能生成回复。';
+    const aiContent = completion.choices[0]?.message?.content || '抱歉，未能生成回复。';
 
     return new Response(
       JSON.stringify({ message: aiContent }),

@@ -12,6 +12,7 @@
     "@types/three": "^0.182.0",
     "browser-image-compression": "^2.0.2",
     "framer-motion": "^12.27.1",
+    "openai": "^6.32.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "three": "^0.182.0"
