@@ -15,10 +15,12 @@ const Week4PitchCompetitionView = lazy(() =>
 );
 
 import { ConfettiBurst } from '../components/ConfettiBurst';
+import { HexapodGlossaryPanel, HexapodGlossaryTerm } from '../components/HexapodGlossary';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { LessonTimelineNav } from '../components/LessonTimelineNav';
 import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
+import { StudentAIAssistantDock, StudentAIAssistantDockSpacer, StudentAIAssistantProvider } from '../components/StudentAIAssistant';
 import type { SyncStatus } from '../components/SyncStatusBadge';
 import {
   fetchProjectProgress,
@@ -248,40 +250,68 @@ const HexapodOverviewLanding: React.FC<{
         </button>
 
         <div className={`overflow-hidden transition-all duration-500 ${isOverviewOpen ? 'max-h-[1600px] opacity-100' : 'max-h-0 opacity-0'}`}>
-          <div className="grid gap-5 border-t border-slate-100 bg-slate-50/80 p-6 md:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
-                <span className="material-symbols-outlined text-[18px] text-primary">info</span>
-                课程基本信息
+          <div className="space-y-6 border-t border-slate-100 bg-slate-50/80 p-6">
+            <div className="grid gap-5 md:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                  <span className="material-symbols-outlined text-[18px] text-primary">info</span>
+                  课程基本信息
+                </div>
+                <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600">
+                  <p><span className="font-black text-slate-900">课程时长：</span>4 周 16 课时（每课时 45 分钟）</p>
+                  <p><span className="font-black text-slate-900">核心主题：</span>六足机器人认知、结构、外观与竞赛表达</p>
+                  <p><span className="font-black text-slate-900">学习方式：</span>看案例、做拆解、搭逻辑、用 AI、做展示</p>
+                </div>
               </div>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600">
-                <p><span className="font-black text-slate-900">课程时长：</span>4 周 16 课时（每课时 45 分钟）</p>
-                <p><span className="font-black text-slate-900">核心主题：</span>六足机器人认知、结构、外观与竞赛表达</p>
-                <p><span className="font-black text-slate-900">学习方式：</span>看案例、做拆解、搭逻辑、用 AI、做展示</p>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                  <span className="material-symbols-outlined text-[18px] text-cyan-600">hub</span>
+                  能力主线
+                </div>
+                <div className="mt-4 space-y-3 text-sm text-slate-600">
+                  <p><span className="font-black text-slate-900">认知能力：</span>看懂仿生机器人与真实生物的相似和差异。</p>
+                  <p><span className="font-black text-slate-900">工程能力：</span>理解舵机、自由度、结构拆解与映射关系。</p>
+                  <p><span className="font-black text-slate-900">表达能力：</span>把方案整理成可评审、可汇报的成果。</p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                  <span className="material-symbols-outlined text-[18px] text-amber-600">workspace_premium</span>
+                  阶段成果
+                </div>
+                <div className="mt-4 space-y-3 text-sm text-slate-600">
+                  <p><span className="font-black text-slate-900">Week 1：</span>形成认知记录与团队初始工程视角。</p>
+                  <p><span className="font-black text-slate-900">Week 2：</span>完成结构拆解、通道映射与 SOP 记录。</p>
+                  <p><span className="font-black text-slate-900">Week 3-4：</span>生成外观方案、申报书与 Pitch 表达。</p>
+                </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
-                <span className="material-symbols-outlined text-[18px] text-cyan-600">hub</span>
-                能力主线
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-base font-black text-slate-900">
+                <span className="material-symbols-outlined text-[20px] text-primary">verified</span>
+                上海市课程标准对标
               </div>
-              <div className="mt-4 space-y-3 text-sm text-slate-600">
-                <p><span className="font-black text-slate-900">认知能力：</span>看懂仿生机器人与真实生物的相似和差异。</p>
-                <p><span className="font-black text-slate-900">工程能力：</span>理解舵机、自由度、结构拆解与映射关系。</p>
-                <p><span className="font-black text-slate-900">表达能力：</span>把方案整理成可评审、可汇报的成果。</p>
-              </div>
-            </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-sm font-black text-slate-900">信息科技（2022 版）</div>
+                  <div className="mt-1 text-xs font-bold text-slate-500">计算思维 · 数字化学习与创新</div>
+                  <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
+                    <p>通过六足机器人案例理解“结构、控制、反馈”的系统关系，建立过程与控制的基础认知。</p>
+                    <p>在拆解、映射、AI 协作和项目表达中，完成“观察问题 → 组织信息 → 形成方案 → 展示改进”的完整学习闭环。</p>
+                  </div>
+                </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
-                <span className="material-symbols-outlined text-[18px] text-amber-600">workspace_premium</span>
-                阶段成果
-              </div>
-              <div className="mt-4 space-y-3 text-sm text-slate-600">
-                <p><span className="font-black text-slate-900">Week 1：</span>形成认知记录与团队初始工程视角。</p>
-                <p><span className="font-black text-slate-900">Week 2：</span>完成结构拆解、通道映射与 SOP 记录。</p>
-                <p><span className="font-black text-slate-900">Week 3-4：</span>生成外观方案、申报书与 Pitch 表达。</p>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-sm font-black text-slate-900">劳动技术 / 综合实践</div>
+                  <div className="mt-1 text-xs font-bold text-slate-500">技术体验 · 工程思维 · 项目实践</div>
+                  <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
+                    <p>通过结构拆解、SOP 记录和竞赛表达，培养学生把抽象想法落成可执行步骤的能力。</p>
+                    <p>在团队协作、材料观察、外观方案与路演展示中，形成“分析问题、分工协作、迭代完善”的工程实践意识。</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -351,6 +381,8 @@ const HexapodOverviewLanding: React.FC<{
           })}
         </div>
       </section>
+
+      <HexapodGlossaryPanel />
     </>
   );
 };
@@ -1219,11 +1251,19 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     ],
   };
   const activeTimelineTheme = activeWeek === 1 ? 'blue' : activeWeek === 2 ? 'cyan' : activeWeek === 3 ? 'purple' : 'amber';
+  const closeAIAssistant = () => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event('student-ai-close'));
+  };
   const openWeek = (week: WeekNumber) => {
+    closeAIAssistant();
     setActiveWeek(week);
     setShowOverview(false);
   };
-  const openOverview = () => setShowOverview(true);
+  const openOverview = () => {
+    closeAIAssistant();
+    setShowOverview(true);
+  };
   const handleScrollToLearningPath = () => {
     if (typeof document === 'undefined') return;
     document.getElementById('hexapod-learning-roadmap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1259,8 +1299,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         {/* Top Navigation Bar */}
         <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
-          <button 
-            onClick={onBack}
+          <button
+            type="button"
+            onClick={showOverview ? onBack : openOverview}
+            title={showOverview ? '返回我的课程' : '返回项目首页'}
             className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 transition-colors"
           >
             <span className="material-symbols-outlined text-gray-600 text-lg">arrow_back</span>
@@ -1310,7 +1352,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <div className="max-w-6xl mx-auto p-4 md:p-8 flex gap-8 relative">
+      <div className="hexapod-learning-layout mx-auto flex items-start gap-8 p-4 md:p-8 relative">
         {!showOverview && (
           <LessonTimelineNav
             weekLabel={`W${activeWeek}`}
@@ -1319,8 +1361,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           />
         )}
 
+        <StudentAIAssistantProvider>
+        <div className={`hexapod-learning-stage flex min-w-0 flex-1 ${showOverview ? '' : 'items-start gap-8'}`}>
         {/* Content Feed */}
-        <div className="flex-1 flex flex-col gap-5 pb-8">
+        <div className="hexapod-learning-feed min-w-0 flex-1 flex flex-col gap-5 pb-8">
           {showOverview ? (
             <>
               <HexapodOverviewLanding
@@ -1415,7 +1459,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             >
                 <div className="relative z-10">
                     <h1 className="text-2xl font-black text-gray-900 mb-2">第 1 周：未来工程师启航——科技之巅的足迹</h1>
-                    <p className="text-gray-500 text-sm mb-3">建立职业归属感，打破对"高科技"的敬畏心，进入造物心流</p>
+                    <p className="text-gray-500 text-sm mb-3">建立对仿生机器人和程序逻辑的第一印象，打破对“高科技”的敬畏心，进入造物心流。</p>
                     <div className="flex flex-wrap items-center gap-3 text-sm">
                         <span className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
                           <span className="material-symbols-outlined text-blue-500 text-base">schedule</span> 
@@ -1468,10 +1512,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                         <span className="text-lg">💬</span>
                         <span className="font-bold text-blue-800 text-sm">即时思考</span>
                     </div>
-                    <p className="text-gray-600 text-sm mb-2">这只"机器狗"和真正的狗有什么相似和不同？</p>
                     <SaveableTextArea
                       id="w1-1-impression"
-                      label="提交：第一印象（点亮第一课时）"
+                      label={'这只"机器狗"和真正的狗有什么相似和不同？'}
                       placeholder="例如：像狗一样会走路、会避障；但它不会“疼”，需要电池和程序…"
                       rows={3}
                       savedValue={getSubmission(1, 1, 'impression')}
@@ -1486,7 +1529,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">8-15'</span>
-                           知识拓展：什么是仿生机器人？
+                           知识拓展：什么是<HexapodGlossaryTerm term="仿生机器人" />？
                         </h3>
                         <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">百科学习</span>
                     </div>
@@ -1582,10 +1625,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                         <span className="text-lg">🤔</span>
                         <span className="font-bold text-purple-800 text-sm">深度思考</span>
                     </div>
-                    <p className="text-gray-600 text-sm mb-2">为什么这么多公司都在研发人形机器人？你觉得它们想解决什么问题？</p>
                     <SaveableTextArea
                       id="w1-1-deep-think"
-                      label="提交：你的思考（可选）"
+                      label="为什么这么多公司都在研发人形机器人？你觉得它们想解决什么问题？"
                       placeholder="例如：救援、陪伴、搬运、在危险环境里工作…"
                       rows={3}
                       savedValue={getSubmission(1, 1, 'deep_think')}
@@ -1599,7 +1641,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">25-35'</span>
-                       核心讨论：生物本能 vs 程序逻辑
+                       核心讨论：生物本能 vs <HexapodGlossaryTerm term="程序逻辑" />
                     </h3>
                     <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">🧠 讨论</span>
                 </div>
@@ -1629,7 +1671,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
                 <SaveableTextArea
                   id="w1-1-viewpoint"
-                  label="提交：你的观点（可选）"
+                  label="如果机器人断了一条腿，它能像昆虫一样继续走吗？你怎么看？"
                   placeholder="例如：更像机器，因为它靠程序；也像生物，因为它会走路、会适应…"
                   rows={3}
                   savedValue={getSubmission(1, 1, 'viewpoint')}
@@ -1765,7 +1807,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                     <div className="mt-3">
                       <SaveableTextArea
                         id="w1-2-tool-tour-note"
-                        label="提交：工具漫游记录（点亮第二课时）"
+                        label="写下你刚才做了哪些操作"
                         placeholder="写下你做了哪些操作？比如：我把机器人往上移了两次、换成了红色、把字体变大…"
                         rows={3}
                         savedValue={getSubmission(1, 2, 'tool_tour_note')}
@@ -1879,11 +1921,10 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </div>
 
                 <div className="p-4 bg-cyan-50 border-t border-cyan-100">
-                    <p className="text-cyan-800 text-sm font-medium">看完视频后，记下让你印象最深的 3 个应用场景：</p>
                     <div className="mt-3">
                       <SaveableTextArea
                         id="w1-3-video-scenes"
-                        label="提交：3 个应用场景（可选）"
+                        label="看完视频后，记下让你印象最深的 3 个应用场景"
                         placeholder={'场景1：…\\n场景2：…\\n场景3：…'}
                         rows={3}
                         savedValue={getSubmission(1, 3, 'video_scenes')}
@@ -1923,12 +1964,9 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </div>
 
                 <div className="bg-white rounded-xl p-4 border border-emerald-100">
-                    <p className="text-emerald-800 text-sm font-medium mb-2">
-                      思考：选 1 个你熟悉的“复杂地形”（楼梯/草地/石头路/废墟），写出六足比轮子更强的 3 个原因。
-                    </p>
                     <SaveableTextArea
                       id="w1-3-focus"
-                      label="提交：场景想象（可选）"
+                      label="选 1 个你熟悉的复杂地形，写出六足比轮子更强的 3 个原因"
                       placeholder={'场景：…\\n原因1：…\\n原因2：…（原因3：…）'}
                       rows={3}
                       savedValue={getSubmission(1, 3, 'focus_scene')}
@@ -1958,7 +1996,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                         <p className="text-sm text-gray-600 mb-2">不要限制想象，尽可能多写（目标≥8个）</p>
                         <SaveableTextArea
                           id="w1-3-idea-list"
-                          label="提交：灵感清单（点亮第三课时）"
+                          label="你希望你设计的六足机器人可以做什么？"
                           placeholder={'1. 在火星上探索\\n2. 帮助搬运重物\\n3. …'}
                           rows={3}
                           savedValue={getSubmission(1, 3, 'idea_list')}
@@ -1993,7 +2031,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                         <div className="space-y-2">
                             <SaveableTextArea
                               id="w1-3-pain-1"
-                              label="提交：痛点 1（可选）"
+                              label="这个领域的第 1 个痛点是什么？"
                               placeholder="例如：地形太危险，人类进去容易受伤…"
                               rows={3}
                               savedValue={getSubmission(1, 3, 'pain_point_1')}
@@ -2001,7 +2039,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                             />
                             <SaveableTextArea
                               id="w1-3-pain-2"
-                              label="提交：痛点 2（可选）"
+                              label="这个领域的第 2 个痛点是什么？"
                               placeholder="例如：人类做这件事太累/太无聊/需要很久…"
                               rows={3}
                               savedValue={getSubmission(1, 3, 'pain_point_2')}
@@ -2019,7 +2057,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                         <h4 className="font-bold text-green-800 mb-2">解决方案：六足机器人如何帮忙？</h4>
                         <SaveableTextArea
                           id="w1-3-solution"
-                          label="提交：解决方案（可选）"
+                          label="六足机器人如何帮忙？"
                           placeholder={'我的六足机器人可以：\\n1. 功能…\\n2. 解决…'}
                           rows={3}
                           savedValue={getSubmission(1, 3, 'solution')}
@@ -2090,7 +2128,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                         <div>
                             <SaveableTextArea
                               id="w1-4-team-name"
-                              label="提交：战队名称（点亮第四课时）"
+                              label="你的战队名称是什么？"
                               placeholder="例如：碳基之影 / 光速骨架 / 量子脉冲…"
                               rows={3}
                               savedValue={getSubmission(1, 4, 'team_name')}
@@ -2325,6 +2363,10 @@ pixel.size = ${toolTourState.pixelSize};`}
             </>
           )}
         </div>
+        {!showOverview && <StudentAIAssistantDockSpacer />}
+        {!showOverview && <StudentAIAssistantDock />}
+        </div>
+        </StudentAIAssistantProvider>
       </div>
       </div>
 

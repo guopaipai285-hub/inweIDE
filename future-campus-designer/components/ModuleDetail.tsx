@@ -1120,7 +1120,7 @@ const AITriggerButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     aria-label="打开 AI 助教"
   >
     <span className="material-icons-round text-[14px]">smart_toy</span>
-    AI 提问
+    AI助教
   </button>
 );
 

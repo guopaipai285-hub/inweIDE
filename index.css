@@ -1,1 +1,96 @@
+@keyframes student-ai-trigger-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 214, 122, 0.42);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 12px rgba(255, 214, 122, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 214, 122, 0);
+  }
+}
 
+@keyframes student-ai-message-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes student-ai-panel-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 4px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.student-ai-trigger-btn {
+  animation: student-ai-trigger-pulse 1.8s ease-in-out infinite;
+}
+
+.student-ai-message {
+  animation: student-ai-message-enter 220ms ease-out;
+}
+
+.student-ai-panel {
+  animation: student-ai-panel-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hexapod-learning-layout {
+  max-width: 1740px;
+}
+
+.hexapod-learning-stage {
+  align-items: flex-start;
+}
+
+.hexapod-learning-feed {
+  max-width: 64.8rem;
+  margin-left: auto;
+  margin-right: auto;
+  transition:
+    margin 260ms ease,
+    transform 260ms ease,
+    max-width 260ms ease;
+}
+
+.hexapod-assistant-spacer {
+  width: 0;
+  flex-basis: 0;
+  opacity: 0;
+  transition:
+    width 260ms ease,
+    flex-basis 260ms ease,
+    opacity 180ms ease;
+}
+
+body.student-ai-dock-open .hexapod-learning-feed {
+  margin-left: 0;
+  margin-right: 0;
+  max-width: min(54rem, calc(100vw - 760px));
+  transform: translateX(-18px);
+}
+
+body.student-ai-dock-open .hexapod-assistant-spacer {
+  width: 468px;
+  flex-basis: 468px;
+  opacity: 1;
+}
+
+@media (min-width: 1280px) {
+  body.student-ai-dock-open .hexapod-assistant-spacer {
+    width: 500px;
+    flex-basis: 500px;
+  }
+}
