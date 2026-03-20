@@ -285,6 +285,7 @@ export const CourseEditorView: React.FC = () => {
             course={course}
             selectedWeek={selectedWeek}
             selectedLesson={selectedLesson}
+            userId={user?.id ?? 'anonymous'}
             onSuggestion={(suggestion) => {
               console.log('AI suggestion:', suggestion);
             }}

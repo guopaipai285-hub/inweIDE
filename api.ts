@@ -1,4 +1,5 @@
 import { IDEChatMessage, IDEStage } from './types';
+import { getSystemConfig } from './services/configService';
 
 type BackendChatMessage = {
   role: 'system' | 'user' | 'assistant';
@@ -63,7 +64,7 @@ export async function requestIDETextChat(options: {
     },
     body: JSON.stringify({
       messages: qwenMessages,
-      model: options.model || 'qwen-plus',
+      model: options.model || getSystemConfig().qwen.model,
       temperature: 0.7,
       stream: false
     }),
@@ -83,7 +84,7 @@ export async function requestIDETextChat(options: {
 
   return {
     text,
-    model: data?.model || options.model || 'qwen-plus',
+    model: data?.model || options.model || getSystemConfig().qwen.model,
   };
 }
 

@@ -16,7 +16,7 @@ interface QwenChatOptions {
 export const qwenChat = async (options: QwenChatOptions): Promise<string> => {
   const {
     messages,
-    model = 'qwen-turbo',
+    model = 'qwen-max',
     temperature = 0.7,
     maxTokens = 2000
   } = options;
@@ -63,7 +63,7 @@ export const qwenChatStream = async (
 ): Promise<void> => {
   const {
     messages,
-    model = 'qwen-turbo',
+    model = 'qwen-max',
     temperature = 0.7
   } = options;
 

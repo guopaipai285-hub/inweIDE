@@ -20,7 +20,11 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
   };
 
   const handleRegisterClick = () => {
-    setShowRegister(true);
+    if (user) {
+      setView('library');
+    } else {
+      setShowRegister(true);
+    }
   };
 
   const handleHomeClick = () => {
@@ -77,8 +81,8 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
             className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
           >
             <span className="flex items-center justify-center gap-2 font-sc">
-              <span className="material-symbols-outlined text-[18px]">person</span>
-              <span>登陆 / 注册</span>
+              <span className="material-symbols-outlined text-[18px]">{user ? 'dashboard' : 'person'}</span>
+              <span>{user ? `进入课程` : '登录 / 注册'}</span>
             </span>
           </button>
         </div>

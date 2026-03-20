@@ -161,8 +161,11 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
             >
               <option value="qwen-turbo">qwen-turbo（快速）</option>
-              <option value="qwen-plus">qwen-plus（推荐）</option>
-              <option value="qwen-max">qwen-max（最强）</option>
+              <option value="qwen-plus">qwen-plus（均衡）</option>
+              <option value="qwen-max">qwen-max（推荐）</option>
+              <option value="qwen-max-latest">qwen-max-latest（最新最强）</option>
+              <option value="qwen-turbo-latest">qwen-turbo-latest（最新快速）</option>
+              <option value="qwen-plus-latest">qwen-plus-latest（最新均衡）</option>
             </select>
           </div>
 

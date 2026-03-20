@@ -32,9 +32,30 @@ const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
 const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<ViewState>('landing');
+  const [view, setViewRaw] = useState<ViewState>('landing');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  // 包装 setView：切换视图时推送浏览器历史记录
+  const setView = (newView: ViewState) => {
+    setViewRaw(newView);
+    window.history.pushState({ view: newView }, '', `#${newView}`);
+  };
+
+  // 监听浏览器后退/前进按钮
+  useEffect(() => {
+    const handlePopState = (e: PopStateEvent) => {
+      if (e.state?.view) {
+        setViewRaw(e.state.view);
+      } else {
+        setViewRaw('landing');
+      }
+    };
+    // 初始化当前状态
+    window.history.replaceState({ view: 'landing' }, '', `#landing`);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // 使用动态存储键，优先使用 v2
   const storageKey = getUserStorageKey();
