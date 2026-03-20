@@ -1,7 +1,7 @@
 import path from 'path';
+import fs from 'fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
-import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 
 function apiProxyPlugin() {
   return {
@@ -124,12 +124,66 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       apiProxyPlugin(),
-      ViteImageOptimizer({
-        png: { quality: 75 },
-        jpeg: { quality: 75 },
-        jpg: { quality: 75 },
-        webp: { quality: 75 },
-      }),
+      {
+        name: 'image-resize-compress',
+        apply: 'build',
+        enforce: 'post',
+        async closeBundle() {
+          const sharp = (await import('sharp')).default;
+          const distDir = path.resolve(__dirname, 'dist');
+          const maxWidth = 1920;
+          const jpegQuality = 80;
+          const pngQuality = 80;
+          const webpQuality = 80;
+          const imageExts = ['.png', '.jpg', '.jpeg', '.webp'];
+
+          // 递归查找所有图片
+          function findImages(dir: string): string[] {
+            const files: string[] = [];
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const fullPath = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                files.push(...findImages(fullPath));
+              } else if (imageExts.includes(path.extname(entry.name).toLowerCase())) {
+                files.push(fullPath);
+              }
+            }
+            return files;
+          }
+
+          const images = findImages(distDir);
+          let totalSaved = 0;
+
+          for (const file of images) {
+            const originalSize = fs.statSync(file).size;
+            const ext = path.extname(file).toLowerCase();
+            try {
+              let pipeline = sharp(file).resize({
+                width: maxWidth,
+                withoutEnlargement: true,  // 小图不放大
+              });
+              if (ext === '.png') {
+                pipeline = pipeline.png({ quality: pngQuality });
+              } else if (ext === '.jpg' || ext === '.jpeg') {
+                pipeline = pipeline.jpeg({ quality: jpegQuality });
+              } else if (ext === '.webp') {
+                pipeline = pipeline.webp({ quality: webpQuality });
+              }
+              const buffer = await pipeline.toBuffer();
+              if (buffer.length < originalSize) {
+                fs.writeFileSync(file, buffer);
+                const saved = originalSize - buffer.length;
+                totalSaved += saved;
+                const pct = Math.round((saved / originalSize) * 100);
+                console.log(`  ✅ ${path.relative(distDir, file)} ${(originalSize/1024).toFixed(0)}KB → ${(buffer.length/1024).toFixed(0)}KB (-${pct}%)`);
+              }
+            } catch (e) {
+              // 跳过处理失败的图片
+            }
+          }
+          console.log(`\n📦 图片优化完成，总共节省 ${(totalSaved/1024/1024).toFixed(1)} MB`);
+        }
+      },
     ],
     preview: {
       host: '0.0.0.0',
