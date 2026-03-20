@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
 import { HumanLegDoFHook } from '../components/week2/HumanLegDoFHook';
 import { LegThreeSegmentViz } from '../components/week2/LegThreeSegmentViz';
 import { ServoTeardownLab } from '../components/week2/ServoTeardownLab';
@@ -355,7 +356,7 @@ const PWMSignalExplorer: React.FC = () => {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
       <div className="flex items-center justify-between mb-2">
-        <div className="font-black text-slate-900">PWM（舵机脉冲宽度）可视化</div>
+        <div className="font-black text-slate-900"><HexapodGlossaryTerm term="PWM" />（舵机脉冲宽度）可视化</div>
         <Chip className="bg-indigo-50 text-indigo-700">交互解释</Chip>
       </div>
 
@@ -459,7 +460,7 @@ const TorqueCalculator: React.FC = () => {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
       <div className="flex items-center justify-between mb-2">
-        <div className="font-black text-slate-900">扭矩（力臂）小实验</div>
+        <div className="font-black text-slate-900"><HexapodGlossaryTerm term="扭矩" />（<HexapodGlossaryTerm term="力臂" />）小实验</div>
         <Chip className="bg-emerald-50 text-emerald-700">交互计算</Chip>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
@@ -1040,7 +1041,7 @@ export const Week2MechanicalView: React.FC<{
           <QuickQuiz />
           <SaveableTextArea
             id="w2-1-dof-task"
-            label="提交：DOF 小任务（点亮第一课时）"
+            label="如果 6 条腿每条腿有 3 个关节，一共需要几个舵机？为什么？"
             placeholder="提示：先数自己一条腿（胯/膝/踝），再想：6 条腿要几个舵机？写下你的算式和理由。"
             rows={3}
             savedValue={getSubmission(1, 'dof_task')}
@@ -1084,7 +1085,7 @@ export const Week2MechanicalView: React.FC<{
           <HexapodPartsLab />
           <SaveableTextArea
             id="w2-2-parts-task"
-            label="提交：结构命名小任务（点亮第二课时）"
+            label="写出六足机器人的 3 个关键部分，它们分别做什么？"
             placeholder="写出六足机器人的 3 个关键部分，并用一句话说它们分别做什么（机身/腿/舵机/控制板/电源…）。"
             rows={3}
             savedValue={getSubmission(2, 'parts_task')}
@@ -1105,7 +1106,7 @@ export const Week2MechanicalView: React.FC<{
           </details>
 
           <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <div className="font-black text-slate-900 mb-2">课堂挑战：18 关节映射（模板）</div>
+            <div className="font-black text-slate-900 mb-2">课堂挑战：18 关节<HexapodGlossaryTerm term="映射表" />（模板）</div>
             <div className="text-sm text-slate-700 mb-3">用这张“最小模板”先完成可沟通的映射（L/R + 前/中/后 + 关节 1/2/3）。</div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 font-mono text-[12px] text-slate-700 whitespace-pre-wrap">
 {`L1: J1(髋)  J2(膝)  J3(踝)
@@ -1188,7 +1189,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           <ServoTeardownLab />
           <ImageSubmitCard
             id="w2-3-servo-task"
-            label="提交：舵机拆解记录（上传图片点亮第三课时）"
+            label="上传舵机拆解记录图片"
             savedValue={getSubmission(3, 'servo_task')}
             onSubmit={(dataUrl) => onSubmitText(3, 'servo_task', dataUrl)}
           />
@@ -1210,7 +1211,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
             <div className="font-black text-slate-900 mb-2">安全提醒：舵机最怕“卡死”</div>
             <div className="rounded-xl bg-rose-50 border border-rose-100 p-3 text-sm text-rose-900 leading-relaxed">
-              当结构撞到机械极限、齿轮无法继续转动时，电机可能持续用力（堵转），产生热量和齿轮损伤。设计时要留
+              当结构撞到机械极限、齿轮无法继续转动时，电机可能持续用力（<HexapodGlossaryTerm term="堵转" />），产生热量和齿轮损伤。设计时要留
               “活动余量”，控制时要限制角度范围。
             </div>
           </div>
@@ -1254,15 +1255,18 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           <PWMSignalExplorer />
           <SaveableTextArea
             id="w2-4-pwm-task"
-            label="提交：PWM 记录（点亮第四课时-1）"
+            label="为什么“脉冲宽度”变了，舵机角度就会变？"
             placeholder="用一句话解释：为什么“脉冲宽度”变了，舵机角度就会变？（可以用 1ms/1.5ms/2ms 举例）"
             rows={3}
             savedValue={getSubmission(4, 'pwm_task')}
             onSubmit={(v) => onSubmitText(4, 'pwm_task', v)}
           />
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">
+            工程记录也叫 <HexapodGlossaryTerm term="SOP" />：把步骤按顺序写清楚，别人照着也能完成。
+          </div>
           <SaveableTextArea
             id="w2-4-sop-task"
-            label="提交：工程记录（SOP）（点亮第四课时-2）"
+            label="请按顺序写出“拆解→拍照→标注→复原”的 4 步 SOP"
             placeholder={'写一个“拆解→拍照→标注→复原”的 4 步 SOP（每步一句话）。'}
             rows={3}
             savedValue={getSubmission(4, 'sop_task')}
@@ -1281,7 +1285,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
               </div>
               <div className="flex items-start gap-2">
                 <span className="text-indigo-600 font-black">3</span>
-                <span>工程上必须做“校准”，否则左右不对称、步态会漂移。</span>
+                <span>工程上必须做“<HexapodGlossaryTerm term="校准" />”，否则左右不对称、步态会漂移。</span>
               </div>
             </div>
           </div>
@@ -1334,7 +1338,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+                  title="导出本地数据"
           >
             导出本地数据
           </button>

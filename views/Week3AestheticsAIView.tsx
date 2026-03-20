@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
 import { SaveableTextArea } from '../components/SaveableTextArea';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
@@ -262,7 +263,7 @@ const PromptSpellLab: React.FC<{
     <div className="rounded-2xl bg-white border border-slate-200 p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="font-black text-slate-900">AI 教学：Prompts “咒语公式”</div>
+          <div className="font-black text-slate-900">AI 教学：<HexapodGlossaryTerm term="Prompt">Prompts</HexapodGlossaryTerm> “咒语公式”</div>
           <div className="text-sm text-slate-600 mt-1">目标：让 AI 知道“画什么 + 怎么画 + 用什么材质 + 什么光效”。</div>
         </div>
         <div className="flex items-center gap-2">
@@ -357,7 +358,7 @@ const PromptSpellLab: React.FC<{
           </pre>
           <details className="mt-3 rounded-xl bg-white/5 border border-white/10 p-3">
             <summary className="cursor-pointer select-none text-xs font-black text-white/80">
-              课本对照 & 课程标准（只标重点）
+              课本对照与课程标准
             </summary>
             <div className="mt-2 text-[12px] leading-relaxed text-white/85 space-y-2">
               <div className="rounded-lg bg-black/25 border border-white/10 p-2">
@@ -590,12 +591,12 @@ const ColorLab: React.FC<{
         </div>
 
         <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-          <div className="text-xs font-black text-slate-700 mb-2">重点知识点：视觉识别系统（VIS）</div>
+          <div className="text-xs font-black text-slate-700 mb-2">重点知识点：<HexapodGlossaryTerm term="视觉识别系统（VIS）" /></div>
           <div className="text-sm text-slate-700 leading-relaxed">
             VIS 就像“校服/队服”：大家一眼就知道你是谁。最简单的一步就是选一个 <span className="font-black">主色</span>，并在所有页面/海报/作品里重复使用。
           </div>
           <details className="mt-3 rounded-xl bg-white border border-slate-200 p-3">
-            <summary className="cursor-pointer select-none text-xs font-black text-slate-800">课本对照 & 课程标准（只标重点）</summary>
+            <summary className="cursor-pointer select-none text-xs font-black text-slate-800">课本对照与课程标准</summary>
             <div className="mt-2 text-[12px] text-slate-700 leading-relaxed space-y-2">
               <div className="rounded-lg bg-slate-50 border border-slate-200 p-2">
                 <div className="text-[11px] font-black text-slate-500 mb-1">课本对照（常见说法）</div>
@@ -741,7 +742,7 @@ export const Week3AestheticsAIView: React.FC<{
           />
           <SaveableTextArea
             id="w3-1-hollow-reason"
-            label="提交：一句话解释“镂空为什么合理？”（点亮第一课时）"
+            label="为什么“镂空”会让结构更合理？"
             placeholder="例：镂空可以减重，还能散热/走线，让结构更像“骨架”，看起来也更科技。"
             rows={3}
             savedValue={getSubmission(1, 'hollow_reason')}
@@ -777,7 +778,7 @@ export const Week3AestheticsAIView: React.FC<{
             />
             <SaveableTextArea
               id="w3-2-prompt-spell"
-              label="提交：本组的 Prompt 咒语（点亮第二课时）"
+              label="把你们这组的 Prompt 咒语写下来"
               placeholder="把你们“主体/风格/材质/光效/补充”写成一条可复制的咒语。"
               rows={3}
               savedValue={getSubmission(2, 'prompt_spell')}
@@ -809,6 +810,12 @@ export const Week3AestheticsAIView: React.FC<{
         />
         {isLessonUnlocked(3) ? (
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+              <div className="font-black text-slate-900">先做 <HexapodGlossaryTerm term="情绪板" /></div>
+              <div className="mt-2 text-sm leading-relaxed text-slate-700">
+                把喜欢的颜色、材质、造型和参考图片先放在一起，团队会更快达成一致，再去挑终极目标图。
+              </div>
+            </div>
             <ImageFourUpPicker
               storageKey={`${storageKeyPrefix}_brainstorm_v1`}
               picked={picked}
@@ -817,7 +824,7 @@ export const Week3AestheticsAIView: React.FC<{
             />
             <SaveableTextArea
               id="w3-3-target-choice"
-              label="提交：我选的终极目标图（编号）+ 选择理由（点亮第三课时）"
+              label="你选了哪张终极目标图？为什么？"
               placeholder="例：我选 #2。理由：骨架更清晰，关节更像三段式，散热孔也更合理。"
               rows={3}
               savedValue={getSubmission(3, 'target_choice')}
@@ -849,7 +856,7 @@ export const Week3AestheticsAIView: React.FC<{
             <ColorLab color={primaryColor} setColor={setPrimaryColor} />
             <SaveableTextArea
               id="w3-4-core-color"
-              label="提交：我们的核心色值（点亮第四课时-1）"
+              label="你们的核心色值是什么？"
               placeholder="例：#00F2FF（电光青）"
               rows={3}
               savedValue={getSubmission(4, 'core_color')}
@@ -857,7 +864,7 @@ export const Week3AestheticsAIView: React.FC<{
             />
             <SaveableTextArea
               id="w3-4-functional-aesthetic"
-              label="提交：功能美学解读（点亮第四课时-2）"
+              label="看着终极目标图，说清楚哪里像散热、哪里放电池、传感器在哪里、为什么这么设计"
               placeholder="提示：看着你们的终极目标图，说清楚：哪里像散热？哪里放电池？传感器在哪里？为什么这么设计？"
               rows={3}
               savedValue={getSubmission(4, 'functional_aesthetics')}
@@ -917,7 +924,7 @@ export const Week3AestheticsAIView: React.FC<{
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>

@@ -94,7 +94,7 @@ export const CourseOverview: React.FC = () => {
                 <StandardItem
                   title="信息科技（2022 版）"
                   summary="数字化学习与创新 · 计算思维"
-                  hint="对标提示：点击展开查看知识点"
+                  hint="点击展开查看知识点"
                   open={openStandards.info}
                   onToggle={() => toggleStandard('info')}
                   points={[
@@ -105,7 +105,7 @@ export const CourseOverview: React.FC = () => {
                 <StandardItem
                   title="劳动技术 / 综合实践"
                   summary="技术体验 · 工程思维"
-                  hint="对标提示：点击展开查看知识点"
+                  hint="点击展开查看知识点"
                   open={openStandards.labor}
                   onToggle={() => toggleStandard('labor')}
                   points={[

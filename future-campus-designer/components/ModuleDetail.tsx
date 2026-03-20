@@ -401,7 +401,7 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             type="button"
             onClick={courseHostBridge.onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>
@@ -515,7 +515,7 @@ const LessonCard: React.FC<{
             <div>
               <div className="font-bold text-steam-dark text-sm">完成本课后，点击按钮即可标记完成</div>
               <div className="text-xs text-gray-500 font-medium mt-0.5">
-                {isComplete ? '已标记本课完成（本地保存）' : '完成后点击“完成本课”即可'}
+                {isComplete ? '已标记本课完成' : '完成后点击“完成本课”即可'}
               </div>
             </div>
           </div>
@@ -1077,7 +1077,7 @@ const SegmentSubmission: React.FC<{
         onClick={handleSave}
         className="w-full text-sm font-black text-white bg-steam-dark rounded-lg py-2.5"
       >
-        本地保存
+        保存记录
       </button>
       {soloResult ? (
         <div className="rounded-lg border border-steam-yellow/40 bg-steam-yellow/10 p-2.5 space-y-1.5">
@@ -1120,7 +1120,7 @@ const AITriggerButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     aria-label="打开 AI 助教"
   >
     <span className="material-icons-round text-[14px]">smart_toy</span>
-    AI 提问
+    AI助教
   </button>
 );
 

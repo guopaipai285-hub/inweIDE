@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
 import { SaveableTextArea } from '../components/SaveableTextArea';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
@@ -222,7 +223,7 @@ const CompetitionBoard: React.FC = () => {
           <div className="text-sm text-slate-700 mt-1">先看规则与评审重点，再决定“做什么、怎么写申报”。</div>
         </div>
         <div className="rounded-xl bg-white border border-sky-200 px-3 py-2 text-[11px] text-slate-700 shadow-sm">
-          记忆点：<span className="font-black">规则</span> → <span className="font-black">证据</span> → <span className="font-black">表达</span>
+          记忆点：<span className="font-black">规则</span> → <span className="font-black"><HexapodGlossaryTerm term="证据链" /></span> → <span className="font-black">表达</span>
         </div>
       </div>
 
@@ -482,7 +483,7 @@ export const Week4PitchCompetitionView: React.FC<{
           />
           <SaveableTextArea
             id="w4-1-goal"
-            label="提交：我的参赛目标（点亮第一课时）"
+            label="你们的参赛目标是什么？最想拿分的是哪一项？"
             placeholder="例：我们要参加【X赛项】。我们最想拿分的是【安全/逻辑/创意/价值】。我们要解决的问题是……"
             rows={3}
             savedValue={getSubmission(1, 'goal')}
@@ -523,7 +524,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
               <details className="mt-3 rounded-2xl bg-slate-50 border border-slate-200 p-3">
                 <summary className="cursor-pointer select-none text-xs font-black text-slate-800">
-                  课本对照 & 课程标准（只标重点）
+                  课本对照与课程标准
                 </summary>
                 <div className="mt-2 text-[12px] text-slate-700 leading-relaxed space-y-2">
                   <div className="rounded-lg bg-white border border-slate-200 p-2">
@@ -554,7 +555,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-2-three"
-              label="提交：项目三要素（点亮第二课时）"
+              label="请按顺序写出项目三要素：问题、方案、独特性"
               placeholder={'按顺序写：1) 问题 2) 方案 3) 独特性（每条 1-2 句）。'}
               rows={3}
               savedValue={getSubmission(2, 'three')}
@@ -584,7 +585,7 @@ export const Week4PitchCompetitionView: React.FC<{
         {isLessonUnlocked(3) ? (
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">申报书草稿（最小可用模板）</div>
+              <div className="font-black text-slate-900"><HexapodGlossaryTerm term="申报书" />草稿模板</div>
               <div className="mt-2 text-sm text-slate-700 leading-relaxed">
                 你不需要一次写完“完美申报书”。先写一个能让别人看懂的版本，再逐步润色。
               </div>
@@ -606,7 +607,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-3-application"
-              label="提交：申报书草稿（点亮第三课时）"
+              label="请先写一版申报书草稿"
               placeholder="按模板写一版即可（可先短后长）。"
               rows={3}
               savedValue={getSubmission(3, 'application')}
@@ -636,7 +637,7 @@ export const Week4PitchCompetitionView: React.FC<{
         {isLessonUnlocked(4) ? (
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">3 分钟 Pitch（最小可用脚本）</div>
+              <div className="font-black text-slate-900">3 分钟 <HexapodGlossaryTerm term="Pitch" /> 参考脚本</div>
               <div className="mt-2 grid md:grid-cols-3 gap-3 text-sm">
                 {[
                   { t: '0:00-0:20 我们是谁', d: '战队名 + 一句话使命' },
@@ -655,7 +656,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-4-pitch"
-              label="提交：我的 3 分钟 Pitch 脚本（点亮第四课时）"
+              label="请写出你的 3 分钟 Pitch 脚本"
               placeholder="按上面的 5 段写：每段 1-2 句。越短越容易背。"
               rows={3}
               savedValue={getSubmission(4, 'pitch')}
@@ -699,7 +700,7 @@ export const Week4PitchCompetitionView: React.FC<{
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>
