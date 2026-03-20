@@ -23,6 +23,7 @@ import { fetchIdeProgress, fetchProjectProgress, fetchProjectSubmissions } from 
 import { RegistrationModal } from './components/RegistrationModal';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import { DEFAULT_CATEGORIES } from './utils/categoryMigration';
+import { shouldApplyRemoteIdeTelemetry } from './utils/ideTelemetry';
 import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
@@ -40,7 +41,6 @@ const App: React.FC = () => {
   const [progressStore, setProgressStore] = useLocalStorageState<LearningProgressStore>('futureide_progress_v1', { projects: {} });
   const [submissionsStore, setSubmissionsStore] = useLocalStorageState<SubmissionsStore>('futureide_submissions_v1', { projects: {} });
   const [ideStore, setIdeStore] = useLocalStorageState<IDEProgressStore>('futureide_ide_progress_v1', { projects: {} });
-  const isDev = import.meta.env.DEV;
 
   // 数据迁移逻辑
   useEffect(() => {
@@ -102,13 +102,20 @@ const App: React.FC = () => {
       try {
         const remoteIde = await fetchIdeProgress(userId, DEFAULT_PROJECT_ID);
         if (!cancelled && remoteIde) {
-          setIdeStore((prev) => ({
-            ...prev,
-            projects: {
-              ...prev.projects,
-              [DEFAULT_PROJECT_ID]: remoteIde,
-            },
-          }));
+          setIdeStore((prev) => {
+            const local = prev.projects[DEFAULT_PROJECT_ID];
+            if (!shouldApplyRemoteIdeTelemetry(local, remoteIde)) {
+              return prev;
+            }
+
+            return {
+              ...prev,
+              projects: {
+                ...prev.projects,
+                [DEFAULT_PROJECT_ID]: remoteIde,
+              },
+            };
+          });
         }
       } catch (error) {
         console.error('同步 IDE 进度失败:', error);
@@ -249,7 +256,13 @@ const App: React.FC = () => {
       {/* Sidebar persists across views to allow animation */}
       {user && <Sidebar currentView={view} setView={setView} user={user} onLogout={handleLogout} />}
 
-      <main className="flex-1 h-full overflow-hidden relative">
+      <main
+        className={`flex-1 h-full relative ${
+          view === 'course_creator'
+            ? 'overflow-y-auto overflow-x-hidden'
+            : 'overflow-hidden'
+        }`}
+      >
         <Suspense fallback={<ViewLoader />}>
           {view === 'library' && <LibraryView onSelectProject={handleSelectProject} onSelectCourse={handleSelectCourse} progressStore={progressStore} />}
           {view === 'ide' && (
@@ -290,6 +303,7 @@ const App: React.FC = () => {
             <CampusCourseView
               onBack={() => setView('library')}
               setView={setView}
+              onExportLocalData={handleExportLocalData}
             />
           )}
           {view === 'project_detail' ? (
@@ -303,6 +317,7 @@ const App: React.FC = () => {
                 setProgressStore={setProgressStore}
                 submissionsStore={submissionsStore}
                 setSubmissionsStore={setSubmissionsStore}
+                onExportLocalData={handleExportLocalData}
               />
             ) : (
               <div className="h-full w-full flex items-center justify-center p-10 bg-background-light">
@@ -324,17 +339,6 @@ const App: React.FC = () => {
           ) : null}
         </Suspense>
       </main>
-
-      {isDev && (
-        <button
-          type="button"
-          onClick={handleExportLocalData}
-          className="fixed bottom-5 right-5 z-[1100] rounded-full bg-slate-900 text-white px-4 py-2 text-xs font-black shadow-lg hover:bg-slate-800"
-          title="导出本地数据（仅开发环境）"
-        >
-          导出本地数据
-        </button>
-      )}
     </div>
   );
 };

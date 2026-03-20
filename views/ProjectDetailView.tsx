@@ -16,9 +16,10 @@ const Week4PitchCompetitionView = lazy(() =>
 
 import { ConfettiBurst } from '../components/ConfettiBurst';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
+import { LessonTimelineNav } from '../components/LessonTimelineNav';
 import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
-import { SyncStatusBadge, type SyncStatus } from '../components/SyncStatusBadge';
+import type { SyncStatus } from '../components/SyncStatusBadge';
 import {
   fetchProjectProgress,
   fetchProjectSubmissions,
@@ -56,6 +57,7 @@ interface ProjectDetailViewProps {
   setProgressStore: React.Dispatch<React.SetStateAction<LearningProgressStore>>;
   submissionsStore: SubmissionsStore;
   setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
+  onExportLocalData: () => void;
 }
 
 const shuffle = <T,>(arr: T[]) => {
@@ -570,6 +572,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   setProgressStore,
   submissionsStore,
   setSubmissionsStore,
+  onExportLocalData,
 }) => {
   const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
   const lessonsPerWeek = (week: WeekNumber) => LESSONS_PER_WEEK[week] ?? 5;
@@ -908,6 +911,34 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     return Math.max(0, Math.min(100, Math.round((completed / totalLessons) * 100)));
   })();
 
+  const lessonTimelineByWeek: Record<WeekNumber, { id: string; label: string }[]> = {
+    1: [
+      { id: 'w1l1', label: '第一课时' },
+      { id: 'w1l2', label: '第二课时' },
+      { id: 'w1l3', label: '第三课时' },
+      { id: 'w1l4', label: '第四课时' },
+    ],
+    2: [
+      { id: 'w2l1', label: '第一课时' },
+      { id: 'w2l2', label: '第二课时' },
+      { id: 'w2l3', label: '第三课时' },
+      { id: 'w2l4', label: '第四课时' },
+    ],
+    3: [
+      { id: 'w3l1', label: '第一课时' },
+      { id: 'w3l2', label: '第二课时' },
+      { id: 'w3l3', label: '第三课时' },
+      { id: 'w3l4', label: '第四课时' },
+    ],
+    4: [
+      { id: 'w4l1', label: '第一课时' },
+      { id: 'w4l2', label: '第二课时' },
+      { id: 'w4l3', label: '第三课时' },
+      { id: 'w4l4', label: '第四课时' },
+    ],
+  };
+  const activeTimelineTheme = activeWeek === 1 ? 'blue' : activeWeek === 2 ? 'cyan' : activeWeek === 3 ? 'purple' : 'amber';
+
   const LockedLessonCard: React.FC<{ week: WeekNumber; lesson: LessonNumber }> = ({ week, lesson }) => (
     <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
       <div className="flex items-start gap-3">
@@ -925,10 +956,11 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   );
 
   return (
-    <div ref={scrollRef} className="flex-1 h-full overflow-y-auto bg-[#eff6ff] scroll-smooth relative">
-      <ConfettiBurst show={showConfetti} onDone={() => setShowConfetti(false)} />
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
+    <div className="flex h-full flex-col bg-[#eff6ff]">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#eff6ff] scroll-smooth relative">
+        <ConfettiBurst show={showConfetti} onDone={() => setShowConfetti(false)} />
+        {/* Top Navigation Bar */}
+        <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-3 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
           <button 
             onClick={onBack}
@@ -959,7 +991,6 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                      : 'W4. 开题汇报与竞赛对接'}
                </div>
            </div>
-           <SyncStatusBadge status={projectSyncStatus} label="课程云端" compact />
            <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
                <div
                  className="h-full bg-blue-500 rounded-full transition-all"
@@ -970,40 +1001,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <div className="max-w-5xl mx-auto p-4 md:p-8 flex gap-8 relative">
-        
-        {/* Left Timeline Rail */}
-        <div className="hidden md:flex flex-col items-center pt-8 w-16 flex-shrink-0 relative">
-            <div className="sticky top-24 flex flex-col items-center">
-                <div
-                  className={`w-12 h-12 rounded-full border-4 bg-white flex items-center justify-center font-black text-sm shadow-lg z-10 ${
-                    activeWeek === 1
-                      ? 'border-blue-500 text-blue-600'
-                      : activeWeek === 2
-                        ? 'border-cyan-500 text-cyan-700'
-                        : activeWeek === 3
-                          ? 'border-purple-500 text-purple-700'
-                          : 'border-amber-500 text-amber-700'
-                  }`}
-                >
-                    {activeWeek === 1 ? 'W1' : activeWeek === 2 ? 'W2' : activeWeek === 3 ? 'W3' : 'W4'}
-                </div>
-                <div
-                  className={`w-1 h-[calc(100vh)] -mt-2 rounded-full ${
-                    activeWeek === 1
-                      ? 'bg-blue-100'
-                      : activeWeek === 2
-                        ? 'bg-cyan-100'
-                        : activeWeek === 3
-                          ? 'bg-purple-100'
-                          : 'bg-amber-100'
-                  }`}
-                ></div>
-            </div>
-        </div>
+      <div className="max-w-6xl mx-auto p-4 md:p-8 flex gap-8 relative">
+        <LessonTimelineNav
+          weekLabel={`W${activeWeek}`}
+          lessons={lessonTimelineByWeek[activeWeek]}
+          theme={activeTimelineTheme}
+        />
 
         {/* Content Feed */}
-        <div className="flex-1 flex flex-col gap-5 pb-20">
+        <div className="flex-1 flex flex-col gap-5 pb-8">
           {/* Week Selector */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <div className="flex items-center justify-between gap-3 mb-3">
@@ -1084,6 +1090,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             </motion.div>
 
             {/* ========== 第一课时 (0-45') ========== */}
+            <div id="w1l1" className="scroll-mt-32">
             <LessonFrame>
             <div className="bg-gradient-to-r from-yellow-500 to-orange-500 rounded-2xl p-3 text-white">
                 <div className="flex items-center justify-between gap-3">
@@ -1330,8 +1337,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               onComplete={() => completeLesson(1, 1)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第二课时 (45-90') ========== */}
+            <div id="w1l2" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-green-500 to-emerald-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 2) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1471,8 +1480,10 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 2)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第三课时 (90-135') ========== */}
+            <div id="w1l3" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-cyan-500 to-blue-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 3) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1699,8 +1710,10 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 3)}
             />
             </LessonFrame>
+            </div>
 
             {/* ========== 第四课时 (135-180') ========== */}
+            <div id="w1l4" className="scroll-mt-32">
             <LessonFrame>
             <div className={`bg-gradient-to-r from-pink-500 to-rose-500 rounded-2xl p-3 text-white ${!isLessonUnlocked(1, 4) ? 'opacity-60' : ''}`}>
                 <div className="flex items-center justify-between gap-3">
@@ -1838,6 +1851,7 @@ pixel.size = ${toolTourState.pixelSize};`}
               onComplete={() => completeLesson(1, 4)}
             />
             </LessonFrame>
+            </div>
 
             <div className="mt-6 rounded-2xl bg-slate-900 border border-slate-700 p-5 text-white">
               <div className="flex items-center justify-between gap-3">
@@ -1862,6 +1876,18 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </button>
               </div>
             </div>
+            {import.meta.env.DEV && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={onExportLocalData}
+                  className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+                  title="导出本地数据（仅开发环境）"
+                >
+                  导出本地数据
+                </button>
+              </div>
+            )}
 
             </>
           ) : activeWeek === 2 ? (
@@ -1875,6 +1901,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 onBackToWeek1={() => setActiveWeek(1)}
                 onOpenIDE={() => setView('ide')}
                 onGoToWeek3={() => (isWeekUnlocked(3) ? setActiveWeek(3) : null)}
+                onExportLocalData={onExportLocalData}
                 week3Unlocked={isWeekUnlocked(3)}
                 lessonsCompleted={getWeekLessons(2)}
                 onCompleteLesson={(l) => completeLesson(2, l)}
@@ -1898,6 +1925,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 onBackToWeek2={() => setActiveWeek(2)}
                 onOpenIDE={() => setView('ide')}
                 onGoToWeek4={() => (isWeekUnlocked(4) ? setActiveWeek(4) : null)}
+                onExportLocalData={onExportLocalData}
                 week4Unlocked={isWeekUnlocked(4)}
                 lessonsCompleted={getWeekLessons(3)}
                 onCompleteLesson={(l) => completeLesson(3, l)}
@@ -1920,6 +1948,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 storageKeyPrefix={`futureide_${project.id}_w4_v1`}
                 onBackToWeek3={() => setActiveWeek(3)}
                 onOpenIDE={() => setView('ide')}
+                onExportLocalData={onExportLocalData}
                 lessonsCompleted={getWeekLessons(4)}
                 onCompleteLesson={(l) => completeLesson(4, l)}
                 getSubmission={(lesson, fieldId) => getSubmission(4, lesson as LessonNumber, fieldId)}
@@ -1955,6 +1984,8 @@ pixel.size = ${toolTourState.pixelSize};`}
           )}
         </div>
       </div>
+      </div>
+
     </div>
   );
 };

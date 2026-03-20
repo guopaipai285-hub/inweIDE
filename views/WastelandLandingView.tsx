@@ -20,11 +20,11 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
   };
 
   const handleRegisterClick = () => {
-    if (user) {
-      setView('library');
-    } else {
-      setShowRegister(true);
-    }
+    setShowRegister(true);
+  };
+
+  const handleHomeClick = () => {
+    setView('landing');
   };
 
   const handleRegistered = (u: User) => {
@@ -54,7 +54,7 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
             <span className="material-symbols-outlined absolute -top-2 -right-2 text-[20px] text-yellow-300 drop-shadow-[0_0_5px_rgba(253,224,71,0.8)] z-20 animate-pulse bg-white/10 rounded-full backdrop-blur-[1px]">lightbulb</span>
           </div>
           <div>
-            <h2 className="text-text-dark text-2xl font-bold tracking-tight font-display">
+            <h2 className="text-text-dark text-2xl font-bold tracking-tight font-logo">
               Aike<span className="text-primary">IDE</span>
             </h2>
           </div>
@@ -63,22 +63,22 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
         {/* Navigation */}
         <div className="flex items-center gap-6">
           <button
+            onClick={handleHomeClick}
+            className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
+          >
+            <span className="flex items-center justify-center gap-2 font-sc">
+              <span className="material-symbols-outlined text-[18px]">home</span>
+              <span>官网首页</span>
+            </span>
+          </button>
+
+          <button
             onClick={handleRegisterClick}
             className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
           >
             <span className="flex items-center justify-center gap-2 font-sc">
               <span className="material-symbols-outlined text-[18px]">person</span>
-              <span>{user ? '进入工作台' : '注册 / 登录'}</span>
-            </span>
-          </button>
-
-          <button
-            onClick={handleEnter}
-            className="relative w-auto py-2.5 px-6 bg-white text-black font-bold text-sm rounded-full shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:bg-primary hover:text-white hover:shadow-[0_0_30px_rgba(0,184,212,0.6)] transition-all duration-300 group"
-          >
-            <span className="flex items-center justify-center gap-2 font-sc">
-              <span>开始创造</span>
-              <span className="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">rocket_launch</span>
+              <span>登陆 / 注册</span>
             </span>
           </button>
         </div>
@@ -132,21 +132,21 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
                   <div className="absolute inset-0 bg-amber-500/20 blur-[60px] rounded-full scale-[2.5] group-hover/bulb:bg-amber-400/30 transition-colors duration-300"></div>
                   <div className="absolute top-10 left-10 right-10 bottom-10 bg-white/10 blur-[30px] rounded-full animate-pulse"></div>
 
-                  <span className="relative material-symbols-outlined text-[160px] sm:text-[240px] text-amber-50 drop-shadow-[0_0_25px_rgba(245,158,11,0.8)] group-hover/bulb:drop-shadow-[0_0_40px_rgba(251,191,36,1)] transition-all duration-300">
+                  <span className="relative material-symbols-outlined filled-icon text-[160px] sm:text-[240px] text-amber-50 drop-shadow-[0_0_25px_rgba(245,158,11,0.8)] group-hover/bulb:drop-shadow-[0_0_40px_rgba(251,191,36,1)] transition-all duration-300">
                     lightbulb
                   </span>
 
-                  <span className="absolute inset-0 material-symbols-outlined text-[160px] sm:text-[240px] text-amber-200/50 pointer-events-none mix-blend-overlay">
+                  <span className="absolute inset-0 material-symbols-outlined filled-icon text-[160px] sm:text-[240px] text-amber-200/50 pointer-events-none mix-blend-overlay">
                     lightbulb
                   </span>
                 </div>
 
                 {/* Sparks */}
                 <div className="absolute top-40 -right-12 text-punk-red animate-pulse delay-75 z-30 opacity-80">
-                  <span className="material-symbols-outlined text-6xl rotate-12 drop-shadow-[0_0_10px_rgba(242,13,13,1)]">flash_on</span>
+                  <span className="material-symbols-outlined filled-icon text-6xl rotate-12 drop-shadow-[0_0_10px_rgba(242,13,13,1)]">flash_on</span>
                 </div>
                 <div className="absolute top-48 -left-12 text-blue-400 animate-pulse delay-700 z-30 opacity-80">
-                  <span className="material-symbols-outlined text-5xl -rotate-12 drop-shadow-[0_0_10px_rgba(59,130,246,1)]">electric_bolt</span>
+                  <span className="material-symbols-outlined filled-icon text-5xl -rotate-12 drop-shadow-[0_0_10px_rgba(59,130,246,1)]">electric_bolt</span>
                 </div>
               </div>
 
@@ -176,7 +176,7 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
                       EDU-OS / KERNEL
                     </div>
                     <h2 className="text-2xl md:text-3xl font-bold font-sc text-white mb-2 tracking-wide">
-                      Aike 爱客教学操作系统
+                      <span className="font-logo">Aike</span> 爱客教学操作系统
                     </h2>
                     <p className="text-gray-400 text-base md:text-lg font-sc leading-relaxed border-l-2 border-gray-700 pl-4">
                       把<span className="text-gray-200">课程开发</span>、<span className="text-gray-200">学习引导</span>与<span className="text-gray-200">智能评估</span>合为一体。

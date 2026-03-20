@@ -38,16 +38,6 @@ export const IMAGES = {
 
 export const PROJECTS: Project[] = [
   {
-    id: '1',
-    title: '智能温室大棚',
-    category: 'iot',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3HckzAMmS8PI1JCjlpt_yFK_vh3t6vVuaajOsH85ayZYitYO2gK9-DLbs9SYBHy3cEKJ_zNf4ZI9HBVu5HqNit8EfAE_mfhkjKi3uAg50Z7fakFJz99qQQzKSG5F9uEYV1AcorqQD_hId2ZJs2WaEGka3ErIigLLlfoZ6nS-UjFlVEfwgWPv2eD-iyz663hDnWjkNQQFbdhw2meOrLJch63-Or9LqIpRBpRWDguIixhqS08-wyL4kspK0kWq9avzFeV6kPH2C6yo',
-    progress: 100,
-    timeEstimate: '3小时',
-    status: '已完成',
-    difficulty: '中级'
-  },
-  {
     id: '2',
     title: '六足机器人',
     category: 'robotics',
@@ -77,6 +67,16 @@ export const PROJECTS: Project[] = [
     timeEstimate: '8小时',
     status: '进行中',
     difficulty: '高级'
+  },
+  {
+    id: '1',
+    title: '智能温室大棚',
+    category: 'iot',
+    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3HckzAMmS8PI1JCjlpt_yFK_vh3t6vVuaajOsH85ayZYitYO2gK9-DLbs9SYBHy3cEKJ_zNf4ZI9HBVu5HqNit8EfAE_mfhkjKi3uAg50Z7fakFJz99qQQzKSG5F9uEYV1AcorqQD_hId2ZJs2WaEGka3ErIigLLlfoZ6nS-UjFlVEfwgWPv2eD-iyz663hDnWjkNQQFbdhw2meOrLJch63-Or9LqIpRBpRWDguIixhqS08-wyL4kspK0kWq9avzFeV6kPH2C6yo',
+    progress: 100,
+    timeEstimate: '3小时',
+    status: '已完成',
+    difficulty: '中级'
   },
   {
     id: '6',

@@ -120,7 +120,7 @@ export default function SelectTypePage() {
             <div className="mb-6 w-full max-w-5xl flex items-center gap-3">
               <span className="text-xs uppercase tracking-wider text-slate-500">主平台上下文</span>
               {draft.integration.projectTitle ? (
-                <span className="text-xs px-2 py-1 rounded bg-primary-teal/10 text-primary-teal font-semibold">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-semibold shadow-[0_10px_22px_rgba(15,160,189,0.18)]">
                   项目：{draft.integration.projectTitle}
                 </span>
               ) : null}
@@ -157,11 +157,13 @@ export default function SelectTypePage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleCreateTopic}
-                  className="h-9 px-4 rounded-lg bg-primary-teal text-white text-sm font-semibold shadow-md shadow-primary-teal/20 hover:bg-primary-teal/90"
+                  className="h-9 px-4 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white text-sm font-semibold shadow-[0_12px_24px_rgba(15,160,189,0.22)] hover:brightness-105"
                 >
                   新建课题
                 </button>
-                <span className="text-xs text-slate-500 px-2 py-1 rounded bg-slate-100">历史课题 {historyTopics.length}</span>
+                <span className="text-xs px-3 py-1 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-semibold shadow-[0_10px_22px_rgba(15,160,189,0.18)]">
+                  历史课题 {historyTopics.length}
+                </span>
               </div>
             </div>
 

@@ -576,7 +576,7 @@ const LessonHeader: React.FC<{
   locked: boolean;
 }> = ({ label, title, subtitle, gradient, id, locked }) => {
   return (
-    <div id={id} className={`rounded-2xl p-3 text-white ${gradient} ${locked ? 'opacity-60' : ''}`}>
+    <div id={id} className={`scroll-mt-32 rounded-2xl p-3 text-white ${gradient} ${locked ? 'opacity-60' : ''}`}>
       <div className="flex items-center gap-3">
         <span className="bg-white/20 px-2 py-0.5 rounded text-xs font-bold">{label}</span>
         <div className="flex flex-col">
@@ -593,6 +593,7 @@ export const Week2MechanicalView: React.FC<{
   onBackToWeek1: () => void;
   onOpenIDE: () => void;
   onGoToWeek3?: () => void;
+  onExportLocalData?: () => void;
   week3Unlocked?: boolean;
   lessonsCompleted: number[];
   onCompleteLesson: (lesson: 1 | 2 | 3 | 4) => void;
@@ -605,6 +606,7 @@ export const Week2MechanicalView: React.FC<{
   onBackToWeek1,
   onOpenIDE,
   onGoToWeek3,
+  onExportLocalData,
   week3Unlocked,
   lessonsCompleted,
   onCompleteLesson,
@@ -1325,6 +1327,19 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
       <div className="h-8 flex items-center justify-center text-gray-300 text-xs font-medium uppercase tracking-widest">
         End of Week 2 · 4 课时完成
       </div>
+
+      {import.meta.env.DEV && onExportLocalData && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={onExportLocalData}
+            className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
+            title="导出本地数据（仅开发环境）"
+          >
+            导出本地数据
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,13 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { PROJECTS } from '../constants';
-import { LearningProgressStore, User, UserRole } from '../types';
+import { LearningProgressStore, User } from '../types';
 import { Category } from '../types/category';
 import { getAllCategories } from '../api/categories';
-import { CourseConfig, CourseVisibility } from '../types/course';
+import { CourseConfig } from '../types/course';
 import { getAllCourses } from '../api/courses';
-import { getVisibleCourses, getOwnCourses, canEditCourse } from '../utils/permissions';
+import { canEditCourse } from '../utils/permissions';
 import { readJson } from '../storage';
+import { AikeGradientTitle } from '../components/AikeGradientTitle';
 
 const ALL_FILTER = '全部任务';
 
@@ -17,8 +18,9 @@ export const LibraryView: React.FC<{
   progressStore?: LearningProgressStore;
 }> = ({ onSelectProject, onSelectCourse, progressStore }) => {
   const [activeFilter, setActiveFilter] = useState(ALL_FILTER);
+  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
-  const [activeTab, setActiveTab] = useState<'projects' | 'my-courses' | 'public-courses'>('projects');
   const [courses, setCourses] = useState<CourseConfig[]>([]);
 
   // 获取当前用户
@@ -47,28 +49,40 @@ export const LibraryView: React.FC<{
     }
   };
 
-  const categoryFilters = useMemo(() => {
-    return [ALL_FILTER, ...categories.map(c => c.id)];
-  }, [categories]);
+  const normalizedSearchQuery = useMemo(
+    () => searchQuery.trim().toLowerCase().replace(/\s+/g, ''),
+    [searchQuery]
+  );
 
   const filteredProjects = useMemo(() => {
-    if (activeFilter === ALL_FILTER) return PROJECTS;
-    return PROJECTS.filter(p => p.category === activeFilter);
-  }, [activeFilter]);
+    const categoryFiltered = activeFilter === ALL_FILTER
+      ? PROJECTS
+      : PROJECTS.filter(p => p.category === activeFilter);
+
+    if (!normalizedSearchQuery) return categoryFiltered;
+
+    return categoryFiltered.filter((project) => {
+      const category = categories.find((item) => item.id === project.category);
+      const searchableText = [
+        project.title,
+        project.category,
+        category?.name ?? '',
+        project.status,
+        project.difficulty,
+      ]
+        .join('')
+        .toLowerCase()
+        .replace(/\s+/g, '');
+
+      return searchableText.includes(normalizedSearchQuery);
+    });
+  }, [activeFilter, normalizedSearchQuery, categories]);
+
+  const showExpandedFilters = isFilterExpanded || activeFilter !== ALL_FILTER;
 
   const filteredContent = useMemo(() => {
-    if (activeTab === 'projects') {
-      return { type: 'projects' as const, items: filteredProjects };
-    } else if (activeTab === 'my-courses' && user) {
-      return { type: 'courses' as const, items: getOwnCourses(user, courses) };
-    } else if (activeTab === 'public-courses' && user) {
-      const publicCourses = courses.filter(c =>
-        c.visibility === CourseVisibility.PUBLIC && c.status === 'published'
-      );
-      return { type: 'courses' as const, items: publicCourses };
-    }
-    return { type: 'projects' as const, items: [] };
-  }, [activeTab, filteredProjects, courses, user]);
+    return { type: 'projects' as const, items: filteredProjects };
+  }, [filteredProjects]);
 
   const getLessonsCompleted = (projectId: string) => {
     const p = progressStore?.projects?.[projectId];
@@ -88,85 +102,86 @@ export const LibraryView: React.FC<{
     <div className="flex-1 overflow-y-auto px-6 pb-20 scroll-smooth h-full">
         <header className="py-6 flex justify-between items-center sticky top-0 bg-background-light/95 backdrop-blur z-10">
             <div>
-                <h2 className="text-2xl font-black tracking-tight text-text-main">
-                  {activeTab === 'projects' ? '工程项目库' : activeTab === 'my-courses' ? '我的课程' : '公开课程'}
-                </h2>
+                <AikeGradientTitle title="我的课程" />
                 <p className="text-text-sub text-sm">选择任务，开始创造！</p>
             </div>
             <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <span className="material-symbols-outlined text-text-sub">search</span>
                 </span>
-                <input className="block w-64 pl-10 pr-3 py-2.5 border-none rounded-xl bg-white text-text-main shadow-sm" placeholder="搜索..." type="text"/>
+                <input
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="block w-64 pl-10 pr-3 py-2.5 border-none rounded-xl bg-white text-text-main shadow-sm"
+                  placeholder="模糊搜索课程名称..."
+                  type="text"
+                />
             </div>
         </header>
 
-        {/* 标签页切换 */}
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setActiveTab('projects')}
-            className={`flex h-10 shrink-0 items-center justify-center gap-2 px-5 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'projects'
-                ? 'bg-text-main text-white shadow-lg'
-                : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">folder</span>
-            工程项目
-          </button>
-          {user?.role === UserRole.TEACHER && (
-            <button
-              onClick={() => setActiveTab('my-courses')}
-              className={`flex h-10 shrink-0 items-center justify-center gap-2 px-5 rounded-xl text-sm font-bold transition-all ${
-                activeTab === 'my-courses'
-                  ? 'bg-text-main text-white shadow-lg'
-                  : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[18px]">school</span>
-              我的课程
-            </button>
-          )}
-          <button
-            onClick={() => setActiveTab('public-courses')}
-            className={`flex h-10 shrink-0 items-center justify-center gap-2 px-5 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'public-courses'
-                ? 'bg-text-main text-white shadow-lg'
-                : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">public</span>
-            公开课程
-          </button>
-        </div>
-
         <div className="max-w-7xl mx-auto flex flex-col gap-10">
-            {/* Filters - 仅在项目标签页显示 */}
-            {activeTab === 'projects' && (
-              <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                  <button
-                      key={ALL_FILTER}
-                      onClick={() => setActiveFilter(ALL_FILTER)}
-                      className={`flex h-10 shrink-0 items-center justify-center px-5 rounded-xl text-sm font-bold transition-transform active:scale-95 ${activeFilter === ALL_FILTER ? 'bg-text-main text-white shadow-lg' : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'}`}
-                  >
-                      {ALL_FILTER}
-                  </button>
+            <div
+              className="flex items-center gap-3 pb-2 min-w-0"
+              onMouseEnter={() => setIsFilterExpanded(true)}
+              onMouseLeave={() => setIsFilterExpanded(false)}
+            >
+                <motion.button
+                    key={ALL_FILTER}
+                    onClick={() => setActiveFilter(ALL_FILTER)}
+                    animate={{
+                      scale: [1, 1.02, 1],
+                      boxShadow: [
+                        '0 10px 24px rgba(15, 160, 189, 0.20)',
+                        '0 14px 30px rgba(16, 185, 129, 0.30)',
+                        '0 10px 24px rgba(15, 160, 189, 0.20)',
+                      ],
+                    }}
+                    transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                    className="flex h-11 shrink-0 items-center justify-center gap-2 px-6 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green active:scale-95"
+                >
+                    <span className="material-symbols-outlined text-[18px]">apps</span>
+                    {ALL_FILTER}
+                </motion.button>
+
+                <div
+                  className={`min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-out ${
+                    showExpandedFilters ? 'max-w-full opacity-100 translate-x-0' : 'max-w-0 opacity-0 -translate-x-2 pointer-events-none'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
                   {categories.map((category) => (
                       <button
                           key={category.id}
                           onClick={() => setActiveFilter(category.id)}
-                          className={`flex h-10 shrink-0 items-center justify-center gap-2 px-5 rounded-xl text-sm font-bold transition-transform active:scale-95 ${activeFilter === category.id ? 'text-white shadow-lg' : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'}`}
+                          className={`flex h-10 min-w-0 flex-1 items-center justify-center gap-2 px-3 rounded-xl text-xs lg:text-sm font-bold transition-all active:scale-95 ${
+                            activeFilter === category.id
+                              ? 'text-white shadow-lg'
+                              : 'bg-white text-text-main hover:bg-slate-50 border border-slate-200'
+                          }`}
                           style={activeFilter === category.id ? { backgroundColor: category.color } : {}}
                       >
                           <span className="material-symbols-outlined text-[18px]">{category.icon}</span>
-                          {category.name}
+                          <span className="truncate whitespace-nowrap">{category.name}</span>
                       </button>
                   ))}
-              </div>
-            )}
+                  </div>
+                </div>
+            </div>
 
             {/* Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {filteredContent.items.length === 0 && (
+                  <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 rounded-3xl border border-dashed border-slate-300 bg-white/80 px-6 py-12 text-center">
+                    <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <span className="material-symbols-outlined text-[28px]">search_off</span>
+                    </div>
+                    <h3 className="text-lg font-bold text-text-main">未找到相关课程</h3>
+                    <p className="mt-2 text-sm text-text-sub">
+                      试试输入更短的关键词，或切换上面的分类筛选。
+                    </p>
+                  </div>
+                )}
+
                 {filteredContent.type === 'projects' && filteredContent.items.map((project, i) => {
                     const dynamicProgress = getDynamicProgress(project.id, project.progress);
                     return (

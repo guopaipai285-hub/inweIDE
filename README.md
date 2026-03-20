@@ -8,6 +8,17 @@ FutureIDE V1.7 - 基于 React + TypeScript + Vite 的 STEAM 教育平台
 
 View your app in AI Studio: https://ai.studio/apps/drive/1i6tUs3noQ_IGz3SNo9hTSF9o99pEGDA8
 
+## Git 协作规则
+
+本项目要求通过分支开发，不允许直接在 `main` 分支上进行功能修改并推送。
+
+- 开发前先从最新 `main` 创建功能分支
+- 所有修改先提交到自己的分支
+- 自测确认无误后，再通过 Pull Request 合并到 `main`
+- 不要对 `main` 使用直接推送或强制推送
+
+详细规范见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
 ## Run Locally
 
 **Prerequisites:**  Node.js 18+

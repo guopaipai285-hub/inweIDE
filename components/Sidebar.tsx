@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ViewState, UserRole } from '../types';
 import { User } from '../types';
@@ -26,16 +26,10 @@ const MENU_ITEMS: { id: ViewState; icon: string; label: string; requiresPermissi
   { id: 'dashboard', icon: 'person', label: '仪表盘' },
   { id: 'ide', icon: 'terminal', label: 'IDE' },
   {
-    id: 'course_editor',
-    icon: 'edit_note',
-    label: '课程编辑器',
-    requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
-  },
-  {
     id: 'course_creator',
-    icon: 'add_circle',
-    label: '课程创建器',
-    requiresPermission: (user) => user.role === UserRole.TEACHER || user.role === UserRole.ADMIN
+    icon: 'smart_toy',
+    label: 'Aike教研中心',
+    requiresPermission: (user) => user.role === UserRole.TEACHER
   },
   {
     id: 'category_management',
@@ -64,8 +58,12 @@ const CollapsedTooltip = React.memo<{ text: string }>(({ text }) => (
 CollapsedTooltip.displayName = 'CollapsedTooltip';
 
 export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, onLogout }) => {
+  const [isHovered, setIsHovered] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
   // 使用 useMemo 缓存计算结果
-  const isCollapsed = useMemo(
+  const shouldAutoCollapse = useMemo(
     () =>
       currentView === 'ide' ||
       currentView === 'library' ||
@@ -80,26 +78,59 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
     [currentView]
   );
 
+  const isCollapsed = shouldAutoCollapse && !isHovered;
+
   // 使用 useCallback 缓存回调函数
   const handleViewChange = useCallback(
     (view: ViewState) => () => setView(view),
     [setView]
   );
 
+  const closeAccountMenu = useCallback(() => {
+    setIsAccountMenuOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAccountMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isAccountMenuOpen]);
+
   return (
     <motion.aside
       initial={{ width: SIDEBAR_WIDTH.EXPANDED }}
       animate={{ width: isCollapsed ? SIDEBAR_WIDTH.COLLAPSED : SIDEBAR_WIDTH.EXPANDED }}
       transition={{ duration: 0.3, ease: "easeInOut" }}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       className="hidden lg:flex flex-col bg-surface-light border-r border-slate-100 h-full py-6 justify-between flex-shrink-0 z-[100]"
     >
       <div className={`flex flex-col overflow-hidden ${isCollapsed ? 'px-2 gap-6' : 'px-6 gap-8'}`}>
         {/* Profile Card */}
         <div
-          onClick={handleViewChange('dashboard')}
+          ref={accountMenuRef}
           className={`flex items-center rounded-2xl bg-background-light hover:bg-slate-100 transition-colors cursor-pointer group relative
             ${isCollapsed ? 'justify-center p-2 size-12 mx-auto' : 'gap-4 p-3'}
           `}
+          onClick={() => setIsAccountMenuOpen((prev) => !prev)}
         >
           <div className="relative flex-shrink-0">
             <div
@@ -119,14 +150,82 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
               animate={{ opacity: 1 }}
               className="flex flex-col whitespace-nowrap overflow-hidden"
             >
-              <h1 className="text-text-main text-base font-bold leading-tight group-hover:text-primary transition-colors">
+              <h1 className="text-primary text-base font-bold leading-tight transition-colors">
                 {user.name}
               </h1>
-              <p className="text-text-sub text-xs font-medium">Lv.3 工程师</p>
+              <p className="text-primary/70 text-xs font-medium">Lv.3 工程师</p>
             </motion.div>
           )}
 
           {isCollapsed && <CollapsedTooltip text={user.name} />}
+
+          {!isCollapsed && (
+            <span className={`material-symbols-outlined ml-auto text-[20px] text-primary/70 transition-transform ${isAccountMenuOpen ? 'rotate-180' : ''}`}>
+              expand_more
+            </span>
+          )}
+
+          {isAccountMenuOpen && (
+            <div
+              className={`absolute z-[120] top-[calc(100%+12px)] rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60 p-3
+                ${isCollapsed ? 'left-full ml-3 w-64' : 'left-0 right-0'}
+              `}
+            >
+              <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                <div
+                  className="size-10 rounded-full bg-center bg-cover border-2 border-white shadow-sm"
+                  style={{ backgroundImage: `url(${user.avatar})` }}
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">{user.name}</div>
+                  <div className="text-xs text-primary/80 font-medium">{user.role}</div>
+                </div>
+              </div>
+
+              <div className="mt-3 rounded-2xl border border-slate-100 overflow-hidden">
+                <div className="flex items-center justify-between px-3 py-2 text-xs bg-slate-50">
+                  <span className="text-slate-500">账号</span>
+                  <span className="font-semibold text-slate-800">{user.studentId}</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2 text-xs">
+                  <span className="text-slate-500">角色</span>
+                  <span className="font-semibold text-slate-800">{user.role}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-2">
+                {user.role === UserRole.ADMIN && (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setView('system_config');
+                      closeAccountMenu();
+                    }}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-primary hover:bg-slate-50 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">settings</span>
+                    <span>设置</span>
+                  </button>
+                )}
+
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      closeAccountMenu();
+                      onLogout();
+                    }}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">logout</span>
+                    <span>退出登录</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Nav Links */}
@@ -166,7 +265,17 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
                 >
                   {item.icon}
                 </span>
-                {!isCollapsed && <span className="text-sm">{item.label}</span>}
+                {!isCollapsed && (
+                  <motion.span
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className={`text-sm ${
+                      isActive ? 'text-primary' : 'text-primary/85'
+                    }`}
+                  >
+                    {item.label}
+                  </motion.span>
+                )}
                 {isCollapsed && <CollapsedTooltip text={item.label} />}
               </button>
             );
@@ -175,39 +284,33 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
       </div>
 
       <div className={`flex flex-col gap-4 ${isCollapsed ? 'px-2' : 'px-6'}`}>
-        <button
-          onClick={handleViewChange('ide')}
-          className={`flex cursor-pointer items-center rounded-xl bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] active:scale-95 group relative
-            ${isCollapsed ? 'justify-center size-12 mx-auto' : 'w-full h-12 justify-center gap-2 overflow-hidden'}
-          `}
-        >
-          <span className="material-symbols-outlined text-[20px]">add_circle</span>
-          {!isCollapsed && <span className="text-sm font-bold tracking-wide">新建项目</span>}
-          {isCollapsed && <CollapsedTooltip text="新建项目" />}
-        </button>
-
-        <button
-          className={`flex items-center text-text-sub hover:text-text-main cursor-pointer transition-colors group relative
-            ${isCollapsed ? 'justify-center p-2' : 'gap-3 px-4 py-2 w-full'}
-          `}
-        >
-          <span className="material-symbols-outlined text-[20px]">settings</span>
-          {!isCollapsed && <span className="text-sm font-medium">设置</span>}
-          {isCollapsed && <CollapsedTooltip text="设置" />}
-        </button>
-
-        {onLogout && (
+        {user.role === UserRole.STUDENT && (
           <button
-            onClick={onLogout}
-            className={`flex items-center text-red-500 hover:text-red-600 cursor-pointer transition-colors group relative
-              ${isCollapsed ? 'justify-center p-2' : 'gap-3 px-4 py-2 w-full'}
+            onClick={handleViewChange('ide')}
+            className={`flex cursor-pointer items-center rounded-xl bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] active:scale-95 group relative
+              ${isCollapsed ? 'justify-center size-12 mx-auto' : 'w-full h-12 justify-center gap-2 overflow-hidden'}
             `}
           >
-            <span className="material-symbols-outlined text-[20px]">logout</span>
-            {!isCollapsed && <span className="text-sm font-medium">退出登录</span>}
-            {isCollapsed && <CollapsedTooltip text="退出登录" />}
+            <span className="material-symbols-outlined text-[20px]">add_circle</span>
+            {!isCollapsed && <span className="text-sm font-bold tracking-wide text-white">新建项目</span>}
+            {isCollapsed && <CollapsedTooltip text="新建项目" />}
           </button>
         )}
+
+        <button
+          type="button"
+          className={`group relative flex items-center text-left text-primary/75 hover:text-primary transition-colors
+            ${isCollapsed ? 'justify-center p-2 mx-auto' : 'px-1 py-1'}
+          `}
+        >
+          {!isCollapsed && <span className="text-sm font-medium tracking-wide">订阅升级</span>}
+          {isCollapsed && (
+            <>
+              <span className="material-symbols-outlined text-[20px]">workspace_premium</span>
+              <CollapsedTooltip text="订阅升级" />
+            </>
+          )}
+        </button>
       </div>
     </motion.aside>
   );
