@@ -75,7 +75,7 @@ jobs:
             mkdir -p backups
             tar -czf backups/backup_$(date +%Y%m%d_%H%M%S).tar.gz dist/ 2>/dev/null || true
 
-      # 7. 上传构建产物到服务器
+      # 7. 上传构建产物 + 配置文件到服务器
       - name: 上传构建产物
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/scp-action@v1
@@ -84,7 +84,7 @@ jobs:
           username: ${{ secrets.TENGXUNCLOUD_USER }}
           key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          source: "dist/*"
+          source: "dist/*,ecosystem.config.js,package.json"
           target: "/var/www/futureide/"
           strip_components: 0
 
@@ -99,8 +99,11 @@ jobs:
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
           script: |
             cd /var/www/futureide
-            pm2 restart futureide || pm2 start ecosystem.config.js
-            sleep 3
+            # 确保 vite 可用（preview 需要）
+            npm install vite --save-dev 2>/dev/null || true
+            # 重启或首次启动
+            pm2 describe futureide > /dev/null 2>&1 && pm2 restart futureide || pm2 start ecosystem.config.js
+            sleep 5
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4173)
             if [ "$HTTP_CODE" = "200" ]; then
               echo "✅ 部署成功！应用运行正常"
