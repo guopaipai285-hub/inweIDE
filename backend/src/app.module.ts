@@ -13,6 +13,8 @@ import { AbilityScoresModule } from './ability-scores/ability-scores.module';
 import { AiConversationsModule } from './ai-conversations/ai-conversations.module';
 import { UserMemoryModule } from './user-memory/user-memory.module';
 import { LearningEventsModule } from './learning-events/learning-events.module';
+import { SystemConfigModule } from './system-config/system-config.module';
+import { AiChatModule } from './ai-chat/ai-chat.module';
 
 @Module({
   imports: [
@@ -32,6 +34,8 @@ import { LearningEventsModule } from './learning-events/learning-events.module';
     AiConversationsModule,
     UserMemoryModule,
     LearningEventsModule,
+    SystemConfigModule,
+    AiChatModule,
   ],
 })
 export class AppModule {}

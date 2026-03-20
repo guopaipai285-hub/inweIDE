@@ -1,3 +1,9 @@
+const DEFAULT_API_BASE_URL = 'http://localhost:8000';
+
+function getApiBaseUrl() {
+  return (import.meta.env.VITE_API_URL as string | undefined) ?? DEFAULT_API_BASE_URL;
+}
+
 interface QwenMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -11,18 +17,18 @@ interface QwenChatOptions {
 }
 
 /**
- * 调用通义千问对话 API（通过后端代理）
+ * 调用通义千问对话 API（通过 NestJS 后端，OpenAI 兼容格式）
  */
 export const qwenChat = async (options: QwenChatOptions): Promise<string> => {
   const {
     messages,
-    model = 'qwen-turbo',
+    model = 'qwen-max',
     temperature = 0.7,
     maxTokens = 2000
   } = options;
 
   try {
-    const response = await fetch('/api/qwen-chat', {
+    const response = await fetch(`${getApiBaseUrl()}/api/qwen-chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -43,8 +49,9 @@ export const qwenChat = async (options: QwenChatOptions): Promise<string> => {
 
     const data = await response.json();
 
-    if (data.output?.choices?.[0]?.message?.content) {
-      return data.output.choices[0].message.content;
+    // OpenAI 兼容格式
+    if (data.choices?.[0]?.message?.content) {
+      return data.choices[0].message.content;
     }
 
     throw new Error('API 返回格式异常');
@@ -63,12 +70,12 @@ export const qwenChatStream = async (
 ): Promise<void> => {
   const {
     messages,
-    model = 'qwen-turbo',
+    model = 'qwen-max',
     temperature = 0.7
   } = options;
 
   try {
-    const response = await fetch('/api/qwen-chat', {
+    const response = await fetch(`${getApiBaseUrl()}/api/qwen-chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -101,9 +108,12 @@ export const qwenChatStream = async (
 
       for (const line of lines) {
         if (line.startsWith('data:')) {
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') break;
           try {
-            const data = JSON.parse(line.slice(5));
-            const content = data.output?.choices?.[0]?.message?.content;
+            const data = JSON.parse(payload);
+            // OpenAI 兼容格式
+            const content = data.choices?.[0]?.delta?.content;
             if (content) {
               onChunk(content);
             }

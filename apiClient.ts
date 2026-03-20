@@ -33,7 +33,7 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
-function getAuthHeaders(): HeadersInit {
+export function getAuthHeaders(): HeadersInit {
   const token = getAuthToken();
   return {
     'Content-Type': 'application/json',
@@ -458,8 +458,8 @@ export async function requestIDETextChat(options: {
     });
   });
 
-  // 调用通义千问 API
-  const response = await fetch('/api/qwen-chat', {
+  // 调用通义千问 API（通过 NestJS 后端）
+  const response = await fetch(`${getApiBaseUrl()}/api/qwen-chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

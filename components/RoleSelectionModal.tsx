@@ -22,7 +22,7 @@ export default function RoleSelectionModal({ onSelectRole, onClose }: RoleSelect
         </h2>
         <p className="text-center text-gray-600 mb-8">请选择你的身份</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-lg mx-auto">
           {/* 学生选项 */}
           <button
             onClick={() => onSelectRole('student')}
@@ -52,20 +52,15 @@ export default function RoleSelectionModal({ onSelectRole, onClose }: RoleSelect
               </p>
             </div>
           </button>
+        </div>
 
-          {/* 管理员选项 */}
+        {/* 管理员入口 - 小文字链接 */}
+        <div className="mt-6 text-center">
           <button
             onClick={() => onSelectRole('admin')}
-            className="group relative overflow-hidden rounded-xl border-2 border-gray-200 hover:border-orange-500 transition-all duration-300 p-8 text-center hover:shadow-xl hover:scale-105"
+            className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-orange-50 to-red-50 opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative z-10">
-              <div className="text-6xl mb-4">🔐</div>
-              <h3 className="text-2xl font-bold mb-2 text-gray-800">系统管理员</h3>
-              <p className="text-gray-600 text-sm">
-                管理系统配置，维护平台运行，需要密码
-              </p>
-            </div>
+            系统管理员登录
           </button>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { IMAGES } from '../constants';
 import { AikeGradientTitle } from '../components/AikeGradientTitle';
 import { IDEProjectTelemetry, IDEProgressStore, IDEStage } from '../types';
-import { requestIDETextChat } from '../api';
+import { sendToAI } from '../lib/ai-chat-kit';
 import { useIDESync } from './ide/hooks/useIDESync';
 import { readJson, writeJson } from '../storage';
 import * as aiConvService from '../services/aiConversationService';
@@ -219,6 +219,17 @@ export const IDEView: React.FC<{
         });
     }, [currentStage, designGenerated, isRunning, brainstormChats, modelingMessages, chatMessages]);
 
+    // 各阶段的 AI 系统提示词
+    const STAGE_PROMPTS: Record<string, string> = {
+        modeling: '你是六足机器人项目的工业设计助手。帮助学生进行外观造型、结构设计和三视图规划。回复简洁、具体，使用中文。',
+        engineering: '你是六足机器人项目的工程编程助手。帮助学生编写 Python 步态控制代码、硬件配置和调试。回复简洁、具体，使用中文。',
+        simulation: '你是六足机器人项目的测试调试助手。帮助学生进行模拟运行、排查问题和优化性能。回复简洁、具体，使用中文。',
+    };
+
+    /** 把 IDE 消息格式转换为 AI 套件格式 */
+    const toApiMessages = (msgs: { role: 'ai' | 'user'; text: string }[]) =>
+        msgs.map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }));
+
     const handleSendMessage = async (target: 'global' | 'engineering' | 'modeling' = 'global') => {
         if (!inputMsg.trim()) return;
 
@@ -234,26 +245,14 @@ export const IDEView: React.FC<{
             setIsGeneratingDesign(true);
 
             try {
-                const conversation = [...modelingMessages, { role: 'user', text: userText }];
-                const result = await requestIDETextChat({
-                    projectId: projectIdSafe,
-                    stage: 'modeling',
-                    messages: conversation,
-                });
-
-                setModelingMessages(prev => [...prev, { role: 'ai', text: result.text }]);
-                aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: result.text });
+                const conversation = toApiMessages([...modelingMessages, { role: 'user', text: userText }]);
+                const reply = await sendToAI({ messages: conversation, systemPrompt: STAGE_PROMPTS.modeling });
+                setModelingMessages(prev => [...prev, { role: 'ai', text: reply }]);
+                aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: reply });
                 setDesignGenerated(true);
-            } catch {
-                const fallback = `没问题！正在根据”${userText}”的要求生成六足结构图...`;
-                setModelingMessages(prev => [...prev, { role: 'ai', text: fallback }]);
-                aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: fallback });
-                setTimeout(() => {
-                    setDesignGenerated(true);
-                    const followUp = '设计图已生成！右侧展示了该六足机器人的顶视图、正视图和侧视图。如果不满意，可以继续告诉我修改意见。';
-                    setModelingMessages(prev => [...prev, { role: 'ai', text: followUp }]);
-                    aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: followUp });
-                }, 1200);
+            } catch (err: any) {
+                const errText = `抱歉，AI 暂时无法回复：${err?.message || '网络错误'}`;
+                setModelingMessages(prev => [...prev, { role: 'ai', text: errText }]);
             } finally {
                 setIsGeneratingDesign(false);
             }
@@ -262,53 +261,54 @@ export const IDEView: React.FC<{
             aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'user', text: userText });
 
             try {
-                const conversation = [...chatMessages, { role: 'user', text: userText }];
-                const result = await requestIDETextChat({
-                    projectId: projectIdSafe,
-                    stage: 'engineering',
-                    messages: conversation,
-                });
-                setChatMessages(prev => [...prev, { role: 'ai', text: result.text }]);
-                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: result.text });
-            } catch {
-                const fallback = `好的，我已根据你的要求更新了 Python 步态控制代码。你可以点击右侧的”运行”按钮进行测试。`;
-                setChatMessages(prev => [...prev, { role: 'ai', text: fallback }]);
-                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: fallback });
+                const conversation = toApiMessages([...chatMessages, { role: 'user', text: userText }]);
+                const reply = await sendToAI({ messages: conversation, systemPrompt: STAGE_PROMPTS.engineering });
+                setChatMessages(prev => [...prev, { role: 'ai', text: reply }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: reply });
+            } catch (err: any) {
+                const errText = `抱歉，AI 暂时无法回复：${err?.message || '网络错误'}`;
+                setChatMessages(prev => [...prev, { role: 'ai', text: errText }]);
             }
         } else {
             setChatMessages(prev => [...prev, { role: 'user', text: userText }]);
             aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'user', text: userText });
 
             try {
-                const conversation = [...chatMessages, { role: 'user', text: userText }];
-                const result = await requestIDETextChat({
-                    projectId: projectIdSafe,
-                    stage: currentStage,
-                    messages: conversation,
-                });
-                setChatMessages(prev => [...prev, { role: 'ai', text: result.text }]);
-                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: result.text });
-            } catch {
-                const fallback = `收到！关于”${userText}”，我们可以试试查看左侧的步态算法库，或者检查一下电源模块。`;
-                setChatMessages(prev => [...prev, { role: 'ai', text: fallback }]);
-                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: fallback });
+                const conversation = toApiMessages([...chatMessages, { role: 'user', text: userText }]);
+                const reply = await sendToAI({ messages: conversation, systemPrompt: STAGE_PROMPTS[currentStage] || STAGE_PROMPTS.engineering });
+                setChatMessages(prev => [...prev, { role: 'ai', text: reply }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: reply });
+            } catch (err: any) {
+                const errText = `抱歉，AI 暂时无法回复：${err?.message || '网络错误'}`;
+                setChatMessages(prev => [...prev, { role: 'ai', text: errText }]);
             }
         }
 
         setIsAskingAI(false);
     };
 
-    const handleBrainstormSend = () => {
-        if (!brainstormInput.trim()) return;
+    const handleBrainstormSend = async () => {
+        if (!brainstormInput.trim() || isAskingAI) return;
         const userText = brainstormInput.trim();
         setBrainstormChats(prev => [...prev, { role: 'user', text: userText }]);
         aiConvService.appendMessage('IDE_BRAINSTORM', userId, projectIdSafe, { role: 'user', text: userText });
         setBrainstormInput('');
-        setTimeout(() => {
-            const aiReply = `好的，已记录创意：”${userText}”。我们可以尝试在腿部结构中加入避震模块。`;
-            setBrainstormChats(prev => [...prev, { role: 'ai', text: aiReply }]);
-            aiConvService.appendMessage('IDE_BRAINSTORM', userId, projectIdSafe, { role: 'ai', text: aiReply });
-        }, 1000);
+        setIsAskingAI(true);
+
+        try {
+            const conversation = toApiMessages([...brainstormChats, { role: 'user', text: userText }]);
+            const reply = await sendToAI({
+                messages: conversation,
+                systemPrompt: '你是六足机器人项目的创意灵感助手。帮助学生头脑风暴，发散思维，提供仿生设计灵感、功能创意和可行性分析。回答要生动有趣，激发创造力，使用中文。',
+            });
+            setBrainstormChats(prev => [...prev, { role: 'ai', text: reply }]);
+            aiConvService.appendMessage('IDE_BRAINSTORM', userId, projectIdSafe, { role: 'ai', text: reply });
+        } catch (err: any) {
+            const errText = `抱歉，AI 暂时无法回复：${err?.message || '网络错误'}`;
+            setBrainstormChats(prev => [...prev, { role: 'ai', text: errText }]);
+        } finally {
+            setIsAskingAI(false);
+        }
     };
 
     // 模拟运行逻辑

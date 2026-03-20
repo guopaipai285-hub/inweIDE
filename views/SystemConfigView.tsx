@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
-import { getSystemConfig, saveSystemConfig, testQwenConnection } from '../services/configService';
-import { SystemConfig } from '../types/config';
+import { loadConfigFromBackend, saveSystemConfig, testQwenConnection } from '../services/configService';
 
 interface SystemConfigViewProps {
   onBack: () => void;
@@ -9,15 +8,27 @@ interface SystemConfigViewProps {
 }
 
 export default function SystemConfigView({ onBack, user }: SystemConfigViewProps) {
-  const [config, setConfig] = useState<SystemConfig>(getSystemConfig());
-  const [apiKey, setApiKey] = useState(config.qwen.apiKey);
-  const [apiBase, setApiBase] = useState(config.qwen.apiBase);
-  const [model, setModel] = useState(config.qwen.model);
+  const [apiKey, setApiKey] = useState('');
+  const [apiBase, setApiBase] = useState('https://dashscope.aliyuncs.com/api/v1');
+  const [model, setModel] = useState('qwen-max');
   const [showApiKey, setShowApiKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // 从后端加载配置
+  useEffect(() => {
+    loadConfigFromBackend().then((config) => {
+      if (config) {
+        setApiKey(config.apiKey || '');
+        setApiBase(config.apiBase || 'https://dashscope.aliyuncs.com/api/v1');
+        setModel(config.model || 'qwen-max');
+      }
+      setLoading(false);
+    });
+  }, []);
 
   // 权限检查
   if (user.role !== UserRole.ADMIN) {
@@ -47,39 +58,39 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
     setTesting(true);
     setTestResult(null);
 
-    const result = await testQwenConnection(apiKey, apiBase);
+    const result = await testQwenConnection(apiKey, apiBase, model);
     setTestResult(result);
     setTesting(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!apiKey.trim()) {
       setTestResult({ success: false, message: '请先输入 API Key' });
       return;
     }
 
     setSaving(true);
-    const newConfig: SystemConfig = {
-      qwen: {
-        apiKey: apiKey.trim(),
-        apiBase: apiBase.trim(),
-        model
-      },
-      updatedAt: Date.now(),
-      updatedBy: user.id
-    };
-
-    const success = saveSystemConfig(newConfig, user);
+    const success = await saveSystemConfig(
+      { apiKey: apiKey.trim(), apiBase: apiBase.trim(), model },
+      user,
+    );
     setSaving(false);
 
     if (success) {
-      setConfig(newConfig);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } else {
       setTestResult({ success: false, message: '保存失败，请重试' });
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-red-50 to-pink-50 flex items-center justify-center">
+        <p className="text-gray-500">加载配置中...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-red-50 to-pink-50 p-4">
@@ -161,8 +172,11 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
             >
               <option value="qwen-turbo">qwen-turbo（快速）</option>
-              <option value="qwen-plus">qwen-plus（推荐）</option>
-              <option value="qwen-max">qwen-max（最强）</option>
+              <option value="qwen-plus">qwen-plus（均衡）</option>
+              <option value="qwen-max">qwen-max（推荐）</option>
+              <option value="qwen-max-latest">qwen-max-latest（最新最强）</option>
+              <option value="qwen-turbo-latest">qwen-turbo-latest（最新快速）</option>
+              <option value="qwen-plus-latest">qwen-plus-latest（最新均衡）</option>
             </select>
           </div>
 
@@ -176,7 +190,7 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
           {/* 保存成功提示 */}
           {saveSuccess && (
             <div className="p-4 rounded-lg bg-green-50 border border-green-200 text-green-700">
-              ✓ 配置已保存成功
+              配置已保存到服务器数据库，所有用户共享此配置
             </div>
           )}
 
@@ -201,12 +215,12 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
 
         {/* 配置信息 */}
         <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-700">
-          <p className="font-medium mb-2">💡 配置说明：</p>
+          <p className="font-medium mb-2">配置说明：</p>
           <ul className="list-disc list-inside space-y-1">
-            <li>配置保存在浏览器本地存储中</li>
+            <li>配置保存在服务器数据库中，管理员配置一次即可全平台生效</li>
+            <li>所有登录用户共享此 AI 配置，无需单独设置</li>
             <li>建议先测试连接，确认 API Key 有效后再保存</li>
             <li>配置更新后立即生效，无需重启应用</li>
-            <li>最后更新时间：{new Date(config.updatedAt).toLocaleString('zh-CN')}</li>
           </ul>
         </div>
       </div>
