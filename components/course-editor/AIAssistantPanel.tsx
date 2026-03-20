@@ -1,36 +1,79 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CourseConfig } from '../../types/course';
+import { readJson, writeJson } from '../../storage';
+import * as aiConvService from '../../services/aiConversationService';
 
 interface AIAssistantPanelProps {
   course: CourseConfig;
   selectedWeek: number;
   selectedLesson: number;
+  userId: string;
   onSuggestion: (suggestion: any) => void;
+}
+
+type ChatMessage = { role: 'user' | 'assistant'; content: string };
+
+// 生成存储键：按用户+课程关联
+function getStorageKey(userId: string, courseId: string) {
+  return `futureide_ai_assistant_${userId}_${courseId}`;
 }
 
 export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   course,
   selectedWeek,
   selectedLesson,
+  userId,
   onSuggestion
 }) => {
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
+  // 从 localStorage 加载历史对话
+  const storageKey = getStorageKey(userId, course.id);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    return readJson<ChatMessage[]>(storageKey, []);
+  });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // 对话变化时防抖保存到 localStorage
+  useEffect(() => {
+    if (messages.length === 0) return;
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      writeJson(storageKey, messages);
+    }, 500);
+    return () => clearTimeout(saveTimerRef.current);
+  }, [messages, storageKey]);
+
+  // 课程切换时重新加载对话（后端优先，localStorage 回退）
+  useEffect(() => {
+    const localSaved = readJson<ChatMessage[]>(storageKey, []);
+    setMessages(localSaved);
+
+    // 初始化后端会话
+    aiConvService.getOrCreateSession('COURSE_EDITOR', userId, course.id, {
+      courseTitle: course.title,
+    });
+  }, [storageKey, userId, course.id, course.title]);
+
   const sendMessage = async () => {
     if (!input.trim() || loading) return;
 
-    const userMessage = { role: 'user' as const, content: input };
+    const userMessage: ChatMessage = { role: 'user', content: input };
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
     setInput('');
     setLoading(true);
+
+    // 同步用户消息到后端
+    aiConvService.appendMessage('COURSE_EDITOR', userId, course.id, {
+      role: 'user',
+      content: input,
+    });
 
     try {
       const response = await fetch('/api/ai-assistant', {
@@ -50,16 +93,28 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
       });
 
       const data = await response.json();
-      setMessages([...newMessages, { role: 'assistant', content: data.message }]);
+      const finalMessages = [...newMessages, { role: 'assistant' as const, content: data.message }];
+      setMessages(finalMessages);
+
+      // 同步 AI 回复到后端
+      aiConvService.appendMessage('COURSE_EDITOR', userId, course.id, {
+        role: 'assistant',
+        content: data.message,
+      });
 
       if (data.suggestion) {
         onSuggestion(data.suggestion);
       }
     } catch {
+      const errorMsg = '抱歉，AI 助手暂时无法响应，请稍后重试。';
       setMessages([
         ...newMessages,
-        { role: 'assistant', content: '抱歉，AI 助手暂时无法响应，请稍后重试。' }
+        { role: 'assistant', content: errorMsg }
       ]);
+      aiConvService.appendMessage('COURSE_EDITOR', userId, course.id, {
+        role: 'assistant',
+        content: errorMsg,
+      });
     } finally {
       setLoading(false);
     }

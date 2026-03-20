@@ -6,6 +6,7 @@ import { IDEProjectTelemetry, IDEProgressStore, IDEStage } from '../types';
 import { requestIDETextChat } from '../api';
 import { useIDESync } from './ide/hooks/useIDESync';
 import { readJson, writeJson } from '../storage';
+import * as aiConvService from '../services/aiConversationService';
 
 // 定义项目阶段
 type ProjectStage = IDEStage;
@@ -95,6 +96,17 @@ export const IDEView: React.FC<{
     // 使用自定义 hook 处理同步
     useIDESync(userId, projectIdSafe, ideStore, setIdeStore);
 
+    // 初始化 AI 对话会话（三个阶段各一个）
+    useEffect(() => {
+        aiConvService.getOrCreateSession('IDE_BRAINSTORM', userId, projectIdSafe, { stage: 'brainstorm' });
+        aiConvService.getOrCreateSession('IDE_MODELING', userId, projectIdSafe, { stage: 'modeling' });
+        aiConvService.getOrCreateSession('IDE_ENGINEERING', userId, projectIdSafe, { stage: 'engineering' });
+    }, [userId, projectIdSafe]);
+
+    // 防止 ideStore→local 和 local→ideStore 两个 useEffect 互相触发导致无限循环
+    const isApplyingRemoteRef = useRef(false);
+    const lastRemoteSnapshotRef = useRef('');
+
     useEffect(() => {
         const seenCount = readJson<number>(onboardingStorageKey, 0);
 
@@ -115,9 +127,14 @@ export const IDEView: React.FC<{
     // 从 ideStore 中获取项目数据
     const projectData = ideStore.projects[projectIdSafe] ?? DEFAULT_IDE_PROJECT;
 
-    // 同步本地状态与 ideStore
+    // 同步 ideStore → 本地状态（仅当远端数据真正变化时才应用）
     useEffect(() => {
         const remoteSnapshot = serializeTelemetryState(projectData);
+
+        // 如果远端快照没变，跳过
+        if (remoteSnapshot === lastRemoteSnapshotRef.current) return;
+        lastRemoteSnapshotRef.current = remoteSnapshot;
+
         const localSnapshot = serializeTelemetryState({
             currentStage,
             designGenerated,
@@ -129,6 +146,7 @@ export const IDEView: React.FC<{
 
         if (remoteSnapshot === localSnapshot) return;
 
+        isApplyingRemoteRef.current = true;
         setCurrentStage(projectData.currentStage);
         setDesignGenerated(Boolean(projectData.designGenerated));
         setIsRunning(Boolean(projectData.isRunning));
@@ -165,9 +183,13 @@ export const IDEView: React.FC<{
         activeRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
     }, [brainstormChats, chatMessages, currentStage, isChatOpen, modelingMessages]);
 
-    // Persist IDE telemetry for dashboard evaluation/progress sync
-    // 当状态变化时更新 ideStore
+    // 本地状态 → ideStore（用户操作触发，跳过远端同步引起的变化）
     useEffect(() => {
+        if (isApplyingRemoteRef.current) {
+            isApplyingRemoteRef.current = false;
+            return;
+        }
+
         const nextData = {
             currentStage,
             designGenerated,
@@ -208,6 +230,7 @@ export const IDEView: React.FC<{
 
         if (target === 'modeling') {
             setModelingMessages(prev => [...prev, { role: 'user', text: userText }]);
+            aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'user', text: userText });
             setIsGeneratingDesign(true);
 
             try {
@@ -219,18 +242,24 @@ export const IDEView: React.FC<{
                 });
 
                 setModelingMessages(prev => [...prev, { role: 'ai', text: result.text }]);
+                aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: result.text });
                 setDesignGenerated(true);
             } catch {
-                setModelingMessages(prev => [...prev, { role: 'ai', text: `没问题！正在根据“${userText}”的要求生成六足结构图...` }]);
+                const fallback = `没问题！正在根据”${userText}”的要求生成六足结构图...`;
+                setModelingMessages(prev => [...prev, { role: 'ai', text: fallback }]);
+                aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: fallback });
                 setTimeout(() => {
                     setDesignGenerated(true);
-                    setModelingMessages(prev => [...prev, { role: 'ai', text: '设计图已生成！右侧展示了该六足机器人的顶视图、正视图和侧视图。如果不满意，可以继续告诉我修改意见。' }]);
+                    const followUp = '设计图已生成！右侧展示了该六足机器人的顶视图、正视图和侧视图。如果不满意，可以继续告诉我修改意见。';
+                    setModelingMessages(prev => [...prev, { role: 'ai', text: followUp }]);
+                    aiConvService.appendMessage('IDE_MODELING', userId, projectIdSafe, { role: 'ai', text: followUp });
                 }, 1200);
             } finally {
                 setIsGeneratingDesign(false);
             }
         } else if (target === 'engineering') {
             setChatMessages(prev => [...prev, { role: 'user', text: userText }]);
+            aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'user', text: userText });
 
             try {
                 const conversation = [...chatMessages, { role: 'user', text: userText }];
@@ -240,11 +269,15 @@ export const IDEView: React.FC<{
                     messages: conversation,
                 });
                 setChatMessages(prev => [...prev, { role: 'ai', text: result.text }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: result.text });
             } catch {
-                setChatMessages(prev => [...prev, { role: 'ai', text: `好的，我已根据你的要求更新了 Python 步态控制代码。你可以点击右侧的“运行”按钮进行测试。` }]);
+                const fallback = `好的，我已根据你的要求更新了 Python 步态控制代码。你可以点击右侧的”运行”按钮进行测试。`;
+                setChatMessages(prev => [...prev, { role: 'ai', text: fallback }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: fallback });
             }
         } else {
             setChatMessages(prev => [...prev, { role: 'user', text: userText }]);
+            aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'user', text: userText });
 
             try {
                 const conversation = [...chatMessages, { role: 'user', text: userText }];
@@ -254,8 +287,11 @@ export const IDEView: React.FC<{
                     messages: conversation,
                 });
                 setChatMessages(prev => [...prev, { role: 'ai', text: result.text }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: result.text });
             } catch {
-                setChatMessages(prev => [...prev, { role: 'ai', text: `收到！关于“${userText}”，我们可以试试查看左侧的步态算法库，或者检查一下电源模块。` }]);
+                const fallback = `收到！关于”${userText}”，我们可以试试查看左侧的步态算法库，或者检查一下电源模块。`;
+                setChatMessages(prev => [...prev, { role: 'ai', text: fallback }]);
+                aiConvService.appendMessage('IDE_ENGINEERING', userId, projectIdSafe, { role: 'ai', text: fallback });
             }
         }
 
@@ -266,9 +302,12 @@ export const IDEView: React.FC<{
         if (!brainstormInput.trim()) return;
         const userText = brainstormInput.trim();
         setBrainstormChats(prev => [...prev, { role: 'user', text: userText }]);
+        aiConvService.appendMessage('IDE_BRAINSTORM', userId, projectIdSafe, { role: 'user', text: userText });
         setBrainstormInput('');
         setTimeout(() => {
-            setBrainstormChats(prev => [...prev, { role: 'ai', text: `好的，已记录创意：“${userText}”。我们可以尝试在腿部结构中加入避震模块。` }]);
+            const aiReply = `好的，已记录创意：”${userText}”。我们可以尝试在腿部结构中加入避震模块。`;
+            setBrainstormChats(prev => [...prev, { role: 'ai', text: aiReply }]);
+            aiConvService.appendMessage('IDE_BRAINSTORM', userId, projectIdSafe, { role: 'ai', text: aiReply });
         }, 1000);
     };
 

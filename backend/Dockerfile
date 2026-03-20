@@ -7,12 +7,13 @@ RUN apk add --no-cache curl
 # 设置工作目录
 WORKDIR /app
 
-# 复制 package 文件
+# 复制 package 文件和 Prisma 配置
 COPY package*.json ./
 COPY prisma ./prisma/
+COPY prisma.config.ts ./
 
-# 安装依赖
-RUN npm ci --only=production
+# 安装所有依赖（构建阶段需要 devDependencies）
+RUN npm ci
 
 # 生成 Prisma Client
 RUN npx prisma generate
@@ -22,6 +23,9 @@ COPY . .
 
 # 构建应用
 RUN npm run build
+
+# 移除 devDependencies，减小镜像体积
+RUN npm prune --production
 
 # 暴露端口
 EXPOSE 8000

@@ -2,6 +2,7 @@
 // 连接到 NestJS 后端
 
 import { IDEChatMessage, IDEStage, User, UserRole } from './types';
+import { getSystemConfig } from './services/configService';
 
 // ============================================
 // 配置
@@ -346,6 +347,88 @@ export async function fetchUserAbilityOverview(userId: string) {
 }
 
 // ============================================
+// AI 对话同步 API
+// ============================================
+
+export async function syncAiConversation(dto: {
+  sessionId: string;
+  source: string;
+  courseId?: string;
+  messages: any[];
+  context?: any;
+}) {
+  const response = await fetch(`${getApiBaseUrl()}/api/ai-conversations/sync`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(dto),
+  });
+  return handleResponse<any>(response);
+}
+
+export async function fetchAiConversations(filters?: {
+  source?: string;
+  courseId?: string;
+}) {
+  const params = new URLSearchParams();
+  if (filters?.source) params.append('source', filters.source);
+  if (filters?.courseId) params.append('courseId', filters.courseId);
+
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/ai-conversations?${params}`,
+    { headers: getAuthHeaders() },
+  );
+  return handleResponse<any[]>(response);
+}
+
+// ============================================
+// 学习事件 API
+// ============================================
+
+export async function batchCreateLearningEvents(
+  events: Array<{
+    type: string;
+    courseId?: string;
+    data?: any;
+    occurredAt?: string;
+  }>,
+) {
+  const response = await fetch(
+    `${getApiBaseUrl()}/api/learning-events/batch`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ events }),
+    },
+  );
+  return handleResponse<any>(response);
+}
+
+// ============================================
+// 用户记忆 API
+// ============================================
+
+export async function fetchUserMemory() {
+  const response = await fetch(`${getApiBaseUrl()}/api/user-memory`, {
+    headers: getAuthHeaders(),
+  });
+  return handleResponse<any>(response);
+}
+
+export async function updateUserMemory(data: {
+  preferences?: any;
+  aiSummary?: any;
+  learningProfile?: any;
+  teachingProfile?: any;
+}) {
+  const response = await fetch(`${getApiBaseUrl()}/api/user-memory`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  return handleResponse<any>(response);
+}
+
+// ============================================
 // AI 聊天 API（保持原有实现）
 // ============================================
 
@@ -383,7 +466,7 @@ export async function requestIDETextChat(options: {
     },
     body: JSON.stringify({
       messages: qwenMessages,
-      model: options.model || 'qwen-plus',
+      model: options.model || getSystemConfig().qwen.model,
       temperature: 0.7,
       stream: false
     }),
@@ -403,6 +486,6 @@ export async function requestIDETextChat(options: {
 
   return {
     text,
-    model: data?.model || options.model || 'qwen-plus',
+    model: data?.model || options.model || getSystemConfig().qwen.model,
   };
 }

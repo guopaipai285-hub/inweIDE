@@ -10,6 +10,9 @@ import { ProgressModule } from './progress/progress.module';
 import { SubmissionsModule } from './submissions/submissions.module';
 import { IdeProgressModule } from './ide-progress/ide-progress.module';
 import { AbilityScoresModule } from './ability-scores/ability-scores.module';
+import { AiConversationsModule } from './ai-conversations/ai-conversations.module';
+import { UserMemoryModule } from './user-memory/user-memory.module';
+import { LearningEventsModule } from './learning-events/learning-events.module';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { AbilityScoresModule } from './ability-scores/ability-scores.module';
     SubmissionsModule,
     IdeProgressModule,
     AbilityScoresModule,
+    AiConversationsModule,
+    UserMemoryModule,
+    LearningEventsModule,
   ],
 })
 export class AppModule {}

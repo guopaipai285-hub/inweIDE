@@ -26,8 +26,7 @@ build/
 Thumbs.db
 
 # Prisma
-prisma/migrations/
-!prisma/migrations/.gitkeep
+# 注意：prisma/migrations/ 必须提交，部署时需要迁移文件来建表
 
 # 日志
 *.log

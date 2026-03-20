@@ -25,6 +25,8 @@ import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import { DEFAULT_CATEGORIES } from './utils/categoryMigration';
 import { shouldApplyRemoteIdeTelemetry } from './utils/ideTelemetry';
 import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
+import { initLearningEventService, destroyLearningEventService, trackEvent } from './services/learningEventService';
+import { flushAllDirty as flushAiConversations } from './services/aiConversationService';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
@@ -51,6 +53,25 @@ const App: React.FC = () => {
       migrateCourseData(migratedUser.id);
     }
   }, []);
+
+  // 学习事件追踪：用户登录后初始化
+  useEffect(() => {
+    if (!user) return;
+
+    initLearningEventService();
+    trackEvent('SESSION_START', { userId: user.id, role: user.role });
+
+    const handleBeforeUnload = () => {
+      trackEvent('SESSION_END', { userId: user.id });
+      flushAiConversations();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      destroyLearningEventService();
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
