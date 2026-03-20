@@ -1,39 +1,44 @@
 name: 定时自动合并分支到 main
 
 on:
-  # 每天凌晨2:30（北京时间）自动执行
   schedule:
-    # UTC 18:30 = 北京时间 02:30
+    # UTC 18:00 = 北京时间 02:00（合并 backend-update）
+    - cron: '0 18 * * *'
+    # UTC 18:30 = 北京时间 02:30（合并 codex/start-work）
     - cron: '30 18 * * *'
-  # 手动触发（紧急时可以手动点）
+  # 手动触发
   workflow_dispatch:
+    inputs:
+      branch:
+        description: '要合并的分支（留空则合并全部）'
+        required: false
+        default: ''
 
 jobs:
-  auto-merge:
+  merge-backend:
+    # 02:00 触发 或 手动触发
+    if: |
+      github.event.schedule == '0 18 * * *' ||
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.branch == 'backend-update' || github.event.inputs.branch == ''))
     runs-on: ubuntu-latest
-
     steps:
-      # 1. 拉取完整代码（需要完整历史才能合并）
       - name: 拉取代码
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # 2. 检查分支是否有新提交需要合并
-      - name: 检查是否有新提交
+      - name: 检查 backend-update 是否有新提交
         id: check
         run: |
-          git fetch origin codex/start-work 2>/dev/null || {
-            echo "⚠️ 分支 codex/start-work 不存在，跳过"
+          git fetch origin backend-update 2>/dev/null || {
+            echo "⚠️ 分支 backend-update 不存在，跳过"
             echo "skip=true" >> $GITHUB_OUTPUT
             exit 0
           }
-
-          # 检查 codex/start-work 是否有 main 没有的提交
-          AHEAD=$(git rev-list --count origin/main..origin/codex/start-work)
+          AHEAD=$(git rev-list --count origin/main..origin/backend-update)
           if [ "$AHEAD" = "0" ]; then
-            echo "⏭️ codex/start-work 没有新提交，跳过合并"
+            echo "⏭️ backend-update 没有新提交，跳过"
             echo "skip=true" >> $GITHUB_OUTPUT
           else
             echo "✅ 检测到 $AHEAD 个新提交，准备合并"
@@ -41,15 +46,86 @@ jobs:
             echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
           fi
 
-      # 3. 执行合并
+      - name: 合并 backend-update 到 main
+        if: steps.check.outputs.skip != 'true'
+        id: merge
+        run: |
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git checkout main
+          git merge origin/backend-update --no-edit -m "auto-merge: 合并 backend-update 的 ${{ steps.check.outputs.ahead }} 个提交到 main" 2>&1 && {
+            echo "merge_ok=true" >> $GITHUB_OUTPUT
+            echo "✅ 合并成功"
+          } || {
+            echo "merge_ok=false" >> $GITHUB_OUTPUT
+            echo "❌ 合并失败（可能存在冲突）"
+            git merge --abort
+          }
+
+      - name: 推送到 main
+        if: steps.check.outputs.skip != 'true' && steps.merge.outputs.merge_ok == 'true'
+        run: |
+          git push origin main
+          echo "✅ 已推送到 main"
+
+      - name: 合并冲突通知
+        if: steps.check.outputs.skip != 'true' && steps.merge.outputs.merge_ok == 'false'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              labels: '合并冲突', state: 'open'
+            });
+            if (issues.data.length > 0) return;
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: '⚠️ 自动合并失败：backend-update 与 main 存在冲突',
+              body: `自动合并在 ${new Date().toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'})} 执行失败。\n\n请手动解决 backend-update 与 main 的冲突后关闭此 Issue。`,
+              labels: ['合并冲突']
+            });
+
+  merge-frontend:
+    # 02:30 触发 或 手动触发；等 backend 先完成
+    needs: [merge-backend]
+    if: |
+      always() &&
+      (github.event.schedule == '30 18 * * *' ||
+       (github.event_name == 'workflow_dispatch' && (github.event.inputs.branch == 'codex/start-work' || github.event.inputs.branch == '')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 检查 codex/start-work 是否有新提交
+        id: check
+        run: |
+          git fetch origin codex/start-work 2>/dev/null || {
+            echo "⚠️ 分支 codex/start-work 不存在，跳过"
+            echo "skip=true" >> $GITHUB_OUTPUT
+            exit 0
+          }
+          AHEAD=$(git rev-list --count origin/main..origin/codex/start-work)
+          if [ "$AHEAD" = "0" ]; then
+            echo "⏭️ codex/start-work 没有新提交，跳过"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "✅ 检测到 $AHEAD 个新提交，准备合并"
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
+          fi
+
       - name: 合并 codex/start-work 到 main
         if: steps.check.outputs.skip != 'true'
         id: merge
         run: |
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
-
           git checkout main
+          git pull origin main
           git merge origin/codex/start-work --no-edit -m "auto-merge: 合并 codex/start-work 的 ${{ steps.check.outputs.ahead }} 个提交到 main" 2>&1 && {
             echo "merge_ok=true" >> $GITHUB_OUTPUT
             echo "✅ 合并成功"
@@ -59,34 +135,25 @@ jobs:
             git merge --abort
           }
 
-      # 4. 推送合并结果
       - name: 推送到 main
         if: steps.check.outputs.skip != 'true' && steps.merge.outputs.merge_ok == 'true'
         run: |
           git push origin main
           echo "✅ 已推送到 main，等待部署 Action 接管"
 
-      # 5. 合并失败时创建 Issue 通知
       - name: 合并冲突通知
         if: steps.check.outputs.skip != 'true' && steps.merge.outputs.merge_ok == 'false'
         uses: actions/github-script@v7
         with:
           script: |
-            // 先检查是否已有未关闭的冲突 Issue，避免重复创建
             const issues = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              labels: '合并冲突',
-              state: 'open'
+              owner: context.repo.owner, repo: context.repo.repo,
+              labels: '合并冲突', state: 'open'
             });
-            if (issues.data.length > 0) {
-              console.log('已存在未关闭的冲突 Issue，跳过创建');
-              return;
-            }
+            if (issues.data.length > 0) return;
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+              owner: context.repo.owner, repo: context.repo.repo,
               title: '⚠️ 自动合并失败：codex/start-work 与 main 存在冲突',
-              body: `自动合并在 ${new Date().toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'})} 执行失败。\n\n**原因：** codex/start-work 分支与 main 分支存在代码冲突，无法自动合并。\n\n**需要手动处理：**\n1. 本地拉取两个分支\n2. 解决冲突后手动合并\n3. 关闭此 Issue`,
+              body: `自动合并在 ${new Date().toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'})} 执行失败。\n\n请手动解决 codex/start-work 与 main 的冲突后关闭此 Issue。`,
               labels: ['合并冲突']
             });
