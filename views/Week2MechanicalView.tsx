@@ -1334,7 +1334,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+                  title="导出本地数据"
           >
             导出本地数据
           </button>

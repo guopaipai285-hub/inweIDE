@@ -523,7 +523,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
               <details className="mt-3 rounded-2xl bg-slate-50 border border-slate-200 p-3">
                 <summary className="cursor-pointer select-none text-xs font-black text-slate-800">
-                  课本对照 & 课程标准（只标重点）
+                  课本对照与课程标准
                 </summary>
                 <div className="mt-2 text-[12px] text-slate-700 leading-relaxed space-y-2">
                   <div className="rounded-lg bg-white border border-slate-200 p-2">
@@ -584,7 +584,7 @@ export const Week4PitchCompetitionView: React.FC<{
         {isLessonUnlocked(3) ? (
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">申报书草稿（最小可用模板）</div>
+              <div className="font-black text-slate-900">申报书草稿模板</div>
               <div className="mt-2 text-sm text-slate-700 leading-relaxed">
                 你不需要一次写完“完美申报书”。先写一个能让别人看懂的版本，再逐步润色。
               </div>
@@ -636,7 +636,7 @@ export const Week4PitchCompetitionView: React.FC<{
         {isLessonUnlocked(4) ? (
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">3 分钟 Pitch（最小可用脚本）</div>
+              <div className="font-black text-slate-900">3 分钟 Pitch 参考脚本</div>
               <div className="mt-2 grid md:grid-cols-3 gap-3 text-sm">
                 {[
                   { t: '0:00-0:20 我们是谁', d: '战队名 + 一句话使命' },
@@ -699,7 +699,7 @@ export const Week4PitchCompetitionView: React.FC<{
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>

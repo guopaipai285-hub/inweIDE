@@ -69,11 +69,291 @@ const shuffle = <T,>(arr: T[]) => {
   return a;
 };
 
+const HEXAPOD_WEEK_META: Record<
+  WeekNumber,
+  {
+    eyebrow: string;
+    title: string;
+    summary: string;
+    badge: string;
+    badgeClass: string;
+    gradient: string;
+    keywords: string[];
+  }
+> = {
+  1: {
+    eyebrow: '认知启蒙',
+    title: '未来工程师启航',
+    summary: '先建立仿生机器人认知，打破“高科技很遥远”的距离感，进入造物心流。',
+    badge: '职业唤醒',
+    badgeClass: 'bg-blue-50 text-blue-700',
+    gradient: 'from-sky-500 via-cyan-500 to-blue-600',
+    keywords: ['仿生机器人', '职业认知', '工程启蒙'],
+  },
+  2: {
+    eyebrow: '机械结构解析',
+    title: '从腿部到整机',
+    summary: '拆分六足机器人核心结构，理解关节、舵机、自由度和整机映射关系。',
+    badge: '结构工程',
+    badgeClass: 'bg-cyan-50 text-cyan-700',
+    gradient: 'from-cyan-500 via-sky-500 to-blue-500',
+    keywords: ['18自由度', '舵机映射', '拆解复原'],
+  },
+  3: {
+    eyebrow: '赛博美学与 AI 协作',
+    title: '让功能长出美感',
+    summary: '把结构理解带入外观设计，用 AI 协作完成赛博风格的造型探索与表达。',
+    badge: 'AI 协作',
+    badgeClass: 'bg-violet-50 text-violet-700',
+    gradient: 'from-indigo-500 via-violet-500 to-fuchsia-500',
+    keywords: ['情绪板', '提示词', '视觉方案'],
+  },
+  4: {
+    eyebrow: '开题汇报与竞赛对接',
+    title: '把项目讲清楚',
+    summary: '对标赛事标准整理方案、证据与表达，形成可展示、可答辩的项目故事。',
+    badge: '成果发布',
+    badgeClass: 'bg-amber-50 text-amber-700',
+    gradient: 'from-amber-400 via-orange-400 to-rose-500',
+    keywords: ['申报书', 'Pitch', '竞赛表达'],
+  },
+};
+
 type LivePreviewState =
   | { type: 'movement'; position: { x: number; y: number } }
   | { type: 'color'; bgColor: string }
   | { type: 'size'; fontSize: number }
   | { type: 'pixel'; pixelSize: number };
+
+const HexapodOverviewLanding: React.FC<{
+  projectTitle: string;
+  overallProgress: number;
+  weeks: Array<{
+    week: WeekNumber;
+    unlocked: boolean;
+    completed: boolean;
+    completedLessons: number;
+    totalLessons: number;
+  }>;
+  onOpenWeek: (week: WeekNumber) => void;
+  onViewLearningPath: () => void;
+}> = ({ projectTitle, overallProgress, weeks, onOpenWeek, onViewLearningPath }) => {
+  const [isOverviewOpen, setIsOverviewOpen] = useState(true);
+
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm md:p-8">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(56,189,248,0.16),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(14,165,233,0.10),_transparent_35%)]" />
+        <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
+          <div className="space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-sm font-black text-sky-700">
+              <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+              当前挑战：六足机器人实战营
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-4xl font-black leading-tight text-slate-900 md:text-5xl">
+                仿生机器人
+                <br />
+                <span className="bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green bg-clip-text text-transparent">
+                  + 工程实战
+                </span>
+              </h1>
+              <p className="max-w-xl text-base leading-relaxed text-slate-600">
+                这是一条从认知启蒙到竞赛表达的四周学习路线。我们会先看懂机器人为什么“像生物”，再拆结构、做审美、
+                用 AI 协作，最后把项目整理成可以展示和答辩的成果。
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-3 text-sm">
+              <span className="rounded-full bg-slate-100 px-3 py-1 font-black text-slate-700">4 周 / 16 课时</span>
+              <span className="rounded-full bg-blue-50 px-3 py-1 font-black text-blue-700">仿生启蒙</span>
+              <span className="rounded-full bg-cyan-50 px-3 py-1 font-black text-cyan-700">结构工程</span>
+              <span className="rounded-full bg-violet-50 px-3 py-1 font-black text-violet-700">AI 协作</span>
+              <span className="rounded-full bg-amber-50 px-3 py-1 font-black text-amber-700">竞赛表达</span>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <button
+                type="button"
+                onClick={onViewLearningPath}
+                className="inline-flex items-center gap-2 rounded-2xl border border-slate-900 bg-slate-900 px-6 py-3 text-sm font-black text-white shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all hover:-translate-y-0.5 hover:brightness-105"
+              >
+                <span className="material-symbols-outlined text-[18px]">timeline</span>
+                查看四周路线
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenWeek(1)}
+                className="inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-6 py-3 text-sm font-black text-primary transition-colors hover:bg-primary/10"
+              >
+                <span className="material-symbols-outlined text-[18px]">play_arrow</span>
+                进入 Week 1
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
+              <div className="text-xs font-black text-slate-500">总进度</div>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green transition-all"
+                  style={{ width: `${overallProgress}%` }}
+                />
+              </div>
+              <div className="text-sm font-black text-slate-900">{overallProgress}%</div>
+            </div>
+          </div>
+
+          <div className="relative">
+            <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 p-3 shadow-[0_20px_50px_rgba(15,23,42,0.18)]">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
+                <img src={hexapodCaseImage} alt={`${projectTitle} 总览视觉`} className="h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+                <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-slate-900">
+                  六足机器人项目总览
+                </div>
+                <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-cyan-400/90 px-3 py-1 text-xs font-black text-slate-950">仿生结构</span>
+                  <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-black text-slate-950">工程拆解</span>
+                  <span className="rounded-full bg-amber-300/90 px-3 py-1 text-xs font-black text-slate-950">竞赛表达</span>
+                </div>
+              </div>
+            </div>
+            <div className="absolute -bottom-4 -left-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">学习路径</div>
+              <div className="mt-1 text-sm font-black text-slate-900">认知启蒙 → 结构工程 → AI 协作 → 成果发布</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
+        <button
+          type="button"
+          onClick={() => setIsOverviewOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between px-6 py-5 text-left transition-colors hover:bg-slate-50"
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white">
+              <span className="material-symbols-outlined text-[24px]">menu_book</span>
+            </div>
+            <div>
+              <h2 className="text-xl font-black text-slate-900">课程综述与学习地图</h2>
+              <p className="mt-1 text-sm font-medium text-slate-500">4 周路线 · 工程认知 · 仿生结构 · AI 协作 · 竞赛表达</p>
+            </div>
+          </div>
+          <div className={`flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 transition-all ${isOverviewOpen ? 'rotate-180 text-primary' : 'text-slate-400'}`}>
+            <span className="material-symbols-outlined text-[22px]">expand_more</span>
+          </div>
+        </button>
+
+        <div className={`overflow-hidden transition-all duration-500 ${isOverviewOpen ? 'max-h-[1600px] opacity-100' : 'max-h-0 opacity-0'}`}>
+          <div className="grid gap-5 border-t border-slate-100 bg-slate-50/80 p-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                <span className="material-symbols-outlined text-[18px] text-primary">info</span>
+                课程基本信息
+              </div>
+              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600">
+                <p><span className="font-black text-slate-900">课程时长：</span>4 周 16 课时（每课时 45 分钟）</p>
+                <p><span className="font-black text-slate-900">核心主题：</span>六足机器人认知、结构、外观与竞赛表达</p>
+                <p><span className="font-black text-slate-900">学习方式：</span>看案例、做拆解、搭逻辑、用 AI、做展示</p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                <span className="material-symbols-outlined text-[18px] text-cyan-600">hub</span>
+                能力主线
+              </div>
+              <div className="mt-4 space-y-3 text-sm text-slate-600">
+                <p><span className="font-black text-slate-900">认知能力：</span>看懂仿生机器人与真实生物的相似和差异。</p>
+                <p><span className="font-black text-slate-900">工程能力：</span>理解舵机、自由度、结构拆解与映射关系。</p>
+                <p><span className="font-black text-slate-900">表达能力：</span>把方案整理成可评审、可汇报的成果。</p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                <span className="material-symbols-outlined text-[18px] text-amber-600">workspace_premium</span>
+                阶段成果
+              </div>
+              <div className="mt-4 space-y-3 text-sm text-slate-600">
+                <p><span className="font-black text-slate-900">Week 1：</span>形成认知记录与团队初始工程视角。</p>
+                <p><span className="font-black text-slate-900">Week 2：</span>完成结构拆解、通道映射与 SOP 记录。</p>
+                <p><span className="font-black text-slate-900">Week 3-4：</span>生成外观方案、申报书与 Pitch 表达。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="hexapod-learning-roadmap" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">学习路线</div>
+            <h2 className="mt-1 text-2xl font-black text-slate-900">学习瀑布流入口</h2>
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {weeks.map(({ week, unlocked, completed, completedLessons, totalLessons }) => {
+            const meta = HEXAPOD_WEEK_META[week];
+            return (
+              <button
+                key={week}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => unlocked && onOpenWeek(week)}
+                className={`group overflow-hidden rounded-[1.75rem] border text-left transition-all ${
+                  unlocked
+                    ? 'border-slate-200 bg-white shadow-sm hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(15,23,42,0.12)]'
+                    : 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-70'
+                }`}
+              >
+                <div className={`h-2 bg-gradient-to-r ${meta.gradient}`} />
+                <div className="p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Week {week}</div>
+                      <div className="mt-2 text-xl font-black text-slate-900">{meta.title}</div>
+                      <div className="mt-1 text-sm font-bold text-slate-500">{meta.eyebrow}</div>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-black ${meta.badgeClass}`}>
+                      {completed ? '已完成' : meta.badge}
+                    </span>
+                  </div>
+
+                  <p className="mt-4 text-sm leading-relaxed text-slate-600">{meta.summary}</p>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {meta.keywords.map((keyword) => (
+                      <span key={keyword} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">
+                        {keyword}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                    <div className="text-sm font-black text-slate-900">
+                      已完成 {completedLessons}/{totalLessons} 课时
+                    </div>
+                    <div className="flex items-center gap-2 text-sm font-black text-primary">
+                      <span>{unlocked ? '进入本周' : '完成上一周后解锁'}</span>
+                      <span className="material-symbols-outlined text-[18px]">
+                        {completed ? 'verified' : unlocked ? 'arrow_forward' : 'lock'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+};
 
 // 实时代码预览组件
 const LiveCodePreview: React.FC<{
@@ -582,6 +862,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const [teamLogo, setTeamLogo] = useLocalStorageState<string | null>(`futureide_${project.id}_team_logo_v1`, null);
   const [bionicTraits, setBionicTraits] = useLocalStorageState<string[]>(`futureide_${project.id}_w1l1_bionic_traits_v1`, []);
   const [activeWeek, setActiveWeek] = useState<WeekNumber>(1);
+  const [showOverview, setShowOverview] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [toolTourState, setToolTourState] = useState({
@@ -606,7 +887,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [activeWeek]);
+  }, [activeWeek, showOverview]);
 
   // Migration: remove old "(干扰项)" suffix if present
   useEffect(() => {
@@ -938,6 +1219,22 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     ],
   };
   const activeTimelineTheme = activeWeek === 1 ? 'blue' : activeWeek === 2 ? 'cyan' : activeWeek === 3 ? 'purple' : 'amber';
+  const openWeek = (week: WeekNumber) => {
+    setActiveWeek(week);
+    setShowOverview(false);
+  };
+  const openOverview = () => setShowOverview(true);
+  const handleScrollToLearningPath = () => {
+    if (typeof document === 'undefined') return;
+    document.getElementById('hexapod-learning-roadmap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const overviewWeeks = ([1, 2, 3, 4] as WeekNumber[]).map((week) => ({
+    week,
+    unlocked: isWeekUnlocked(week),
+    completed: isWeekCompleted(week),
+    completedLessons: weekLessonCount(week),
+    totalLessons: lessonsPerWeek(week),
+  }));
 
   const LockedLessonCard: React.FC<{ week: WeekNumber; lesson: LessonNumber }> = ({ week, lesson }) => (
     <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
@@ -979,16 +1276,28 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         </div>
 
         <div className="flex items-center gap-4">
+           {!showOverview && (
+             <button
+               type="button"
+               onClick={openOverview}
+               className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-700 transition-colors hover:bg-slate-50 sm:inline-flex sm:items-center sm:gap-1.5"
+             >
+               <span className="material-symbols-outlined text-[16px]">grid_view</span>
+               返回总览
+             </button>
+           )}
            <div className="text-right hidden sm:block">
                <div className="text-xs text-gray-400 font-bold">当前阶段</div>
                <div className="text-sm font-black text-blue-900">
-                 {activeWeek === 1
-                   ? 'W1. 认知启蒙'
-                   : activeWeek === 2
-                     ? 'W2. 机械结构解析'
-                     : activeWeek === 3
-                     ? 'W3. 赛博美学与AI协作'
-                     : 'W4. 开题汇报与竞赛对接'}
+                 {showOverview
+                   ? '课程总览'
+                   : activeWeek === 1
+                     ? 'W1. 认知启蒙'
+                     : activeWeek === 2
+                       ? 'W2. 机械结构解析'
+                       : activeWeek === 3
+                         ? 'W3. 赛博美学与AI协作'
+                         : 'W4. 开题汇报与竞赛对接'}
                </div>
            </div>
            <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -1002,14 +1311,35 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
       {/* Main Content Area */}
       <div className="max-w-6xl mx-auto p-4 md:p-8 flex gap-8 relative">
-        <LessonTimelineNav
-          weekLabel={`W${activeWeek}`}
-          lessons={lessonTimelineByWeek[activeWeek]}
-          theme={activeTimelineTheme}
-        />
+        {!showOverview && (
+          <LessonTimelineNav
+            weekLabel={`W${activeWeek}`}
+            lessons={lessonTimelineByWeek[activeWeek]}
+            theme={activeTimelineTheme}
+          />
+        )}
 
         {/* Content Feed */}
         <div className="flex-1 flex flex-col gap-5 pb-8">
+          {showOverview ? (
+            <>
+              <HexapodOverviewLanding
+                projectTitle={project.title}
+                overallProgress={overallProgress}
+                weeks={overviewWeeks}
+                onOpenWeek={openWeek}
+                onViewLearningPath={handleScrollToLearningPath}
+              />
+
+              {!scoreLoading && abilityScore && (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <AbilityScoreCard score={abilityScore} courseName={project.title} />
+                  <AbilityScoreRadar score={abilityScore} />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
           {/* Week Selector */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
             <div className="flex items-center justify-between gap-3 mb-3">
@@ -1017,7 +1347,17 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 <span className="material-symbols-outlined text-[20px] text-primary">timeline</span>
                 选择周任务（完成前置才点亮）
               </div>
-              <div className="text-xs font-bold text-slate-400">总进度：{overallProgress}%</div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openOverview}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 transition-colors hover:bg-slate-200"
+                >
+                  <span className="material-symbols-outlined text-[16px]">grid_view</span>
+                  总览
+                </button>
+                <div className="text-xs font-bold text-slate-400">总进度：{overallProgress}%</div>
+              </div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {([1, 2, 3, 4] as WeekNumber[]).map((w) => {
@@ -1028,7 +1368,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     key={w}
                     type="button"
                     disabled={!unlocked}
-                    onClick={() => unlocked && setActiveWeek(w)}
+                    onClick={() => unlocked && openWeek(w)}
                     className={`rounded-2xl border p-4 text-left transition-colors ${
                       activeWeek === w
                         ? 'bg-primary/5 border-primary/20'
@@ -1861,7 +2201,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </div>
                 <button
                   type="button"
-                  onClick={() => (isWeekUnlocked(2) ? setActiveWeek(2) : null)}
+                  onClick={() => (isWeekUnlocked(2) ? openWeek(2) : null)}
                   className={`rounded-xl px-4 py-3 text-xs font-black flex items-center gap-2 border ${
                     isWeekUnlocked(2)
                       ? 'bg-white text-slate-900 border-white hover:brightness-95 active:brightness-90'
@@ -1877,12 +2217,12 @@ pixel.size = ${toolTourState.pixelSize};`}
               </div>
             </div>
             {import.meta.env.DEV && (
-              <div className="mt-6 flex justify-center">
+            <div className="mt-6 flex justify-center">
                 <button
                   type="button"
                   onClick={onExportLocalData}
                   className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-                  title="导出本地数据（仅开发环境）"
+                  title="导出本地数据"
                 >
                   导出本地数据
                 </button>
@@ -1898,9 +2238,9 @@ pixel.size = ${toolTourState.pixelSize};`}
             }>
               <Week2MechanicalView
                 storageKeyPrefix={`futureide_${project.id}_w2_v1`}
-                onBackToWeek1={() => setActiveWeek(1)}
+                onBackToWeek1={() => openWeek(1)}
                 onOpenIDE={() => setView('ide')}
-                onGoToWeek3={() => (isWeekUnlocked(3) ? setActiveWeek(3) : null)}
+                onGoToWeek3={() => (isWeekUnlocked(3) ? openWeek(3) : null)}
                 onExportLocalData={onExportLocalData}
                 week3Unlocked={isWeekUnlocked(3)}
                 lessonsCompleted={getWeekLessons(2)}
@@ -1922,9 +2262,9 @@ pixel.size = ${toolTourState.pixelSize};`}
             }>
               <Week3AestheticsAIView
                 storageKeyPrefix={`futureide_${project.id}_w3_v1`}
-                onBackToWeek2={() => setActiveWeek(2)}
+                onBackToWeek2={() => openWeek(2)}
                 onOpenIDE={() => setView('ide')}
-                onGoToWeek4={() => (isWeekUnlocked(4) ? setActiveWeek(4) : null)}
+                onGoToWeek4={() => (isWeekUnlocked(4) ? openWeek(4) : null)}
                 onExportLocalData={onExportLocalData}
                 week4Unlocked={isWeekUnlocked(4)}
                 lessonsCompleted={getWeekLessons(3)}
@@ -1946,7 +2286,7 @@ pixel.size = ${toolTourState.pixelSize};`}
             }>
               <Week4PitchCompetitionView
                 storageKeyPrefix={`futureide_${project.id}_w4_v1`}
-                onBackToWeek3={() => setActiveWeek(3)}
+                onBackToWeek3={() => openWeek(3)}
                 onOpenIDE={() => setView('ide')}
                 onExportLocalData={onExportLocalData}
                 lessonsCompleted={getWeekLessons(4)}
@@ -1981,6 +2321,8 @@ pixel.size = ${toolTourState.pixelSize};`}
                 你可以先完成前置周任务：每周 4 课时，完成后会在仪表盘点亮对应徽章。
               </div>
             </motion.div>
+          )}
+            </>
           )}
         </div>
       </div>

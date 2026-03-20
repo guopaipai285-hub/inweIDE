@@ -357,7 +357,7 @@ const PromptSpellLab: React.FC<{
           </pre>
           <details className="mt-3 rounded-xl bg-white/5 border border-white/10 p-3">
             <summary className="cursor-pointer select-none text-xs font-black text-white/80">
-              课本对照 & 课程标准（只标重点）
+              课本对照与课程标准
             </summary>
             <div className="mt-2 text-[12px] leading-relaxed text-white/85 space-y-2">
               <div className="rounded-lg bg-black/25 border border-white/10 p-2">
@@ -595,7 +595,7 @@ const ColorLab: React.FC<{
             VIS 就像“校服/队服”：大家一眼就知道你是谁。最简单的一步就是选一个 <span className="font-black">主色</span>，并在所有页面/海报/作品里重复使用。
           </div>
           <details className="mt-3 rounded-xl bg-white border border-slate-200 p-3">
-            <summary className="cursor-pointer select-none text-xs font-black text-slate-800">课本对照 & 课程标准（只标重点）</summary>
+            <summary className="cursor-pointer select-none text-xs font-black text-slate-800">课本对照与课程标准</summary>
             <div className="mt-2 text-[12px] text-slate-700 leading-relaxed space-y-2">
               <div className="rounded-lg bg-slate-50 border border-slate-200 p-2">
                 <div className="text-[11px] font-black text-slate-500 mb-1">课本对照（常见说法）</div>
@@ -917,7 +917,7 @@ export const Week3AestheticsAIView: React.FC<{
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>
