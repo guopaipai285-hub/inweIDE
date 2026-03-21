@@ -13,13 +13,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. 拉取代码
       - name: 拉取代码
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      # 2. 检查是否需要部署
       - name: 检查是否需要部署
         id: check
         run: |
@@ -32,15 +30,27 @@ jobs:
               echo "⏭️ 最近24小时无新提交，跳过部署"
             else
               echo "skip=false" >> $GITHUB_OUTPUT
-              echo "✅ 检测到新提交，开始部署"
             fi
           else
             echo "skip=false" >> $GITHUB_OUTPUT
-            echo "✅ 手动/推送触发，开始部署"
           fi
 
-      # 3. 同步代码到服务器
-      - name: 同步代码到服务器
+      # 打包源码（排除 node_modules/.git/dist 等大文件）
+      - name: 打包源码
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          tar -czf /tmp/deploy.tar.gz \
+            --exclude='node_modules' \
+            --exclude='dist' \
+            --exclude='backend/node_modules' \
+            --exclude='backend/dist' \
+            --exclude='.git' \
+            --exclude='.playwright-mcp' \
+            .
+          echo "📦 包大小: $(du -h /tmp/deploy.tar.gz | cut -f1)"
+
+      # 上传压缩包到服务器
+      - name: 上传到服务器
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/scp-action@v1
         with:
@@ -48,13 +58,12 @@ jobs:
           username: ${{ secrets.TENGXUNCLOUD_USER }}
           key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          source: ".,!node_modules,!dist,!backend/node_modules,!backend/dist,!.git"
-          target: "/var/www/futureide-docker/"
-          rm: true
-          strip_components: 0
+          source: "/tmp/deploy.tar.gz"
+          target: "/tmp/"
+          strip_components: 1
 
-      # 4. Docker 构建并重启
-      - name: Docker 构建并重启
+      # SSH 解压 + Docker 重建
+      - name: 部署并重启
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
         with:
@@ -64,25 +73,32 @@ jobs:
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
           command_timeout: 10m
           script: |
+            echo "📂 解压代码..."
+            mkdir -p /var/www/futureide-docker
             cd /var/www/futureide-docker
-            echo "📦 开始 Docker 构建..."
+            tar -xzf /tmp/deploy.tar.gz
+            rm -f /tmp/deploy.tar.gz
+
+            echo "📦 Docker 构建并重启..."
             docker compose up -d --build 2>&1
+
             echo "⏳ 等待服务启动..."
             sleep 10
-            echo "🔍 检查容器状态："
+
+            echo "🔍 容器状态："
             docker ps --format 'table {{.Names}}\t{{.Status}}'
-            # 健康检查
+
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80 2>/dev/null || echo "000")
             if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "301" ]; then
-              echo "✅ 部署成功！前端运行正常 (HTTP $HTTP_CODE)"
+              echo "✅ 部署成功！(HTTP $HTTP_CODE)"
             else
-              echo "⚠️ 前端返回 HTTP $HTTP_CODE"
+              echo "⚠️ 前端 HTTP $HTTP_CODE"
             fi
-            # 检查后端
+
             BACKEND=$(docker exec futureide-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api 2>/dev/null || echo "000")
             if [ "$BACKEND" = "404" ] || [ "$BACKEND" = "200" ]; then
-              echo "✅ 后端 API 运行正常 (HTTP $BACKEND)"
+              echo "✅ 后端 API 正常 (HTTP $BACKEND)"
             else
-              echo "⚠️ 后端返回 HTTP $BACKEND，查看日志："
+              echo "⚠️ 后端 HTTP $BACKEND"
               docker logs futureide-backend --tail 10
             fi
