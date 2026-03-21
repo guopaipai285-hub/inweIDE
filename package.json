@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "build:solo-theory-css": "tailwindcss -c tailwind.solo.config.cjs -i ./styles/solo-theory.css -o ./public/solo-theory.css --minify",
+    "predev": "npm run build:solo-theory-css",
+    "prebuild": "npm run build:solo-theory-css",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
@@ -18,12 +21,17 @@
     "three": "^0.182.0"
   },
   "devDependencies": {
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.11",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.0",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8",
     "sharp": "^0.34.5",
     "svgo": "^4.0.1",
+    "tailwindcss": "^3.4.17",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vite-plugin-image-optimizer": "^2.0.3"
