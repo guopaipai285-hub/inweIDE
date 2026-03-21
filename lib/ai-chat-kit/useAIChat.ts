@@ -60,7 +60,9 @@ const DEFAULT_BACKEND = 'http://localhost:8000';
 
 function getBackendUrl(): string {
   try {
-    return (import.meta.env.VITE_API_URL as string | undefined) ?? DEFAULT_BACKEND;
+    if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+    if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
+    return DEFAULT_BACKEND;
   } catch {
     return DEFAULT_BACKEND;
   }
