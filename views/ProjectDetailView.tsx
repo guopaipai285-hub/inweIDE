@@ -20,6 +20,7 @@ import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { LessonTimelineNav } from '../components/LessonTimelineNav';
 import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
+import { StudentAIAssistantDock, StudentAIAssistantProvider } from '../components/StudentAIAssistant';
 import type { SyncStatus } from '../components/SyncStatusBadge';
 import {
   fetchProjectProgress,
@@ -1360,9 +1361,10 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           />
         )}
 
+        <StudentAIAssistantProvider enabled={!showOverview}>
         <div className={`hexapod-learning-stage flex min-w-0 flex-1 ${showOverview ? '' : 'items-start gap-8'}`}>
         {/* Content Feed */}
-        <div className={`hexapod-learning-feed min-w-0 flex-1 flex flex-col gap-5 pb-8 ${showOverview ? 'hexapod-learning-feed--overview' : ''}`}>
+        <div className={`hexapod-learning-feed min-w-0 shrink-0 flex flex-col gap-5 pb-8 ${showOverview ? 'hexapod-learning-feed--overview' : ''}`}>
           {showOverview ? (
             <>
               <HexapodOverviewLanding
@@ -2361,7 +2363,9 @@ pixel.size = ${toolTourState.pixelSize};`}
             </>
           )}
         </div>
+        {!showOverview && <StudentAIAssistantDock />}
         </div>
+        </StudentAIAssistantProvider>
       </div>
       </div>
 
