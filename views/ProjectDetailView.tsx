@@ -20,7 +20,6 @@ import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { LessonTimelineNav } from '../components/LessonTimelineNav';
 import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
-import { StudentAIAssistantDock, StudentAIAssistantDockSpacer, StudentAIAssistantProvider } from '../components/StudentAIAssistant';
 import type { SyncStatus } from '../components/SyncStatusBadge';
 import {
   fetchProjectProgress,
@@ -140,75 +139,79 @@ const HexapodOverviewLanding: React.FC<{
   onOpenWeek: (week: WeekNumber) => void;
   onViewLearningPath: () => void;
 }> = ({ projectTitle, overallProgress, weeks, onOpenWeek, onViewLearningPath }) => {
-  const [isOverviewOpen, setIsOverviewOpen] = useState(true);
+  const [isOverviewOpen, setIsOverviewOpen] = useState(false);
 
   return (
     <>
       <section className="relative overflow-hidden rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm md:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(56,189,248,0.16),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(14,165,233,0.10),_transparent_35%)]" />
-        <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-sm font-black text-sky-700">
-              <span className="material-symbols-outlined text-[18px]">smart_toy</span>
-              当前挑战：六足机器人实战营
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="text-4xl font-black leading-tight text-slate-900 md:text-5xl">
-                仿生机器人
-                <br />
-                <span className="bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green bg-clip-text text-transparent">
-                  + 工程实战
-                </span>
-              </h1>
-              <p className="max-w-xl text-base leading-relaxed text-slate-600">
-                这是一条从认知启蒙到竞赛表达的四周学习路线。我们会先看懂机器人为什么“像生物”，再拆结构、做审美、
-                用 AI 协作，最后把项目整理成可以展示和答辩的成果。
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3 text-sm">
-              <span className="rounded-full bg-slate-100 px-3 py-1 font-black text-slate-700">4 周 / 16 课时</span>
-              <span className="rounded-full bg-blue-50 px-3 py-1 font-black text-blue-700">仿生启蒙</span>
-              <span className="rounded-full bg-cyan-50 px-3 py-1 font-black text-cyan-700">结构工程</span>
-              <span className="rounded-full bg-violet-50 px-3 py-1 font-black text-violet-700">AI 协作</span>
-              <span className="rounded-full bg-amber-50 px-3 py-1 font-black text-amber-700">竞赛表达</span>
-            </div>
-
-            <div className="flex flex-wrap gap-4">
-              <button
-                type="button"
-                onClick={onViewLearningPath}
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-900 bg-slate-900 px-6 py-3 text-sm font-black text-white shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all hover:-translate-y-0.5 hover:brightness-105"
-              >
-                <span className="material-symbols-outlined text-[18px]">timeline</span>
-                查看四周路线
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenWeek(1)}
-                className="inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-6 py-3 text-sm font-black text-primary transition-colors hover:bg-primary/10"
-              >
-                <span className="material-symbols-outlined text-[18px]">play_arrow</span>
-                进入 Week 1
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-              <div className="text-xs font-black text-slate-500">总进度</div>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green transition-all"
-                  style={{ width: `${overallProgress}%` }}
-                />
+        <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center">
+          <div className="flex h-[500px] flex-col justify-center">
+            <div className="space-y-8">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-sm font-black text-sky-700">
+                <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+                当前挑战：六足机器人实战营
               </div>
-              <div className="text-sm font-black text-slate-900">{overallProgress}%</div>
+
+              <div className="space-y-5">
+                <h1 className="text-4xl font-black leading-[1.3] text-slate-900 md:text-5xl md:leading-[1.35]">
+                  仿生机器人
+                  <br />
+                  <span className="bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green bg-clip-text text-transparent">
+                    + 工程实战
+                  </span>
+                </h1>
+                <p className="max-w-xl text-base leading-relaxed text-slate-600">
+                  这是一条从认知启蒙到竞赛表达的四周学习路线。我们会先看懂机器人为什么“像生物”，再拆结构、做审美、
+                  用 AI 协作，最后把项目整理成可以展示和答辩的成果。
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-6 pt-8">
+              <div className="flex flex-wrap gap-3 text-sm">
+                <span className="rounded-full bg-slate-100 px-3 py-1 font-black text-slate-700">4 周 / 16 课时</span>
+                <span className="rounded-full bg-blue-50 px-3 py-1 font-black text-blue-700">仿生启蒙</span>
+                <span className="rounded-full bg-cyan-50 px-3 py-1 font-black text-cyan-700">结构工程</span>
+                <span className="rounded-full bg-violet-50 px-3 py-1 font-black text-violet-700">AI 协作</span>
+                <span className="rounded-full bg-amber-50 px-3 py-1 font-black text-amber-700">竞赛表达</span>
+              </div>
+
+              <div className="flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  onClick={onViewLearningPath}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-900 bg-slate-900 px-6 py-3 text-sm font-black text-white shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all hover:-translate-y-0.5 hover:brightness-105"
+                >
+                  <span className="material-symbols-outlined text-[18px]">timeline</span>
+                  查看四周路线
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenWeek(1)}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-6 py-3 text-sm font-black text-primary transition-colors hover:bg-primary/10"
+                >
+                  <span className="material-symbols-outlined text-[18px]">play_arrow</span>
+                  进入 Week 1
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
+                <div className="text-xs font-black text-slate-500">总进度</div>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green transition-all"
+                    style={{ width: `${overallProgress}%` }}
+                  />
+                </div>
+                <div className="text-sm font-black text-slate-900">{overallProgress}%</div>
+              </div>
             </div>
           </div>
 
-          <div className="relative">
-            <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 p-3 shadow-[0_20px_50px_rgba(15,23,42,0.18)]">
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
+          <div className="relative flex h-[460px] items-stretch self-center">
+            <div className="w-full overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 p-3 shadow-[0_20px_50px_rgba(15,23,42,0.18)]">
+              <div className="relative h-[436px] overflow-hidden rounded-[1.5rem]">
                 <img src={hexapodCaseImage} alt={`${projectTitle} 总览视觉`} className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
                 <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-slate-900">
@@ -220,10 +223,6 @@ const HexapodOverviewLanding: React.FC<{
                   <span className="rounded-full bg-amber-300/90 px-3 py-1 text-xs font-black text-slate-950">竞赛表达</span>
                 </div>
               </div>
-            </div>
-            <div className="absolute -bottom-4 -left-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">学习路径</div>
-              <div className="mt-1 text-sm font-black text-slate-900">认知启蒙 → 结构工程 → AI 协作 → 成果发布</div>
             </div>
           </div>
         </div>
@@ -1361,10 +1360,9 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           />
         )}
 
-        <StudentAIAssistantProvider>
         <div className={`hexapod-learning-stage flex min-w-0 flex-1 ${showOverview ? '' : 'items-start gap-8'}`}>
         {/* Content Feed */}
-        <div className="hexapod-learning-feed min-w-0 flex-1 flex flex-col gap-5 pb-8">
+        <div className={`hexapod-learning-feed min-w-0 flex-1 flex flex-col gap-5 pb-8 ${showOverview ? 'hexapod-learning-feed--overview' : ''}`}>
           {showOverview ? (
             <>
               <HexapodOverviewLanding
@@ -2363,10 +2361,7 @@ pixel.size = ${toolTourState.pixelSize};`}
             </>
           )}
         </div>
-        {!showOverview && <StudentAIAssistantDockSpacer />}
-        {!showOverview && <StudentAIAssistantDock />}
         </div>
-        </StudentAIAssistantProvider>
       </div>
       </div>
 

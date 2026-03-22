@@ -60,13 +60,19 @@
 }
 
 .hexapod-learning-feed {
-  max-width: 64.8rem;
+  width: 1000px;
+  max-width: 1000px;
   margin-left: auto;
   margin-right: auto;
   transition:
     margin 260ms ease,
     transform 260ms ease,
     max-width 260ms ease;
+}
+
+.hexapod-learning-feed--overview {
+  width: 1300px;
+  max-width: 1300px;
 }
 
 .hexapod-assistant-spacer {
