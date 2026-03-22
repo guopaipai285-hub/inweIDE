@@ -8,6 +8,7 @@ import {
   NonPblCourseType,
   useCourseDraft,
 } from '../CourseDraftContext';
+import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from '../courseCreatorTheme';
 
 const pageTitle: Record<Exclude<CourseType, 'pbl'>, string> = {
   standard: '标准学科课程录入',
@@ -36,13 +37,13 @@ function Field({
 }) {
   return (
     <label className="block space-y-2">
-      <span className="text-sm font-semibold text-slate-700">{label}</span>
+      <span className={COURSE_CREATOR_THEME.fieldLabel}>{label}</span>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="w-full p-3 rounded-lg border border-slate-200 focus:border-primary-teal outline-none resize-y"
+        className={COURSE_CREATOR_THEME.textarea}
       />
     </label>
   );
@@ -86,9 +87,9 @@ export default function QuickDesignPage() {
 
     return (
       <div className="space-y-5">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <div className="text-sm font-bold text-slate-800">学科精准录入表（{modeLabel[effectiveMode]}）</div>
-          <p className="text-xs text-slate-600 mt-1">
+        <div className="rounded-[1.75rem] border-2 border-steam-dark/10 bg-paper-bg/70 p-5">
+          <div className="text-sm font-black text-steam-dark">学科精准录入表（{modeLabel[effectiveMode]}）</div>
+          <p className="text-xs font-semibold text-gray-600 mt-1">
             {effectiveMode === 'easy' ? '聚焦知识主线与课堂路径，快速产出可执行教案。' : null}
             {effectiveMode === 'normal' ? '补齐误区、评价与结果证据，形成标准化录入方案。' : null}
             {effectiveMode === 'advanced' ? '新增分层与拓展治理字段，支持深度教研与分层实施。' : null}
@@ -125,8 +126,8 @@ export default function QuickDesignPage() {
           />
         ) : null}
 
-        <div className="rounded-xl border border-slate-200 p-4">
-          <div className="text-sm font-bold text-slate-800 mb-3">课堂实施与迁移表</div>
+        <div className="rounded-[1.75rem] border-2 border-steam-dark/10 bg-white p-5">
+          <div className="text-sm font-black text-steam-dark mb-3">课堂实施与迁移表</div>
           <div className="grid grid-cols-1 gap-4">
             <Field
               label="课堂任务路径（建议按时间段）"
@@ -170,8 +171,8 @@ export default function QuickDesignPage() {
         </div>
 
         {effectiveMode === 'advanced' ? (
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="text-sm font-bold text-slate-800 mb-3">进阶治理表</div>
+          <div className="rounded-[1.75rem] border-2 border-steam-dark/10 bg-white p-5">
+            <div className="text-sm font-black text-steam-dark mb-3">进阶治理表</div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Field
                 label="分层支持策略"
@@ -199,9 +200,9 @@ export default function QuickDesignPage() {
 
     return (
       <div className="space-y-5">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <div className="text-sm font-bold text-amber-900">活动脚本录入（标准模式）</div>
-          <p className="text-xs text-amber-800 mt-1">活动/体验课程固定使用标准录入，不启用轻量与进阶。</p>
+        <div className="rounded-[1.75rem] border-2 border-steam-yellow/30 bg-steam-yellow/20 p-5">
+          <div className="text-sm font-black text-steam-dark">活动脚本录入（标准模式）</div>
+          <p className="text-xs font-semibold text-gray-700 mt-1">活动/体验课程固定使用标准录入。</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -279,9 +280,9 @@ export default function QuickDesignPage() {
 
     return (
       <div className="space-y-5">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <div className="text-sm font-bold text-emerald-900">社团运行录入（标准模式）</div>
-          <p className="text-xs text-emerald-800 mt-1">社团/兴趣课程固定使用标准录入，不启用轻量与进阶。</p>
+        <div className="rounded-[1.75rem] border-2 border-steam-green/30 bg-steam-green/10 p-5">
+          <div className="text-sm font-black text-steam-dark">社团运行录入（标准模式）</div>
+          <p className="text-xs font-semibold text-gray-700 mt-1">社团/兴趣课程固定使用标准录入。</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -346,25 +347,28 @@ export default function QuickDesignPage() {
   };
 
   return (
-    <div className="bg-background-light min-h-screen flex flex-col font-sans">
+    <div className={COURSE_CREATOR_THEME.pageClass}>
       <Header themeColor="teal" />
 
-      <main className="flex-1 py-8 px-4 md:px-8 max-w-6xl mx-auto w-full">
+      <main className="flex-1 px-4 py-8 md:px-8 md:py-10">
+        <div className="mx-auto w-full" style={{ maxWidth: `${COURSE_CREATOR_WIDTHS.content}px` }}>
         <StepIndicator currentStep={3} />
 
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8">
-          <div className="flex flex-col gap-3 mb-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-primary-teal">分类型录入</div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">{pageTitle[courseType]}</h1>
-            <p className="text-slate-600">
+        <section className={`${COURSE_CREATOR_THEME.heroCard} p-6 md:p-8`}>
+          <div className="flex flex-col gap-3">
+            <div className="text-xs font-black uppercase tracking-widest text-steam-blue">分类型录入</div>
+            <h1 className="font-display text-3xl font-black text-steam-dark md:text-4xl">{pageTitle[courseType]}</h1>
+            <p className="text-base font-medium text-gray-600">
               当前模式：{modeLabel[effectiveMode]}。
               {isFixedStandardMode ? ' 该类型固定为标准录入。' : ' 可按轻量/标准/进阶切换录入精度。'}
             </p>
           </div>
+        </section>
 
-          <div className="mb-6 rounded-xl bg-slate-50 border border-slate-200 p-4">
-            <div className="font-semibold text-slate-800">课程标准对齐提示（自动内置）</div>
-            <ul className="mt-2 text-sm text-slate-600 space-y-1 list-disc pl-5">
+        <section className={`${COURSE_CREATOR_THEME.panelCard} mt-8 p-6 md:p-8`}>
+          <div className="mb-6 rounded-[1.75rem] bg-paper-bg/70 border-2 border-steam-dark/10 p-5">
+            <div className="font-black text-steam-dark">课程标准对齐提示（自动内置）</div>
+            <ul className="mt-2 space-y-1 pl-5 text-sm font-medium text-gray-600 list-disc">
               <li>上海市项目化学习指导意见（2023）要求学科项目化学习课时占比不低于 5%。</li>
               <li>义务教育课程方案和课程标准（2022年版）强调核心素养导向与过程性评价。</li>
             </ul>
@@ -375,19 +379,21 @@ export default function QuickDesignPage() {
           {courseType === 'club' ? renderClubForm() : null}
         </section>
 
-        <div className="mt-6 flex items-center justify-between">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigate('/basic')}
-            className="px-6 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50"
+            className={COURSE_CREATOR_THEME.secondaryButton}
           >
+            <span className="material-icons-round text-[18px]">arrow_back</span>
             上一步
           </button>
           <button
             onClick={() => navigate('/preview')}
-            className="px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-bold shadow-[0_14px_28px_rgba(15,160,189,0.22)] hover:brightness-105"
+            className={COURSE_CREATOR_THEME.primaryButton}
           >
             生成对话预览
           </button>
+        </div>
         </div>
       </main>
     </div>

@@ -3,6 +3,7 @@ import { useNavigate } from '../../CourseCreatorView';
 import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { EntryDifficulty, useCourseDraft } from '../CourseDraftContext';
+import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from '../courseCreatorTheme';
 
 const subjects = ['信息科技', '科学', '综合实践', '劳动', '语文', '数学', '英语', '跨学科'];
 const difficultyOptions: { id: EntryDifficulty; title: string; helper: string }[] = [
@@ -25,52 +26,57 @@ export default function BasicInfoPage() {
   }, [isFixedStandardMode, draft.preferences.entryDifficulty, updatePreferences]);
 
   return (
-    <div className="bg-background-light min-h-screen flex flex-col font-sans">
+    <div className={COURSE_CREATOR_THEME.pageClass}>
       <Header themeColor="teal" />
 
-      <main className="flex-1 py-10 px-4 md:px-8 max-w-6xl mx-auto w-full">
-        <StepIndicator currentStep={2} />
+      <main className="flex-1 px-4 py-8 md:px-8 md:py-10">
+        <div className="mx-auto w-full" style={{ maxWidth: `${COURSE_CREATOR_WIDTHS.content}px` }}>
+          <StepIndicator currentStep={2} />
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">填写课程基础信息</h1>
-              <p className="text-slate-500 mt-1">统一规范课程元信息，便于后续进入教研审核与平台归档。</p>
-            </div>
-            {draft.integration.projectTitle ? (
-              <div className="px-3 py-2 rounded-lg bg-primary-teal/10 text-primary-teal text-sm font-semibold">
-                关联项目：{draft.integration.projectTitle}
+          <section className={`${COURSE_CREATOR_THEME.heroCard} p-6 md:p-8`}>
+            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div>
+                <div className="text-sm font-black uppercase tracking-widest text-steam-blue">基础信息</div>
+                <h1 className="mt-2 font-display text-3xl font-black text-steam-dark md:text-4xl">先把课程骨架立起来</h1>
+                <p className="mt-3 max-w-2xl text-base font-medium leading-7 text-gray-600">
+                  这一页负责确定课程名称、学段、学科、总课时和核心目标，后面的设计与预览都会基于这里的内容展开。
+                </p>
               </div>
-            ) : null}
-          </div>
+              <div className="flex flex-wrap gap-2">
+                <span className={COURSE_CREATOR_THEME.tag}>当前类型：{draft.courseType}</span>
+                {draft.integration.projectTitle ? <span className={COURSE_CREATOR_THEME.tag}>关联项目：{draft.integration.projectTitle}</span> : null}
+              </div>
+            </div>
+          </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <section className={`${COURSE_CREATOR_THEME.panelCard} mt-8 p-6 md:p-8`}>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">课程名称</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>课程名称</span>
               <input
                 value={draft.basicInfo.title}
                 onChange={(e) => updateBasicInfo({ title: e.target.value })}
                 placeholder="例如：AI+机器人创新实践"
-                className="w-full h-11 px-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none"
+                className={COURSE_CREATOR_THEME.input}
               />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">学段/年级</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>学段/年级</span>
               <input
                 value={draft.basicInfo.grade}
                 onChange={(e) => updateBasicInfo({ grade: e.target.value })}
                 placeholder="例如：初中七年级"
-                className="w-full h-11 px-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none"
+                className={COURSE_CREATOR_THEME.input}
               />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">学科归属</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>学科归属</span>
               <select
                 value={draft.basicInfo.subject}
                 onChange={(e) => updateBasicInfo({ subject: e.target.value })}
-                className="w-full h-11 px-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none"
+                className={COURSE_CREATOR_THEME.select}
               >
                 <option value="">请选择学科</option>
                 {subjects.map((subject) => (
@@ -80,22 +86,22 @@ export default function BasicInfoPage() {
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">总课时</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>总课时</span>
               <input
                 value={draft.basicInfo.classHours}
                 onChange={(e) => updateBasicInfo({ classHours: e.target.value })}
                 placeholder="例如：8课时"
-                className="w-full h-11 px-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none"
+                className={COURSE_CREATOR_THEME.input}
               />
             </label>
-          </div>
+            </div>
 
-          <div className="mt-6">
-            <h3 className="text-sm font-semibold text-slate-700 mb-3">录入难度</h3>
+            <div className="mt-8 rounded-[1.75rem] border-2 border-steam-dark/10 bg-paper-bg/70 p-5">
+            <h3 className="mb-3 text-sm font-black text-steam-dark">录入难度</h3>
             {isFixedStandardMode ? (
-              <div className="rounded-xl border border-primary-teal bg-primary-teal/5 p-4">
-                <div className="font-semibold text-slate-900">标准录入（固定）</div>
-                <div className="text-xs text-slate-600 mt-1">活动/体验 与 社团/兴趣 两类课程统一使用标准录入，不启用轻量和进阶模式。</div>
+              <div className="rounded-2xl border-2 border-steam-blue/20 bg-white p-4">
+                <div className="font-black text-steam-dark">标准录入（固定）</div>
+                <div className="mt-1 text-xs font-semibold text-gray-600">活动/体验 与 社团/兴趣 两类课程统一使用标准录入。</div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -106,56 +112,58 @@ export default function BasicInfoPage() {
                     onClick={() => updatePreferences({ entryDifficulty: option.id })}
                     className={`text-left p-4 rounded-xl border transition-all ${
                       draft.preferences.entryDifficulty === option.id
-                        ? 'border-primary-teal bg-primary-teal/5'
-                        : 'border-slate-200 hover:border-primary-teal/50'
+                        ? 'border-steam-dark bg-white shadow-cartoon-sm'
+                        : 'border-steam-dark/10 bg-white hover:border-steam-blue/40'
                     }`}
                   >
-                    <div className="font-semibold text-slate-900">{option.title}</div>
-                    <div className="text-xs text-slate-500 mt-1">{option.helper}</div>
+                    <div className="font-black text-steam-dark">{option.title}</div>
+                    <div className="mt-1 text-xs font-semibold text-gray-500">{option.helper}</div>
                   </button>
                 ))}
               </div>
             )}
-          </div>
+            </div>
 
-          <div className="grid grid-cols-1 gap-6 mt-6">
+            <div className="grid grid-cols-1 gap-6 mt-8">
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">课程简介</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>课程简介</span>
               <textarea
                 value={draft.basicInfo.summary}
                 onChange={(e) => updateBasicInfo({ summary: e.target.value })}
                 rows={4}
                 placeholder="面向教师与审核者，概述课程价值、实施方式与预期成果。"
-                className="w-full p-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none resize-y"
+                className={COURSE_CREATOR_THEME.textarea}
               />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm font-semibold text-slate-700">核心学习目标（每行一条）</span>
+              <span className={COURSE_CREATOR_THEME.fieldLabel}>核心学习目标（每行一条）</span>
               <textarea
                 value={draft.basicInfo.objectives}
                 onChange={(e) => updateBasicInfo({ objectives: e.target.value })}
                 rows={5}
                 placeholder={'示例：\n1. 理解机器人结构与控制逻辑\n2. 能进行简单原型设计与迭代\n3. 完成团队协作与成果表达'}
-                className="w-full p-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none resize-y"
+                className={COURSE_CREATOR_THEME.textarea}
               />
             </label>
-          </div>
-        </div>
+            </div>
+          </section>
 
-        <div className="mt-8 flex justify-between items-center">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigate('/course-dev')}
-            className="px-6 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50"
+            className={COURSE_CREATOR_THEME.secondaryButton}
           >
+            <span className="material-icons-round text-[18px]">arrow_back</span>
             上一步
           </button>
           <button
             onClick={() => navigate(nextPath)}
-            className="px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-bold shadow-[0_14px_28px_rgba(15,160,189,0.22)] hover:brightness-105"
+            className={COURSE_CREATOR_THEME.primaryButton}
           >
             {draft.courseType === 'pbl' ? '下一步：核心设计' : '下一步：快速录入'}
           </button>
+          </div>
         </div>
       </main>
     </div>

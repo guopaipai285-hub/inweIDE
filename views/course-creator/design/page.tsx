@@ -3,6 +3,7 @@ import { useNavigate } from '../../CourseCreatorView';
 import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { EntryDifficulty, useCourseDraft } from '../CourseDraftContext';
+import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from '../courseCreatorTheme';
 
 const modeLabel: Record<EntryDifficulty, string> = {
   easy: '轻量录入',
@@ -31,13 +32,13 @@ function TextField({
 }) {
   return (
     <label className="block space-y-2">
-      <span className="text-sm font-semibold text-slate-700">{label}</span>
+      <span className={COURSE_CREATOR_THEME.fieldLabel}>{label}</span>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="w-full p-3 rounded-lg border border-slate-200 focus:border-primary-teal outline-none resize-y"
+        className={COURSE_CREATOR_THEME.textarea}
       />
     </label>
   );
@@ -53,22 +54,23 @@ export default function CoreDesignPage() {
   }, [draft.courseType, navigate]);
 
   return (
-    <div className="bg-background-light min-h-screen flex flex-col font-sans text-slate-900">
+    <div className={COURSE_CREATOR_THEME.pageClass}>
       <Header themeColor="teal" />
 
-      <main className="flex-1 py-8 px-4 md:px-8 max-w-6xl mx-auto w-full">
-        <StepIndicator currentStep={3} />
+      <main className="flex-1 px-4 py-8 md:px-8 md:py-10">
+        <div className="mx-auto w-full" style={{ maxWidth: `${COURSE_CREATOR_WIDTHS.content}px` }}>
+          <StepIndicator currentStep={3} />
 
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8">
-          <div className="flex flex-col gap-2 mb-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-primary-teal">PBL精准录入表</div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">真实问题驱动 + 项目化实施</h1>
-            <p className="text-slate-600">当前模式：{modeLabel[mode]}。{modeHint[mode]}</p>
-          </div>
+          <section className={`${COURSE_CREATOR_THEME.heroCard} p-6 md:p-8`}>
+            <div className="text-xs font-black uppercase tracking-widest text-steam-blue">PBL 核心设计</div>
+            <h1 className="mt-2 font-display text-3xl font-black text-steam-dark md:text-4xl">真实问题驱动 + 项目化实施</h1>
+            <p className="mt-3 text-base font-medium text-gray-600">当前模式：{modeLabel[mode]}。{modeHint[mode]}</p>
+          </section>
 
-          <div className="mb-6 rounded-xl bg-slate-50 border border-slate-200 p-4">
-            <div className="font-semibold text-slate-800">问题定义表（必填）</div>
-            <div className="text-xs text-slate-600 mt-1">这部分决定项目是否“真问题、真任务、真产出”。</div>
+          <section className={`${COURSE_CREATOR_THEME.panelCard} mt-8 p-6 md:p-8`}>
+          <div className="mb-6 rounded-[1.75rem] bg-paper-bg/70 border-2 border-steam-dark/10 p-5">
+            <div className="font-black text-steam-dark">问题定义表（必填）</div>
+            <div className="text-xs font-semibold text-gray-600 mt-1">这部分决定项目是否“真问题、真任务、真产出”。</div>
             <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
               <TextField
                 label="驱动问题"
@@ -85,11 +87,11 @@ export default function CoreDesignPage() {
                 placeholder="用 3-4 句话写清问题背景、目标对象和真实约束。"
               />
               <label className="block space-y-2">
-                <span className="text-sm font-semibold text-slate-700">最终产品形式</span>
+                <span className={COURSE_CREATOR_THEME.fieldLabel}>最终产品形式</span>
                 <select
                   value={draft.coreDesign.finalProduct}
                   onChange={(e) => updateCoreDesign({ finalProduct: e.target.value as typeof draft.coreDesign.finalProduct })}
-                  className="w-full h-11 px-4 rounded-lg border border-slate-200 focus:border-primary-teal outline-none"
+                  className={COURSE_CREATOR_THEME.select}
                 >
                   <option>实物模型</option>
                   <option>研究报告</option>
@@ -109,9 +111,9 @@ export default function CoreDesignPage() {
           </div>
 
           {mode !== 'easy' ? (
-            <div className="mb-6 rounded-xl border border-slate-200 p-4">
-              <div className="font-semibold text-slate-800">项目执行表（标准）</div>
-              <div className="text-xs text-slate-600 mt-1">把“做什么、怎么做、怎么评”明确下来，便于教学执行。</div>
+            <div className="mb-6 rounded-[1.75rem] border-2 border-steam-dark/10 bg-white p-5">
+              <div className="font-black text-steam-dark">项目执行表（标准）</div>
+              <div className="text-xs font-semibold text-gray-600 mt-1">把“做什么、怎么做、怎么评”明确下来，便于教学执行。</div>
               <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <TextField
                   label="核心任务定义"
@@ -146,9 +148,9 @@ export default function CoreDesignPage() {
           ) : null}
 
           {mode === 'advanced' ? (
-            <div className="rounded-xl border border-slate-200 p-4">
-              <div className="font-semibold text-slate-800">治理与扩展表（进阶）</div>
-              <div className="text-xs text-slate-600 mt-1">用于处理分层支持、风险预案和项目外延应用。</div>
+            <div className="rounded-[1.75rem] border-2 border-steam-dark/10 bg-white p-5">
+              <div className="font-black text-steam-dark">治理与扩展表（进阶）</div>
+              <div className="text-xs font-semibold text-gray-600 mt-1">用于处理分层支持、风险预案和项目外延应用。</div>
               <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <TextField
                   label="分层支持策略"
@@ -167,21 +169,23 @@ export default function CoreDesignPage() {
               </div>
             </div>
           ) : null}
-        </section>
+          </section>
 
-        <div className="mt-6 flex items-center justify-between">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigate('/basic')}
-            className="px-6 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50"
+            className={COURSE_CREATOR_THEME.secondaryButton}
           >
+            <span className="material-icons-round text-[18px]">arrow_back</span>
             上一步
           </button>
           <button
             onClick={() => navigate('/preview')}
-            className="px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green text-white font-bold shadow-[0_14px_28px_rgba(15,160,189,0.22)] hover:brightness-105"
+            className={COURSE_CREATOR_THEME.primaryButton}
           >
             生成对话预览
           </button>
+        </div>
         </div>
       </main>
     </div>

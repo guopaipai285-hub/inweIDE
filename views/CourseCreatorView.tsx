@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { CourseDraftProvider } from './course-creator/CourseDraftContext';
+import '../future-campus-designer/index.css';
+import { COURSE_CREATOR_THEME } from './course-creator/courseCreatorTheme';
 
 // 导航上下文
 interface NavigationContextValue {
@@ -115,10 +117,10 @@ const CourseCreatorContent: React.FC<{
 
   // 加载中状态
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 flex items-center justify-center">
-      <div className="text-center">
-        <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-indigo-600 border-t-transparent"></div>
-        <p className="mt-4 text-slate-600">加载中...</p>
+    <div className={`${COURSE_CREATOR_THEME.pageClass} items-center justify-center px-4`}>
+      <div className="bg-white rounded-[2rem] border-4 border-steam-dark shadow-cartoon p-8 text-center min-w-[280px]">
+        <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-steam-blue border-t-transparent"></div>
+        <p className="mt-4 text-steam-dark font-bold">正在打开教研工作台...</p>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import React from 'react';
 import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
+import { COURSE_CREATOR_THEME } from '../courseCreatorTheme';
 import {
   buildCourseWaterfallTemplate,
   createEmptyTemplateOverrides,
@@ -938,20 +939,20 @@ export default function PreviewPage() {
       : '';
 
   return (
-    <div className={`${visualTheme.pageBgClass} ${rootThemeClass} min-h-screen flex flex-col font-sans text-slate-900`}>
+    <div className={`${COURSE_CREATOR_THEME.pageClass} ${visualTheme.pageBgClass} ${rootThemeClass}`}>
       <Header themeColor="teal" />
 
       <main className="flex-1 py-8 px-4 md:px-8 max-w-[1500px] mx-auto w-full">
         <StepIndicator currentStep={4} />
 
         <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6">
-          <section className={`bg-white rounded-2xl border border-slate-200 p-5 flex flex-col min-h-[720px] ${isPlayfulTheme ? 'kid-panel' : ''}`}>
+          <section className={`bg-white rounded-[2rem] border-4 border-steam-dark p-5 flex flex-col min-h-[720px] shadow-cartoon ${isPlayfulTheme ? 'kid-panel' : ''}`}>
             <div className="mb-4">
-              <h2 className={`text-xl font-bold text-slate-900 flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
-                <span className="material-symbols-outlined text-[22px] text-primary-teal">chat</span>
+              <h2 className={`text-xl font-black text-steam-dark flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
+                <span className="material-symbols-outlined text-[22px] text-steam-blue">chat</span>
                 课程设计对话窗口
               </h2>
-              <p className="text-sm text-slate-500 mt-1">左侧微调设计，右侧实时生成学生端互动学习页。</p>
+              <p className="text-sm font-medium text-gray-500 mt-1">左侧微调设计，右侧实时生成学生端互动学习页。</p>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-1">
@@ -977,11 +978,11 @@ export default function PreviewPage() {
                     if (e.key === 'Enter') handleInstruction(input);
                   }}
                   placeholder="例如：改模块1标题：生态科考；改课时2目标：..."
-                  className={`flex-1 h-11 px-4 rounded-lg border border-slate-300 focus:border-primary-teal outline-none ${isPlayfulTheme ? 'kid-input' : ''}`}
+                  className={`flex-1 h-11 px-4 rounded-2xl border-2 border-steam-dark/10 bg-white text-steam-dark outline-none focus:border-steam-blue ${isPlayfulTheme ? 'kid-input' : ''}`}
                 />
                 <button
                   onClick={() => handleInstruction(input)}
-                  className={`px-4 h-11 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 ${isPlayfulTheme ? 'kid-send-btn' : ''}`}
+                  className={`px-4 h-11 rounded-2xl border-2 border-steam-dark bg-steam-yellow text-steam-dark font-black shadow-cartoon-sm hover:brightness-105 ${isPlayfulTheme ? 'kid-send-btn' : ''}`}
                 >
                   发送
                 </button>
@@ -989,7 +990,7 @@ export default function PreviewPage() {
             </div>
           </section>
 
-          <section className={`relative overflow-hidden rounded-3xl border p-5 md:p-6 ${visualTheme.previewShellClass} ${isPlayfulTheme ? 'kid-shell' : ''}`}>
+          <section className={`relative overflow-hidden rounded-[2rem] border-4 border-steam-dark p-5 md:p-6 shadow-cartoon ${visualTheme.previewShellClass} ${isPlayfulTheme ? 'kid-shell' : ''}`}>
             {isFoodTheme ? (
               <>
                 <div className="pointer-events-none absolute -top-14 -right-14 h-40 w-40 rounded-full bg-[#118ab2]/30 blur-2xl" />
