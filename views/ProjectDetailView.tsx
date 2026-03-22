@@ -1358,6 +1358,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             weekLabel={`W${activeWeek}`}
             lessons={lessonTimelineByWeek[activeWeek]}
             theme={activeTimelineTheme}
+            scrollContainerRef={scrollRef}
           />
         )}
 
