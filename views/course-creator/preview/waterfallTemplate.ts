@@ -13,6 +13,7 @@ export interface StandardReference {
   source: string;
   keyPoint: string;
   url: string;
+  image?: string;
 }
 
 export interface LessonMinimalTemplate {
@@ -102,6 +103,7 @@ export interface WaterfallLesson {
   title: string;
   duration: string;
   description: string;
+  image?: string;
   minimalTemplate: LessonMinimalTemplate;
   segments: LessonSegmentTemplate[];
 }
@@ -113,6 +115,7 @@ export interface WaterfallModule {
   icon: string;
   tone: ModuleTone;
   duration: string;
+  image?: string;
   tools: string[];
   objectives: string[];
   lessons: WaterfallLesson[];
@@ -122,6 +125,7 @@ export interface CourseWaterfallTemplate {
   title: string;
   subtitle: string;
   summary: string;
+  heroImage?: string;
   courseTypeLabel: string;
   difficultyLabel: string;
   standards: StandardReference[];
@@ -140,6 +144,12 @@ export interface TemplateOverridePatch {
   lessonObjectives?: Record<number, string>;
 }
 
+export interface TemplateGenerationEnhancement {
+  summary?: string;
+  standards?: StandardReference[];
+  extraResources?: SegmentResource[];
+}
+
 export const typeLabels: Record<CourseType, string> = {
   pbl: 'PBL 项目式学习',
   standard: '标准学科课程',
@@ -152,6 +162,8 @@ export const modeLabels: Record<EntryDifficulty, string> = {
   normal: '标准录入',
   advanced: '进阶录入',
 };
+
+const LEGACY_PBL_PRESET_RESOURCE_URL = '/pbl-assets/pbl-applied-aesthetics-framework.xlsx';
 
 const STANDARD_LIBRARY: Record<string, StandardReference> = {
   sh_project_based_2023: {
@@ -207,8 +219,11 @@ const normalizeLessonTitle = (value: string) => {
   return cleaned || value.trim();
 };
 
-const pickResources = (resources: ResourceItem[]): SegmentResource[] => {
-  if (!resources.length) {
+const pickResources = (resources: ResourceItem[], fallbackResources: SegmentResource[] = []): SegmentResource[] => {
+  const visibleResources = resources.filter((item) => item.url !== LEGACY_PBL_PRESET_RESOURCE_URL);
+
+  if (!visibleResources.length) {
+    if (fallbackResources.length) return fallbackResources.slice(0, 4);
     return [
       {
         title: '国家中小学智慧教育平台',
@@ -223,7 +238,7 @@ const pickResources = (resources: ResourceItem[]): SegmentResource[] => {
     ];
   }
 
-  return resources.slice(0, 4).map((item) => ({
+  return visibleResources.slice(0, 4).map((item) => ({
     title: item.name,
     url: item.url || '#',
     note: `${item.stage} · ${item.type}${item.notes ? ` · ${item.notes}` : ''}`,
@@ -237,6 +252,234 @@ const defaultAssessment = (courseType: CourseType, draft: CourseDraft) => {
   if (courseType === 'standard') return '课堂练习 + 迁移任务 + 当堂反馈';
   if (courseType === 'activity') return '参与度观察 + 作品展示 + 反思记录';
   return '作品完成度 + 协作表现 + 社团展示反馈';
+};
+
+const getArchetypeLessonFallbacks = (
+  courseType: CourseType,
+  profile: CourseContentProfile,
+) => {
+  if (courseType === 'pbl') {
+    if (profile.archetype === 'engineering') {
+      return ['场景观察', '任务拆解', '方案草图', '结构验证', '原型制作', '数据优化', '展示答辩', '迁移反思'];
+    }
+    if (profile.archetype === 'inquiry') {
+      return ['现象观察', '问题提出', '证据采集', '实验分析', '方案形成', '行动发布', '表达交流', '迁移反思'];
+    }
+    if (profile.archetype === 'design') {
+      return ['用户观察', '需求定义', '创意发散', '方案打样', '视觉优化', '展陈表达', '答辩复盘', '迁移升级'];
+    }
+    if (profile.archetype === 'analysis') {
+      return ['问题界定', '数据采集', '模型搭建', '方案比选', '结果优化', '成果表达', '应用迁移', '复盘升级'];
+    }
+    if (profile.archetype === 'expression') {
+      return ['素材收集', '故事整理', '创意表达', '作品制作', '展示优化', '公开发布', '反馈吸收', '复盘迁移'];
+    }
+    return ['问题导入', '任务理解', '方案设计', '实践制作', '成果发布', '复盘迁移'];
+  }
+
+  if (profile.subject === 'math' || profile.archetype === 'analysis') {
+    return ['概念建模', '示例拆解', '变式练习', '当堂反馈', '综合应用', '挑战提升'];
+  }
+  if (profile.subject === 'science' || profile.archetype === 'inquiry') {
+    return ['现象观察', '提出假设', '实验验证', '证据解释', '应用表达', '迁移挑战'];
+  }
+  if (profile.subject === 'art' || profile.archetype === 'design' || profile.archetype === 'expression') {
+    return ['审美观察', '创意构思', '方案打样', '作品优化', '展示表达', '反思迁移'];
+  }
+  if (profile.subject === 'technology' || profile.archetype === 'engineering') {
+    return ['任务理解', '结构设计', '原型制作', '测试迭代', '方案优化', '展示答辩'];
+  }
+  return ['任务导入', '分组实践', '过程记录', '成果整理', '公开展示', '复盘迁移'];
+};
+
+const buildLessonKnowledgePoints = (
+  profile: CourseContentProfile,
+  draft: CourseDraft,
+  lessonTitle: string,
+) => {
+  const subjectHint = draft.basicInfo.subject || typeLabels[draft.courseType];
+
+  const byArchetype: Record<CourseArchetype, string[]> = {
+    engineering: [
+      `围绕“${lessonTitle}”先识别关键结构、材料与约束条件。`,
+      '保留测试数据和改进证据，优先用证据而不是感觉做决定。',
+      `把${subjectHint}知识点转成可执行的设计动作与检查标准。`,
+    ],
+    inquiry: [
+      `围绕“${lessonTitle}”先观察现象，再提出可验证的问题。`,
+      '采集证据时要关注记录格式、变量控制与结果解释。',
+      `把${subjectHint}中的核心概念转成“观察-分析-表达”的学习链条。`,
+    ],
+    design: [
+      `围绕“${lessonTitle}”先看用户与场景，再做概念表达。`,
+      '方案要兼顾功能、审美和信息传达，不只追求形式好看。',
+      `把${subjectHint}知识点转成版面、结构、配色或空间决策。`,
+    ],
+    analysis: [
+      `围绕“${lessonTitle}”先明确任务变量，再组织数据与判断依据。`,
+      '结果表达要说明证据来源、判断标准和改进方向。',
+      `把${subjectHint}知识点转成可比较、可推理、可复盘的分析步骤。`,
+    ],
+    expression: [
+      `围绕“${lessonTitle}”先整理信息，再完成清晰的故事表达。`,
+      '作品不仅要完整，还要让观众能快速看懂主旨与亮点。',
+      `把${subjectHint}知识点转成面向观众的表达脚本与作品说明。`,
+    ],
+    general: [
+      `围绕“${lessonTitle}”先明确任务，再按步骤推进。`,
+      '保留过程证据，方便后续展示、互评与改进。',
+      `把${subjectHint}知识点落实成可观察、可评价的学习动作。`,
+    ],
+  };
+
+  return byArchetype[profile.archetype];
+};
+
+const buildSegmentPracticeCard = (
+  profile: CourseContentProfile,
+  courseType: CourseType,
+  lessonTitle: string,
+  lessonOrder: number,
+): SegmentPracticeCard => {
+  const cycle = lessonOrder % 3;
+
+  if (profile.archetype === 'engineering') {
+    if (cycle === 1) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：任务拆解与结构判断',
+        guide: '先拆解任务，再明确结构、材料和验证方法。',
+        worksheetPrompts: ['本课核心任务是什么？', '关键结构或部件有哪些？', '你准备如何验证方案是否有效？'],
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'annotate',
+        title: '标注任务：结构证据板',
+        guide: '上传草图或照片，标出关键结构并说明作用。',
+        annotate: {
+          noteLabel: '结构说明',
+          notePlaceholder: '写下：你标出的结构位置、作用和改进建议。',
+          targetHints: ['圈出1个关键结构', '圈出1个需要优化的位置', '写出1条验证建议'],
+          requireText: true,
+          requireImage: true,
+          minStrokes: 2,
+        },
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：原型记录卡',
+      guide: '上传阶段原型或调试照片，并写下本轮优化结果。',
+      homework: {
+        textLabel: '调试记录',
+        textPlaceholder: '写下：本轮原型完成了什么、哪里需要继续优化。',
+        requirePhoto: true,
+        photoLabel: '上传原型或调试照片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'inquiry') {
+    if (cycle === 1) {
+      return {
+        mode: 'game',
+        title: '情境判断：哪条证据最关键？',
+        guide: '先做判断，再进入观察或实验。',
+        game: {
+          question: `面对“${lessonTitle}”，哪种做法更符合探究学习？`,
+          options: ['先下结论再找证据', '先观察记录，再根据证据解释现象', '只凭印象回答', '跳过记录直接展示'],
+          answerIndex: 1,
+          explanation: '探究学习强调先观察、再记录、后解释，用证据支持结论。',
+        },
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：观察-发现-解释',
+        guide: '用 3 个问题完成本课探究闭环。',
+        worksheetPrompts: ['你观察到了什么？', '这些现象说明了什么？', '你下一步还想验证什么？'],
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：观察证据包',
+      guide: '上传现场照片或实验记录，并写出关键发现。',
+      homework: {
+        textLabel: '关键发现',
+        textPlaceholder: '写下：本课最重要的观察证据，以及你得出的解释。',
+        requirePhoto: true,
+        photoLabel: '上传观察或实验照片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'design' || profile.archetype === 'expression') {
+    if (cycle === 1) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：场景与表达方向',
+        guide: '先回答“给谁看、解决什么、如何呈现”。',
+        worksheetPrompts: ['目标对象是谁？', '本课要解决的表达问题是什么？', '你准备怎样呈现作品或方案？'],
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'annotate',
+        title: '标注任务：草图点评板',
+        guide: '上传草图或版面，标出视觉重点和改进位置。',
+        annotate: {
+          noteLabel: '设计说明',
+          notePlaceholder: '写下：你想突出什么、为什么这样布局、下一步如何优化。',
+          targetHints: ['圈出主视觉', '圈出信息重点', '写出1条修改建议'],
+          requireText: true,
+          requireImage: true,
+          minStrokes: 2,
+        },
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：作品展示卡',
+      guide: '上传阶段作品，并用 2-3 句话说清设计意图。',
+      homework: {
+        textLabel: '作品说明',
+        textPlaceholder: '写下：这版作品最想表达什么？你下一步还会怎么改？',
+        requirePhoto: true,
+        photoLabel: '上传作品图片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'analysis' || courseType === 'standard') {
+    if (cycle === 1) {
+      return {
+        mode: 'game',
+        title: '策略判断：哪种思路更有效？',
+        guide: '先做判断，再进入正式练习。',
+        game: {
+          question: `围绕“${lessonTitle}”，哪种学习策略更有助于形成高质量结果？`,
+          options: ['只记结论，不看过程', '先搭建思路，再比较方法与结果', '先凭感觉作答', '只抄别人答案'],
+          answerIndex: 1,
+          explanation: '先建立思路、再比较方法和结果，能帮助你真正理解并迁移。',
+        },
+      };
+    }
+    return {
+      mode: 'worksheet',
+      title: '学习单：思路与结果',
+      guide: '把思考过程和结果都写出来，方便复盘。',
+      worksheetPrompts: ['本课问题的关键条件是什么？', '你使用了什么方法或步骤？', '结果说明了什么？'],
+    };
+  }
+
+  return {
+    mode: 'worksheet',
+    title: '学习单：本课推进卡',
+    guide: '完成本课任务记录，整理关键行动与结果。',
+    worksheetPrompts: ['本课完成了什么？', '哪一步最关键？', '下一步你准备怎么做？'],
+  };
 };
 
 const buildNonPblSeed = (draft: CourseDraft) => {
@@ -687,6 +930,8 @@ const ACTIVITY_THEME_LIBRARY: ActivityThemeTemplate[] = [
 ];
 
 const makeBilibiliVideoUrl = (bvid: string) => `https://www.bilibili.com/video/${bvid}`;
+const makeBilibiliSearchUrl = (query: string) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(query)}`;
+const makeBaiduImageSearchUrl = (query: string) => `https://image.baidu.com/search/index?tn=baiduimage&word=${encodeURIComponent(query)}`;
 
 const MEDIA_THEME_PALETTE: Record<string, { start: string; end: string; accent: string }> = {
   A1: { start: '#0f172a', end: '#0369a1', accent: '#7dd3fc' },
@@ -728,6 +973,273 @@ const makeKnowledgeDiagramUrl = (themeId: string, title: string, subtitle?: stri
   `;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
+
+type CourseSubject = 'math' | 'science' | 'technology' | 'art' | 'language' | 'integrated';
+type CourseDomain = 'robotics' | 'ecology' | 'campus' | 'ai' | 'culture' | 'maker' | 'data' | 'general';
+type CourseArchetype = 'engineering' | 'inquiry' | 'design' | 'analysis' | 'expression' | 'general';
+
+interface CourseContentProfile {
+  subject: CourseSubject;
+  domain: CourseDomain;
+  supportDomains: CourseDomain[];
+  archetype: CourseArchetype;
+  primaryLabel: string;
+  searchQuery: string;
+  visualThemeId: string;
+}
+
+const COURSE_SUBJECT_RULES: Array<{ id: CourseSubject; keywords: string[] }> = [
+  { id: 'math', keywords: ['数学', '几何', '函数', '方程', '统计', '测量', '建模', '概率'] },
+  { id: 'science', keywords: ['科学', '物理', '化学', '生物', '实验', '观察', '探究', '显微', '材料'] },
+  { id: 'technology', keywords: ['信息', '技术', '编程', '人工智能', 'ai', '算法', '机器人', '工程', '结构', '传感器'] },
+  { id: 'art', keywords: ['美术', '艺术', '设计', '视觉', '品牌', '海报', '审美', '色彩', '文创'] },
+  { id: 'language', keywords: ['语文', '英语', '历史', '故事', '表达', '写作', '阅读', '叙事', '演讲'] },
+  { id: 'integrated', keywords: ['综合', '项目化', '实践', '跨学科', '社团', '活动'] },
+];
+
+const COURSE_DOMAIN_RULES: Array<{
+  id: CourseDomain;
+  archetype: CourseArchetype;
+  visualThemeId: string;
+  keywords: string[];
+}> = [
+  { id: 'robotics', archetype: 'engineering', visualThemeId: 'P1', keywords: ['机器人', '机械', '六足', '仿生', '电机', '舵机', '步态', '结构', '机甲'] },
+  { id: 'ecology', archetype: 'inquiry', visualThemeId: 'A2', keywords: ['生态', '湿地', '水质', '鸟类', '河流', '河道', '自然', '环境', '样本'] },
+  { id: 'campus', archetype: 'design', visualThemeId: 'P2', keywords: ['校园', '建筑', '空间', '场地', '未来校园', '园林', '城市更新', '社区'] },
+  { id: 'ai', archetype: 'analysis', visualThemeId: 'A3', keywords: ['人工智能', 'ai', '提示词', '模型', '数据', '智能体', '算法', '机器学习'] },
+  { id: 'culture', archetype: 'expression', visualThemeId: 'P3', keywords: ['文创', '美食', '品牌', '海报', '传播', '故事', '展陈', '非遗', '影像'] },
+  { id: 'maker', archetype: 'engineering', visualThemeId: 'P4', keywords: ['创客', '原型', '打样', '制造', '模型', '工具', '制作', '装配'] },
+  { id: 'data', archetype: 'analysis', visualThemeId: 'A1', keywords: ['统计', '图表', '数据分析', '调查', '证据', '问卷', '记录', '对比'] },
+  { id: 'general', archetype: 'general', visualThemeId: 'P4', keywords: [] },
+];
+
+const scoreRule = (text: string, keywords: string[]) =>
+  keywords.reduce((sum, keyword) => (text.includes(keyword.toLowerCase()) ? sum + 1 : sum), 0);
+
+const buildPrimaryLabel = (draft: CourseDraft) => {
+  const candidates = [
+    draft.basicInfo.title,
+    draft.typedQuickDesign.standard.unitTopic,
+    draft.typedQuickDesign.activity.experienceTheme,
+    draft.typedQuickDesign.club.clubTopic,
+    draft.coreDesign.drivingQuestion,
+    draft.quickDesign.coreTask,
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const selected = candidates[0] || '课程主题';
+  return selected.replace(/[“”"'《》]/g, '').slice(0, 24);
+};
+
+const analyzeCourseProfile = (draft: CourseDraft): CourseContentProfile => {
+  const source = [
+    draft.basicInfo.title,
+    draft.basicInfo.subject,
+    draft.basicInfo.summary,
+    draft.basicInfo.objectives,
+    draft.coreDesign.drivingQuestion,
+    draft.coreDesign.scenario,
+    draft.coreDesign.milestones,
+    draft.quickDesign.coreTask,
+    draft.quickDesign.activityFlow,
+    draft.quickDesign.expectedOutcome,
+    draft.typedQuickDesign.standard.unitTopic,
+    draft.typedQuickDesign.standard.keyKnowledge,
+    draft.typedQuickDesign.activity.experienceTheme,
+    draft.typedQuickDesign.activity.challengeTask,
+    draft.typedQuickDesign.club.clubTopic,
+    draft.typedQuickDesign.club.creationSprint,
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const subjectHit = COURSE_SUBJECT_RULES
+    .map((rule) => ({ ...rule, score: scoreRule(source, rule.keywords) }))
+    .sort((a, b) => b.score - a.score)[0];
+
+  const domainHits = COURSE_DOMAIN_RULES
+    .map((rule) => ({ ...rule, score: scoreRule(source, rule.keywords) }))
+    .sort((a, b) => b.score - a.score);
+
+  const primaryDomain = domainHits.find((item) => item.score > 0) ?? COURSE_DOMAIN_RULES[COURSE_DOMAIN_RULES.length - 1];
+  const supportDomains = domainHits.filter((item) => item.score > 0).slice(1, 3).map((item) => item.id);
+  const primaryLabel = buildPrimaryLabel(draft);
+  const subject = subjectHit && subjectHit.score > 0 ? subjectHit.id : (
+    draft.courseType === 'standard'
+      ? 'math'
+      : draft.courseType === 'activity'
+        ? 'science'
+        : draft.courseType === 'club'
+          ? 'art'
+          : 'integrated'
+  );
+
+  return {
+    subject,
+    domain: primaryDomain.id,
+    supportDomains,
+    archetype: primaryDomain.archetype,
+    primaryLabel,
+    searchQuery: `${primaryLabel} ${draft.basicInfo.subject || typeLabels[draft.courseType]}`.trim(),
+    visualThemeId: primaryDomain.visualThemeId,
+  };
+};
+
+const COURSE_STANDARD_LIBRARY = {
+  moe_curriculum_scheme_2022: {
+    id: 'moe_curriculum_scheme_2022',
+    title: '《义务教育课程方案和课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调核心素养导向、真实情境学习、教-学-评一致与跨学科综合实践。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_math_2022: {
+    id: 'moe_math_2022',
+    title: '《义务教育数学课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调数感、符号意识、模型观念、几何直观与解决真实问题的应用能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_science_2022: {
+    id: 'moe_science_2022',
+    title: '《义务教育科学课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调从现象出发开展观察、实验、解释与证据论证，形成探究实践能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620258.html',
+  },
+  moe_it_2022: {
+    id: 'moe_it_2022',
+    title: '《义务教育信息科技课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调数字化工具应用、计算思维、系统意识与利用技术解决问题的能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_art_2022: {
+    id: 'moe_art_2022',
+    title: '《义务教育艺术课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调审美感知、艺术表现、创意实践与文化理解，鼓励跨媒介表达。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_language_2022: {
+    id: 'moe_language_2022',
+    title: '《义务教育语文课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调真实情境中的阅读、表达、思辨与综合运用，形成有效沟通能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  sh_project_based_2023: STANDARD_LIBRARY.sh_project_based_2023,
+  sh_course_implementation_2026: STANDARD_LIBRARY.sh_course_implementation_2026,
+} satisfies Record<string, StandardReference>;
+
+const buildProfileStandards = (draft: CourseDraft, profile: CourseContentProfile): StandardReference[] => {
+  const picks: StandardReference[] = [COURSE_STANDARD_LIBRARY.moe_curriculum_scheme_2022];
+
+  const subjectRef: Record<CourseSubject, StandardReference> = {
+    math: COURSE_STANDARD_LIBRARY.moe_math_2022,
+    science: COURSE_STANDARD_LIBRARY.moe_science_2022,
+    technology: COURSE_STANDARD_LIBRARY.moe_it_2022,
+    art: COURSE_STANDARD_LIBRARY.moe_art_2022,
+    language: COURSE_STANDARD_LIBRARY.moe_language_2022,
+    integrated: COURSE_STANDARD_LIBRARY.sh_project_based_2023,
+  };
+
+  picks.push(subjectRef[profile.subject]);
+
+  if (
+    draft.courseType === 'pbl'
+    || profile.archetype === 'engineering'
+    || profile.archetype === 'inquiry'
+    || profile.domain === 'campus'
+  ) {
+    picks.push(COURSE_STANDARD_LIBRARY.sh_project_based_2023);
+  }
+
+  if (draft.courseType !== 'activity') {
+    picks.push(COURSE_STANDARD_LIBRARY.sh_course_implementation_2026);
+  }
+
+  const deduped = Array.from(new Map(picks.map((item) => [item.id, item])).values()).slice(0, 4);
+  return deduped.map((item) => ({
+    ...item,
+    image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.keyPoint),
+  }));
+};
+
+const buildProfileResourcePool = (draft: CourseDraft, profile: CourseContentProfile): SegmentResource[] => {
+  const topic = profile.primaryLabel;
+  const baseResources: SegmentResource[] = [
+    {
+      title: `课程标准检索：${topic}`,
+      url: 'https://www.moe.gov.cn/srcsite/A26/s8001/',
+      note: '优先核对课程标准、核心素养与实施要求。',
+    },
+    {
+      title: `国家中小学智慧教育平台：${topic}`,
+      url: 'https://basic.smartedu.cn/',
+      note: '查找与本课主题相关的公开课、案例与数字资源。',
+    },
+    {
+      title: `B站检索：${profile.searchQuery}`,
+      url: makeBilibiliSearchUrl(`${profile.searchQuery} 课程 案例`),
+      note: '快速匹配演示视频、实验过程或案例讲解。',
+    },
+    {
+      title: `图片参考：${topic}`,
+      url: makeBaiduImageSearchUrl(`${topic} 场景 结构 设计`),
+      note: '抓取视觉参考、结构草图或现场图片素材。',
+    },
+  ];
+
+  if (profile.domain === 'ecology') {
+    baseResources.splice(2, 1, {
+      title: `生态案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 湿地 观察 实验`),
+      note: '补充生态观察、样本实验与环境行动案例。',
+    });
+  }
+
+  if (profile.domain === 'robotics' || profile.domain === 'maker') {
+    baseResources.splice(2, 1, {
+      title: `工程案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 结构 原型 演示`),
+      note: '查看原型制作、结构设计与调试演示。',
+    });
+  }
+
+  if (profile.domain === 'campus' || profile.domain === 'culture') {
+    baseResources.splice(2, 1, {
+      title: `设计案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 设计 展示 案例`),
+      note: '补充空间设计、品牌表达与展陈案例。',
+    });
+  }
+
+  if (profile.domain === 'ai' || profile.domain === 'data') {
+    baseResources.splice(2, 1, {
+      title: `AI案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} AI 提示词 数据 分析`),
+      note: '查找 AI 协作、数据分析和数字产品案例。',
+    });
+  }
+
+  return baseResources.map((item) => ({
+    ...item,
+    image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.note),
+  }));
+};
+
+const buildCourseHeroImage = (profile: CourseContentProfile, draft: CourseDraft) => {
+  const subtitle = `${draft.basicInfo.subject || typeLabels[draft.courseType]} · ${draft.basicInfo.grade || '课程生成预览'}`;
+  return makeKnowledgeDiagramUrl(profile.visualThemeId, profile.primaryLabel, subtitle);
+};
+
+const buildModuleCardImage = (profile: CourseContentProfile, title: string, phase: string) =>
+  makeKnowledgeDiagramUrl(profile.visualThemeId, title, phase);
+
+const buildLessonCardImage = (profile: CourseContentProfile, title: string, duration: string) =>
+  makeKnowledgeDiagramUrl(profile.visualThemeId, title, duration);
 
 const ACTIVITY_MEDIA_TOPICS: Record<string, Array<{ visual: string; videoTitle: string; bvid: string }>> = {
   A1: [
@@ -1115,45 +1627,99 @@ const buildActivityThemeSegments = (
 
 const buildSegments = (
   draft: CourseDraft,
+  profile: CourseContentProfile,
   courseType: CourseType,
   lessonTitle: string,
   lessonOrder: number,
+  enhancement?: TemplateGenerationEnhancement,
 ): LessonSegmentTemplate[] => {
   const level = draft.preferences.entryDifficulty;
   const segments: LessonSegmentTemplate[] = [];
+  const recommendedResources = [
+    ...(enhancement?.extraResources ?? []),
+    ...buildProfileResourcePool(draft, profile),
+  ].filter((item, index, list) => list.findIndex((candidate) => candidate.title === item.title && candidate.url === item.url) === index);
+  const knowledgePoints = buildLessonKnowledgePoints(profile, draft, lessonTitle);
+  const practiceCard = buildSegmentPracticeCard(profile, courseType, lessonTitle, lessonOrder);
+  const taskChecklist = [
+    `明确本课任务：${lessonTitle}`,
+    profile.archetype === 'engineering'
+      ? '记录结构、材料或数据证据'
+      : profile.archetype === 'inquiry'
+        ? '记录观察现象与关键证据'
+        : profile.archetype === 'design' || profile.archetype === 'expression'
+          ? '完成构思、草图或作品表达'
+          : '整理思路并完成过程记录',
+    level === 'advanced' ? '写出1条可执行的升级方案' : '完成小组汇报或结果整理',
+  ];
 
   segments.push({
     id: `lesson-${lessonOrder}-kickoff`,
-    title: '任务起跑',
+    title: profile.archetype === 'inquiry' ? '观察起步' : '任务起跑',
     duration: '6-8min',
-    description: '用最少步骤完成分组和目标确认，快速进入挑战。',
+    description: profile.archetype === 'inquiry'
+      ? '先看现象、定问题，再进入探究任务。'
+      : '用最少步骤完成分工和目标确认，快速进入挑战。',
     checklist: {
       title: '学生行动卡',
       note: '完成前 2 项即可解锁本课主任务。',
+      items: taskChecklist,
+    },
+  });
+
+  segments.push({
+    id: `lesson-${lessonOrder}-core`,
+    title: profile.archetype === 'engineering'
+      ? '工程工坊'
+      : profile.archetype === 'inquiry'
+        ? '核心探究'
+        : profile.archetype === 'design' || profile.archetype === 'expression'
+          ? '创意工坊'
+          : '核心练习',
+    duration: '15-20min',
+    description: `围绕“${lessonTitle}”完成本课的核心互动与过程记录。`,
+    knowledgeCard: {
+      title: '本课知识卡',
+      points: knowledgePoints,
+      media: [
+        {
+          type: 'image',
+          title: `${lessonTitle}示意图`,
+          url: makeKnowledgeDiagramUrl(profile.visualThemeId, lessonTitle, profile.primaryLabel),
+          note: '按图理解任务，再进入实践。',
+        },
+      ],
+    },
+    practiceCard,
+    checklist: {
+      title: '执行步骤',
+      note: '先完成互动任务，再整理本课结果。',
       items: [
-        `读懂本课挑战：${lessonTitle}`,
-        '完成组内角色分工（组长/记录员/发言人）',
-        level === 'advanced' ? '选择基础线或挑战线任务路径' : '确认基础任务路径并开始执行',
+        `理解“${lessonTitle}”的关键要求`,
+        profile.archetype === 'analysis'
+          ? '整理思路、方法和判断依据'
+          : '记录关键证据或中间过程',
+        '完成本段输出并准备反馈',
       ],
     },
   });
 
-  if (level !== 'easy') {
+  if (level !== 'easy' && practiceCard.mode !== 'game') {
     segments.push({
       id: `lesson-${lessonOrder}-qa`,
-      title: '情境闯关问答',
-      duration: '5min',
-      description: '先做策略选择，再进入下一步实践。',
+      title: '策略判断',
+      duration: '4-5min',
+      description: '用一个关键问题帮助学生快速校准方向。',
       qa: {
-        question: `面对“${lessonTitle}”任务，哪种行动更能帮助你完成高质量成果？`,
+        question: `围绕“${lessonTitle}”，哪种做法更有助于完成高质量成果？`,
         options: [
-          '等老师逐条告诉答案，再开始',
-          '按真实问题动手，边做边留下过程证据',
-          '只追求画面好看，不记录过程',
-          '先跳过协作讨论，直接个人完成',
+          '只看最后结果，不记录过程',
+          '先明确目标，再保留证据并边做边调整',
+          '只凭感觉推进，不和同伴交流',
+          '遇到问题马上放弃当前方案',
         ],
         answerIndex: 1,
-        explanation: '高质量学习要在真实情境中行动、协作，并保留可展示的证据。',
+        explanation: '高质量学习要明确目标、保留证据、及时调整，并通过协作提升结果。',
       },
     });
   }
@@ -1177,7 +1743,7 @@ const buildSegments = (
       title: '拓展资源',
       duration: '课后 10min',
       description: '按需分层，确保不同水平学生都能继续推进。',
-      resources: pickResources(draft.resources),
+      resources: pickResources(draft.resources, recommendedResources),
     });
   }
 
@@ -1741,17 +2307,104 @@ const buildPblAppliedAestheticsModules = (draft: CourseDraft): WaterfallModule[]
   })).filter((module) => module.lessons.length > 0);
 };
 
-const buildPblModules = (draft: CourseDraft): WaterfallModule[] => {
-  if (shouldUseAppliedAestheticsPbl(draft)) {
-    return buildPblAppliedAestheticsModules(draft);
+const distributeLessonsByModule = (lessonCount: number, moduleCount: number) => {
+  const base = Math.floor(lessonCount / moduleCount);
+  const remainder = lessonCount % moduleCount;
+  return Array.from({ length: moduleCount }, (_, index) => base + (index < remainder ? 1 : 0));
+};
+
+const buildPblModuleDescriptors = (profile: CourseContentProfile): Array<Omit<WaterfallModule, 'lessons'>> => {
+  const library: Record<CourseArchetype, Array<Omit<WaterfallModule, 'lessons'>>> = {
+    engineering: [
+      { id: 'P1', phase: '第一阶段：任务拆解', title: '真实需求与任务定义', icon: 'travel_explore', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '真实需求与任务定义', '任务拆解'), tools: ['场景观察卡', '任务拆解表'], objectives: ['看懂真实需求', '明确约束条件'] },
+      { id: 'P2', phase: '第二阶段：方案设计', title: '结构方案与工程验证', icon: 'architecture', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '结构方案与工程验证', '方案设计'), tools: ['结构草图', '验证清单'], objectives: ['提出可行方案', '完成一次验证'] },
+      { id: 'P3', phase: '第三阶段：原型迭代', title: '原型制作与数据优化', icon: 'build', tone: 'slate', duration: '2课时', image: buildModuleCardImage(profile, '原型制作与数据优化', '原型迭代'), tools: ['制作记录单', '测试数据表'], objectives: ['形成阶段原型', '根据证据优化'] },
+      { id: 'P4', phase: '第四阶段：发布答辩', title: '成果发布与迁移应用', icon: 'rocket_launch', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '成果发布与迁移应用', '发布答辩'), tools: ['路演稿', '答辩板'], objectives: ['完成公开表达', '形成迁移建议'] },
+    ],
+    inquiry: [
+      { id: 'P1', phase: '第一阶段：现象观察', title: '情境观察与问题提出', icon: 'visibility', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '情境观察与问题提出', '现象观察'), tools: ['观察记录单', '问题清单'], objectives: ['识别真实现象', '提出探究问题'] },
+      { id: 'P2', phase: '第二阶段：证据采集', title: '实验探究与证据整理', icon: 'science', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '实验探究与证据整理', '证据采集'), tools: ['实验流程卡', '数据记录表'], objectives: ['完成证据采集', '形成初步解释'] },
+      { id: 'P3', phase: '第三阶段：方案形成', title: '结论表达与行动方案', icon: 'fact_check', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '结论表达与行动方案', '方案形成'), tools: ['证据图谱', '表达模板'], objectives: ['形成解释结论', '提出行动建议'] },
+      { id: 'P4', phase: '第四阶段：展示迁移', title: '公开分享与迁移应用', icon: 'campaign', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '公开分享与迁移应用', '展示迁移'), tools: ['展示海报', '反思单'], objectives: ['完成公开分享', '形成迁移计划'] },
+    ],
+    design: [
+      { id: 'P1', phase: '第一阶段：用户洞察', title: '场景观察与需求发现', icon: 'travel_explore', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '场景观察与需求发现', '用户洞察'), tools: ['用户访谈卡', '观察清单'], objectives: ['看懂对象与场景', '明确设计问题'] },
+      { id: 'P2', phase: '第二阶段：概念生成', title: '创意构思与方案打样', icon: 'design_services', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '创意构思与方案打样', '概念生成'), tools: ['概念板', '草图模板'], objectives: ['提出多版方案', '完成初轮打样'] },
+      { id: 'P3', phase: '第三阶段：细节优化', title: '视觉完善与交互校准', icon: 'palette', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '视觉完善与交互校准', '细节优化'), tools: ['配色板', '互评表'], objectives: ['优化细节层级', '提升表达清晰度'] },
+      { id: 'P4', phase: '第四阶段：展陈发布', title: '展示表达与答辩复盘', icon: 'slideshow', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '展示表达与答辩复盘', '展陈发布'), tools: ['展板模板', '答辩脚本'], objectives: ['完成展陈表达', '形成迭代复盘'] },
+    ],
+    analysis: [
+      { id: 'P1', phase: '第一阶段：问题建模', title: '任务界定与变量识别', icon: 'rule', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '任务界定与变量识别', '问题建模'), tools: ['变量表', '任务说明卡'], objectives: ['明确关键变量', '形成判断标准'] },
+      { id: 'P2', phase: '第二阶段：数据整理', title: '信息采集与模型搭建', icon: 'monitoring', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '信息采集与模型搭建', '数据整理'), tools: ['数据表', '分析框架'], objectives: ['整理有效数据', '搭建分析模型'] },
+      { id: 'P3', phase: '第三阶段：结果优化', title: '方案比选与结果优化', icon: 'tune', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '方案比选与结果优化', '结果优化'), tools: ['比选表', '优化记录'], objectives: ['比较方案优劣', '提出优化动作'] },
+      { id: 'P4', phase: '第四阶段：成果沟通', title: '表达发布与迁移应用', icon: 'forum', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '表达发布与迁移应用', '成果沟通'), tools: ['汇报稿', '应用建议卡'], objectives: ['清晰表达结果', '迁移到新情境'] },
+    ],
+    expression: [
+      { id: 'P1', phase: '第一阶段：素材收集', title: '主题理解与素材整理', icon: 'collections_bookmark', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '主题理解与素材整理', '素材收集'), tools: ['素材卡', '主题说明单'], objectives: ['明确表达主题', '完成素材整理'] },
+      { id: 'P2', phase: '第二阶段：创意制作', title: '内容创作与作品成形', icon: 'brush', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '内容创作与作品成形', '创意制作'), tools: ['创作板', '互评清单'], objectives: ['形成阶段作品', '完成一轮修订'] },
+      { id: 'P3', phase: '第三阶段：发布反馈', title: '公开展示与反馈优化', icon: 'campaign', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '公开展示与反馈优化', '发布反馈'), tools: ['发布稿', '反馈记录'], objectives: ['完成公开表达', '根据反馈优化'] },
+      { id: 'P4', phase: '第四阶段：成长复盘', title: '成果归档与迁移复盘', icon: 'history_edu', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '成果归档与迁移复盘', '成长复盘'), tools: ['作品档案', '成长记录单'], objectives: ['沉淀成长证据', '形成迁移建议'] },
+    ],
+    general: [
+      { id: 'P1', phase: '第一阶段：问题定义', title: '真实情境与驱动问题', icon: 'lightbulb', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '真实情境与驱动问题', '问题定义'), tools: ['问题链', '分组协作'], objectives: ['明确驱动问题', '完成项目分工'] },
+      { id: 'P2', phase: '第二阶段：方案实践', title: '方案设计与迭代验证', icon: 'build', tone: 'emerald', duration: '2-3课时', image: buildModuleCardImage(profile, '方案设计与迭代验证', '方案实践'), tools: ['任务单', '阶段复盘'], objectives: ['完成方案打样', '形成可改进证据'] },
+      { id: 'P3', phase: '第三阶段：成果发布', title: '展示表达与反思迁移', icon: 'rocket_launch', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '展示表达与反思迁移', '成果发布'), tools: ['展示答辩', '同伴反馈'], objectives: ['完成成果发布', '形成迁移计划'] },
+      { id: 'P4', phase: '第四阶段：延展深化', title: '应用拓展与持续改进', icon: 'update', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '应用拓展与持续改进', '延展深化'), tools: ['升级清单', '反思卡'], objectives: ['形成升级方向', '完成复盘闭环'] },
+    ],
+  };
+
+  return library[profile.archetype];
+};
+
+const buildNonPblModuleDescriptors = (
+  courseType: Exclude<CourseType, 'pbl'>,
+  profile: CourseContentProfile,
+): Array<Omit<WaterfallModule, 'lessons'>> => {
+  if (courseType === 'activity') {
+    return [
+      { id: 'A1', phase: '第一阶段：情境导入', title: '热身体验与任务发布', icon: 'celebration', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '热身体验与任务发布', '情境导入'), tools: ['热身卡', '任务卡'], objectives: ['激活参与兴趣', '明确活动目标'] },
+      { id: 'A2', phase: '第二阶段：实践挑战', title: '协作体验与过程记录', icon: 'groups', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '协作体验与过程记录', '实践挑战'), tools: ['协作脚手架', '记录单'], objectives: ['完成体验任务', '保留过程证据'] },
+      { id: 'A3', phase: '第三阶段：成果发布', title: '分享表达与反思迁移', icon: 'forum', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '分享表达与反思迁移', '成果发布'), tools: ['展示模板', '反思清单'], objectives: ['完成公开展示', '形成迁移建议'] },
+    ];
   }
 
-  const defaults = [
-    '问题导入与分组',
-    '方案设计与验证',
-    '制作与迭代',
-    '展示与反思',
+  if (profile.subject === 'math' || profile.archetype === 'analysis') {
+    return [
+      { id: 'S1', phase: '第一阶段：概念建模', title: '概念理解与方法建构', icon: 'function', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '概念理解与方法建构', '概念建模'), tools: ['示例拆解', '建模框架'], objectives: ['建立核心概念', '形成解题方法'] },
+      { id: 'S2', phase: '第二阶段：变式训练', title: '策略练习与即时反馈', icon: 'fact_check', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '策略练习与即时反馈', '变式训练'), tools: ['迁移任务', '反馈单'], objectives: ['完成变式训练', '修正关键误区'] },
+      { id: 'S3', phase: '第三阶段：综合迁移', title: '综合应用与挑战提升', icon: 'auto_awesome', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '综合应用与挑战提升', '综合迁移'), tools: ['挑战任务', '同伴讲解'], objectives: ['完成综合应用', '沉淀解题策略'] },
+    ];
+  }
+
+  if (profile.subject === 'science' || profile.archetype === 'inquiry') {
+    return [
+      { id: 'S1', phase: '第一阶段：现象导入', title: '现象观察与问题聚焦', icon: 'visibility', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '现象观察与问题聚焦', '现象导入'), tools: ['观察单', '问题卡'], objectives: ['锁定关键现象', '提出探究问题'] },
+      { id: 'S2', phase: '第二阶段：实验探究', title: '证据采集与结果解释', icon: 'science', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '证据采集与结果解释', '实验探究'), tools: ['实验步骤卡', '数据表'], objectives: ['完成实验探究', '形成证据解释'] },
+      { id: 'S3', phase: '第三阶段：表达应用', title: '结论表达与迁移应用', icon: 'campaign', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '结论表达与迁移应用', '表达应用'), tools: ['解释模板', '迁移任务'], objectives: ['完成结论表达', '链接真实应用'] },
+    ];
+  }
+
+  if (profile.subject === 'art' || profile.archetype === 'design' || profile.archetype === 'expression') {
+    return [
+      { id: 'S1', phase: '第一阶段：审美观察', title: '素材理解与方向确定', icon: 'palette', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '素材理解与方向确定', '审美观察'), tools: ['素材板', '方向卡'], objectives: ['识别审美元素', '明确创作方向'] },
+      { id: 'S2', phase: '第二阶段：创意制作', title: '方案打样与作品优化', icon: 'brush', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '方案打样与作品优化', '创意制作'), tools: ['草图板', '互评单'], objectives: ['完成作品打样', '优化表达层级'] },
+      { id: 'S3', phase: '第三阶段：展示表达', title: '公开展示与反馈复盘', icon: 'slideshow', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '公开展示与反馈复盘', '展示表达'), tools: ['展示脚本', '反馈卡'], objectives: ['清晰表达作品', '完成复盘优化'] },
+    ];
+  }
+
+  return [
+    { id: 'S1', phase: '第一阶段：任务理解', title: '知识主线与任务入口', icon: 'menu_book', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '知识主线与任务入口', '任务理解'), tools: ['任务说明', '结构化板书'], objectives: ['明确学习主线', '理解任务要求'] },
+    { id: 'S2', phase: '第二阶段：实践推进', title: '任务练习与过程反馈', icon: 'fact_check', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '任务练习与过程反馈', '实践推进'), tools: ['练习单', '反馈单'], objectives: ['完成课堂任务', '修正关键问题'] },
+    { id: 'S3', phase: '第三阶段：结果沉淀', title: '表达整理与迁移应用', icon: 'auto_awesome', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '表达整理与迁移应用', '结果沉淀'), tools: ['总结单', '迁移任务'], objectives: ['沉淀学习结果', '形成迁移建议'] },
   ];
+};
+
+const buildPblModules = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): WaterfallModule[] => {
+  const defaults = getArchetypeLessonFallbacks('pbl', profile);
   const milestones = splitText(draft.coreDesign.milestones).map(normalizeLessonTitle);
   const lessonCount = getLessonCount(draft);
   const lessonTitles = [...milestones, ...defaults].slice(0, lessonCount);
@@ -1762,57 +2415,26 @@ const buildPblModules = (draft: CourseDraft): WaterfallModule[] => {
     title: title || `第${index + 1}课时`,
     duration: '45min',
     description: `围绕“${title || `第${index + 1}课时`}”推进项目任务。`,
+    image: buildLessonCardImage(profile, title || `第${index + 1}课时`, '45min'),
     minimalTemplate: buildMinimalTemplate(draft, title || `第${index + 1}课时`, 'pbl'),
-    segments: buildSegments(draft, 'pbl', title || `第${index + 1}课时`, index + 1),
+    segments: buildSegments(draft, profile, 'pbl', title || `第${index + 1}课时`, index + 1, enhancement),
   }));
 
-  const firstCut = Math.max(1, Math.round(lessonSeeds.length * 0.34));
-  const secondCut = Math.max(firstCut + 1, Math.round(lessonSeeds.length * 0.75));
+  const descriptors = buildPblModuleDescriptors(profile);
+  const counts = distributeLessonsByModule(lessonSeeds.length, descriptors.length).filter((count) => count > 0);
 
-  const groups = [
-    lessonSeeds.slice(0, firstCut),
-    lessonSeeds.slice(firstCut, secondCut),
-    lessonSeeds.slice(secondCut),
-  ];
-
-  const descriptors: Omit<WaterfallModule, 'lessons'>[] = [
-    {
-      id: 'P1',
-      phase: '第一阶段：问题定义',
-      title: '真实情境与驱动问题',
-      icon: 'lightbulb',
-      tone: 'teal',
-      duration: '1-2 课时',
-      tools: ['问题链', '分组协作'],
-      objectives: ['明确驱动问题', '完成项目分工'],
-    },
-    {
-      id: 'P2',
-      phase: '第二阶段：方案实践',
-      title: '方案设计与迭代验证',
-      icon: 'build',
-      tone: 'emerald',
-      duration: '2-3 课时',
-      tools: ['任务单', '阶段复盘'],
-      objectives: ['完成方案打样', '形成可改进证据'],
-    },
-    {
-      id: 'P3',
-      phase: '第三阶段：成果发布',
-      title: '展示表达与反思迁移',
-      icon: 'rocket_launch',
-      tone: 'amber',
-      duration: '1 课时',
-      tools: ['展示答辩', '同伴反馈'],
-      objectives: ['完成成果发布', '形成迁移计划'],
-    },
-  ];
-
+  let cursor = 0;
   return descriptors
-    .map((descriptor, index) => ({
-      ...descriptor,
-      lessons: groups[index] ?? [],
-    }))
+    .slice(0, counts.length)
+    .map((descriptor, index) => {
+      const nextCursor = cursor + counts[index];
+      const lessons = lessonSeeds.slice(cursor, nextCursor);
+      cursor = nextCursor;
+      return {
+        ...descriptor,
+        lessons,
+      };
+    })
     .filter((module) => module.lessons.length > 0);
 };
 
@@ -1927,19 +2549,24 @@ const NON_PBL_BLUEPRINT: Record<Exclude<CourseType, 'pbl'>, {
   },
 };
 
-const buildNonPblModules = (draft: CourseDraft): WaterfallModule[] => {
-  if (draft.courseType === 'activity') {
+const buildNonPblModules = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): WaterfallModule[] => {
+  if (draft.courseType === 'activity' && profile.domain === 'ecology') {
     return buildActivityStudentModules(draft);
   }
 
-  const blueprint = NON_PBL_BLUEPRINT[draft.courseType as Exclude<CourseType, 'pbl'>];
   const lessonCount = getLessonCount(draft);
   const seed = buildNonPblSeed(draft);
   const flowTitles = splitText(seed.lessonFlowSeed).map(normalizeLessonTitle);
-  const lessonTitles = [...flowTitles, ...blueprint.lessonFallbacks].slice(0, lessonCount);
+  const fallbackTitles = getArchetypeLessonFallbacks(draft.courseType, profile);
+  const lessonTitles = [...flowTitles, ...fallbackTitles].slice(0, lessonCount);
+  const descriptors = buildNonPblModuleDescriptors(draft.courseType as Exclude<CourseType, 'pbl'>, profile);
   const activeModules = draft.preferences.entryDifficulty === 'advanced'
-    ? blueprint.moduleDescriptors
-    : blueprint.moduleDescriptors.slice(0, 2);
+    ? descriptors
+    : descriptors.slice(0, 2);
 
   let cursor = 0;
   const lessonsPerModule = Math.ceil(lessonCount / activeModules.length);
@@ -1955,8 +2582,9 @@ const buildNonPblModules = (draft: CourseDraft): WaterfallModule[] => {
         title: title || `第${order}课时`,
         duration: '40-45min',
         description: `围绕“${title || `第${order}课时`}”推进课堂任务。`,
+        image: buildLessonCardImage(profile, title || `第${order}课时`, '40-45min'),
         minimalTemplate: buildMinimalTemplate(draft, title || `第${order}课时`, draft.courseType),
-        segments: buildSegments(draft, draft.courseType, title || `第${order}课时`, order),
+        segments: buildSegments(draft, profile, draft.courseType, title || `第${order}课时`, order, enhancement),
       };
     });
 
@@ -2059,15 +2687,17 @@ const buildBlankModules = (courseType: CourseType): WaterfallModule[] => {
   }];
 };
 
-const buildBlankCourseTemplate = (draft: CourseDraft): CourseWaterfallTemplate => {
+const buildBlankCourseTemplate = (draft: CourseDraft, enhancement?: TemplateGenerationEnhancement): CourseWaterfallTemplate => {
   const title = draft.basicInfo.title.trim() || '空白课程模板';
   const grade = draft.basicInfo.grade.trim() || '待填写学段';
   const subject = draft.basicInfo.subject.trim() || '待填写学科';
+  const profile = analyzeCourseProfile(draft);
 
   return {
     title,
     subtitle: `${grade} · ${subject} · ${typeLabels[draft.courseType]}`,
-    summary: '当前为新建课题的空白模板，请先填写课程内容，再生成完整学习页面。',
+    summary: enhancement?.summary || '当前为新建课题的空白模板，请先填写课程内容，再生成完整学习页面。',
+    heroImage: buildCourseHeroImage(profile, draft),
     courseTypeLabel: typeLabels[draft.courseType],
     difficultyLabel: modeLabels[draft.preferences.entryDifficulty],
     standards: [],
@@ -2075,26 +2705,20 @@ const buildBlankCourseTemplate = (draft: CourseDraft): CourseWaterfallTemplate =
   };
 };
 
-const buildStandards = (courseType: CourseType): StandardReference[] => {
-  if (courseType === 'pbl') {
-    return [
-      STANDARD_LIBRARY.sh_project_based_2023,
-      STANDARD_LIBRARY.cn_curriculum_2022,
-      STANDARD_LIBRARY.sh_course_implementation_2026,
-    ];
-  }
-
-  if (courseType === 'standard') {
-    return [
-      STANDARD_LIBRARY.cn_curriculum_2022,
-      STANDARD_LIBRARY.sh_course_implementation_2026,
-    ];
-  }
-
-  return [
-    STANDARD_LIBRARY.sh_project_based_2023,
-    STANDARD_LIBRARY.cn_curriculum_2022,
-  ];
+const buildStandards = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): StandardReference[] => {
+  const base = buildProfileStandards(draft, profile);
+  const merged = [...base, ...(enhancement?.standards ?? [])];
+  return merged
+    .filter((item, index, list) => list.findIndex((candidate) => candidate.title === item.title) === index)
+    .map((item) => ({
+      ...item,
+      image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.keyPoint),
+    }))
+    .slice(0, 6);
 };
 
 const applyOverrides = (
@@ -2141,26 +2765,29 @@ export const mergeTemplateOverrides = (
 export function buildCourseWaterfallTemplate(
   draft: CourseDraft,
   overrides?: TemplateOverrides,
+  enhancement?: TemplateGenerationEnhancement,
 ): CourseWaterfallTemplate {
   if (!hasDraftContent(draft)) {
-    return applyOverrides(buildBlankCourseTemplate(draft), overrides);
+    return applyOverrides(buildBlankCourseTemplate(draft, enhancement), overrides);
   }
 
   const title = draft.basicInfo.title || '未命名课程';
   const grade = draft.basicInfo.grade || '待补充学段';
   const subject = draft.basicInfo.subject || '综合实践';
+  const profile = analyzeCourseProfile(draft);
 
   const modules = draft.courseType === 'pbl'
-    ? buildPblModules(draft)
-    : buildNonPblModules(draft);
+    ? buildPblModules(draft, profile, enhancement)
+    : buildNonPblModules(draft, profile, enhancement);
 
   const template: CourseWaterfallTemplate = {
     title,
     subtitle: `${grade} · ${subject} · ${typeLabels[draft.courseType]}`,
-    summary: draft.basicInfo.summary || `围绕“${title}”生成的互动式课程瀑布流，支持课堂实施与过程证据沉淀。`,
+    summary: enhancement?.summary || draft.basicInfo.summary || `围绕“${title}”生成的互动式课程瀑布流，支持课堂实施与过程证据沉淀。`,
+    heroImage: buildCourseHeroImage(profile, draft),
     courseTypeLabel: typeLabels[draft.courseType],
     difficultyLabel: modeLabels[draft.preferences.entryDifficulty],
-    standards: buildStandards(draft.courseType),
+    standards: buildStandards(draft, profile, enhancement),
     modules: withLessonIndex(modules),
   };
 

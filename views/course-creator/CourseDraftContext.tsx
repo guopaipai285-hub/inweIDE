@@ -204,10 +204,7 @@ const emptyDraft: CourseDraft = {
   },
 };
 
-const PRESET_APPLIED_AESTHETICS = 'pbl-applied-aesthetics';
-const PRESET_RESOURCE_URL = '/pbl-assets/pbl-applied-aesthetics-framework.xlsx';
 const ECO_ACTIVITY_DOC_URL = '/activity-assets/生态文明实践系列赛方案整合.docx';
-const PBL_REFERENCE_TITLE = '因未PBL应用美学课纲框架';
 const ECO_REFERENCE_TITLE = '蓝脉绿网：数字双长生态文明实践系列赛';
 
 const CourseDraftContext = createContext<CourseDraftContextValue | null>(null);
@@ -234,22 +231,6 @@ const safeJsonParse = <T,>(value: string | null): T | null => {
   } catch {
     return null;
   }
-};
-
-const ensurePresetResource = (resources: ResourceItem[]): ResourceItem[] => {
-  const exists = resources.some((item) => item.url === PRESET_RESOURCE_URL);
-  if (exists) return resources;
-  return [
-    ...resources,
-    {
-      id: 'preset_pbl_applied_aesthetics_framework',
-      name: PBL_REFERENCE_TITLE,
-      type: '文档',
-      stage: '课前',
-      url: PRESET_RESOURCE_URL,
-      notes: '自动载入：应用美学PBL课纲原始记录',
-    },
-  ];
 };
 
 const ensureEcoReferenceResource = (resources: ResourceItem[]): ResourceItem[] => {
@@ -321,40 +302,6 @@ const withBridgePatch = (
       ...patch,
     },
   };
-};
-
-const applyPresetIfNeeded = (draft: CourseDraft, preset: string): CourseDraft => {
-  if (preset !== PRESET_APPLIED_AESTHETICS || draft.courseType !== 'pbl') return draft;
-
-  return {
-    ...draft,
-    basicInfo: {
-      ...draft.basicInfo,
-      title: PBL_REFERENCE_TITLE,
-      subject: '综合实践',
-      grade: '小学高段',
-      classHours: '8课时',
-      summary: '围绕《舌尖上的上海》开展应用美学项目化学习，完成调研、包装、传播与终期发布。',
-      objectives: '通过真实任务培养审美表达、问题解决、团队协作与作品展示能力。',
-    },
-    coreDesign: {
-      ...draft.coreDesign,
-      drivingQuestion: '我们如何把上海美食设计成小学生也能看懂、愿意选择的创意商品？',
-      scenario: '学生以“上海本地美食”为对象，完成市场调研、包装设计、品牌传播与终期展演。',
-      milestones: 'Chapter1-2 调研与问题定义\nChapter3-5 包装与品牌打样\nChapter6-7 传播与实战\nChapter8 终期发布与评估',
-    },
-    resources: ensurePresetResource(draft.resources),
-  };
-};
-
-const createPblReferenceDraft = (runtime: RuntimeContext): CourseDraft => {
-  let draft = normalizeDraftForType('pbl', {
-    courseType: 'pbl',
-    preferences: { entryDifficulty: 'normal' },
-  });
-  draft = applyPresetIfNeeded(draft, PRESET_APPLIED_AESTHETICS);
-  draft = withBridgePatch(draft, runtime.bridgePatch);
-  return withSavedTime(draft);
 };
 
 const createEcoActivityReferenceDraft = (runtime: RuntimeContext): CourseDraft => {
@@ -589,17 +536,6 @@ const hasTopicMatching = (
 const ensureReferenceTopics = (store: CourseDraftStore, runtime: RuntimeContext): CourseDraftStore => {
   let next = store;
 
-  const hasPblReference = hasTopicMatching(
-    next,
-    'pbl',
-    (draft) => draft.basicInfo.title.includes(PBL_REFERENCE_TITLE)
-      || draft.resources.some((item) => item.url === PRESET_RESOURCE_URL),
-  );
-  if (!hasPblReference) {
-    const pointer = { courseType: 'pbl' as const, topicId: createTopicId() };
-    next = upsertDraftInStore(next, pointer, createPblReferenceDraft(runtime));
-  }
-
   const hasEcoReference = hasTopicMatching(
     next,
     'activity',
@@ -704,7 +640,6 @@ const ensureStoreReady = (store: CourseDraftStore, runtime: RuntimeContext): Cou
 
 const buildStoreFromLegacy = (legacy: Partial<CourseDraft> | null, runtime: RuntimeContext): CourseDraftStore => {
   let draft = mergeDraft(legacy);
-  draft = applyPresetIfNeeded(draft, runtime.preset);
   draft = withBridgePatch(draft, runtime.bridgePatch);
   if (!draft.meta.lastSavedAt) {
     draft = withSavedTime(draft);

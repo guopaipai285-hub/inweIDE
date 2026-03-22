@@ -1,4 +1,5 @@
 import React from 'react';
+import { requestIDETextChat } from '../../../api';
 import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
@@ -9,6 +10,8 @@ import {
   mergeTemplateOverrides,
   modeLabels,
   ModuleTone,
+  StandardReference,
+  TemplateGenerationEnhancement,
   TemplateOverridePatch,
   typeLabels,
   WaterfallLesson,
@@ -38,6 +41,24 @@ type InstructionResult = {
   patches: DraftPatches;
   overridePatch?: TemplateOverridePatch;
   resetOverrides?: boolean;
+};
+
+type AiCourseSynthesisPayload = {
+  summary?: string;
+  module_titles?: Record<string, string>;
+  lesson_titles?: Record<string, string>;
+  lesson_objectives?: Record<string, string>;
+  standards?: Array<{
+    title: string;
+    source: string;
+    key_point: string;
+    url: string;
+  }>;
+  resources?: Array<{
+    title: string;
+    note: string;
+    url: string;
+  }>;
 };
 
 const moduleToneClass: Record<ModuleTone, string> = {
@@ -98,22 +119,22 @@ const foodResourceImages = [
   '/pbl-assets/food/resource-food-photo.svg',
 ];
 
-const activityHeroImage = '/activity-assets/tangqiao-aerial.jpg';
+const activityHeroImage = '/塘桥公园/俯瞰塘桥公园全景.JPG';
 const activityModuleImages = [
-  '/activity-assets/zhangjiabang-river.jpg',
-  '/activity-assets/feather-closeup.jpg',
-  '/activity-assets/tangqiao-water-area.jpg',
+  '/塘桥公园/巡河.JPG',
+  '/塘桥公园/水质监测.JPG',
+  '/塘桥公园/科普画廊.JPG',
 ];
 const activityLessonImages = [
-  '/activity-assets/zhangjiabang-river-map.png',
-  '/activity-assets/water-sampling.jpg',
-  '/activity-assets/tangqiao-park.jpg',
-  '/activity-assets/water-quality-test.jpg',
+  '/塘桥公园/6张家浜河.png',
+  '/塘桥公园/巡河.JPG',
+  '/塘桥公园/水质观察.JPG',
+  '/塘桥公园/填写学习单.JPG',
 ];
 const activityResourceImages = [
-  '/activity-assets/tangqiao-water-area.jpg',
-  '/activity-assets/zhangjiabang-river-1.png',
-  '/activity-assets/tangqiao-park.jpg',
+  '/塘桥公园/张家浜河故事.JPG',
+  '/塘桥公园/提问河长.JPG',
+  '/塘桥公园/试纸对比.JPG',
 ];
 
 type KidVisualThemeId = 'food' | 'activity' | 'eco' | 'default';
@@ -507,6 +528,132 @@ function buildAutoPatches(draft: CourseDraft): DraftPatches {
   return { quickDesign: quickPatch };
 }
 
+const stringifyDraftForAi = (draft: CourseDraft) => [
+  `课程类型：${typeLabels[draft.courseType]}`,
+  `录入模式：${modeLabels[draft.preferences.entryDifficulty]}`,
+  `课程标题：${draft.basicInfo.title || '未填写'}`,
+  `学科：${draft.basicInfo.subject || '未填写'}`,
+  `年级：${draft.basicInfo.grade || '未填写'}`,
+  `课时数：${draft.basicInfo.classHours || '未填写'}`,
+  `课程概述：${draft.basicInfo.summary || '未填写'}`,
+  `课程目标：${draft.basicInfo.objectives || '未填写'}`,
+  `驱动问题：${draft.coreDesign.drivingQuestion || '未填写'}`,
+  `真实情境：${draft.coreDesign.scenario || '未填写'}`,
+  `最终产品：${draft.coreDesign.finalProduct || '未填写'}`,
+  `里程碑：${draft.coreDesign.milestones || '未填写'}`,
+  `核心任务：${draft.quickDesign.coreTask || '未填写'}`,
+  `活动流程：${draft.quickDesign.activityFlow || '未填写'}`,
+  `预期成果：${draft.quickDesign.expectedOutcome || '未填写'}`,
+  `评价方式：${draft.quickDesign.assessment || '未填写'}`,
+  `分层支持：${draft.quickDesign.supportPlan || '未填写'}`,
+  `拓展任务：${draft.quickDesign.extension || '未填写'}`,
+  `标准学科补充：${[
+    draft.typedQuickDesign.standard.unitTopic,
+    draft.typedQuickDesign.standard.keyKnowledge,
+    draft.typedQuickDesign.standard.misconceptions,
+    draft.typedQuickDesign.standard.practiceArrangement,
+    draft.typedQuickDesign.standard.homeworkBridge,
+  ].filter(Boolean).join('；') || '无'}`,
+  `活动体验补充：${[
+    draft.typedQuickDesign.activity.experienceTheme,
+    draft.typedQuickDesign.activity.warmup,
+    draft.typedQuickDesign.activity.challengeTask,
+    draft.typedQuickDesign.activity.safetyNotice,
+    draft.typedQuickDesign.activity.reflectionPrompt,
+  ].filter(Boolean).join('；') || '无'}`,
+  `社团课程补充：${[
+    draft.typedQuickDesign.club.clubTopic,
+    draft.typedQuickDesign.club.toolList,
+    draft.typedQuickDesign.club.creationSprint,
+    draft.typedQuickDesign.club.showcasePlan,
+    draft.typedQuickDesign.club.operationPlan,
+  ].filter(Boolean).join('；') || '无'}`,
+  `已录入资源：${draft.resources.map((item) => `${item.name} / ${item.type} / ${item.url || '无链接'} / ${item.notes || '无备注'}`).join('；') || '无'}`,
+].join('\n');
+
+const extractJsonPayload = (value: string): AiCourseSynthesisPayload | null => {
+  const cleaned = value.trim();
+  const fenced = cleaned.match(/```json\s*([\s\S]+?)\s*```/i) || cleaned.match(/```\s*([\s\S]+?)\s*```/i);
+  const source = (fenced?.[1] || cleaned).trim();
+  const start = source.indexOf('{');
+  const end = source.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) return null;
+
+  try {
+    return JSON.parse(source.slice(start, end + 1)) as AiCourseSynthesisPayload;
+  } catch {
+    return null;
+  }
+};
+
+const buildAiPreviewSystemPrompt = () => [
+  '你是 Aike 教研中心的课程整合引擎。',
+  '你的任务是：基于老师录入的课程信息，输出一版适合学生互动学习页的结构化整合方案。',
+  '必须优先遵循“未来校园设计师”这套结构化课程骨架，但不要拘泥于固定模块名称。',
+  '你需要根据课程主题、学科、年级、任务内容，重组更合适的模块名称、课时标题、课时目标、课程标准建议与资源入口。',
+  '输出内容必须面向中小学课程使用场景，避免开发者语言。',
+  '资源链接可以给出合适的官方平台、案例检索入口或主题检索链接。',
+  '课程标准建议优先给出国家课程标准、上海项目化学习或课程实施相关依据。',
+  '只输出 JSON，不要输出任何解释。',
+  'JSON 结构必须为：{"summary":"...","module_titles":{"1":"..."},"lesson_titles":{"1":"..."},"lesson_objectives":{"1":"..."},"standards":[{"title":"...","source":"...","key_point":"...","url":"..."}],"resources":[{"title":"...","note":"...","url":"..."}]}',
+  '模块标题最多 4 个，课时标题最多 8 个，课时目标最多 8 个，standards 最多 3 条，resources 最多 4 条。',
+].join('\n');
+
+const toAiEnhancement = (payload: AiCourseSynthesisPayload | null): {
+  overrides: ReturnType<typeof createEmptyTemplateOverrides>;
+  enhancement: TemplateGenerationEnhancement;
+} => {
+  const overrides = createEmptyTemplateOverrides();
+  const enhancement: TemplateGenerationEnhancement = {};
+
+  if (!payload) return { overrides, enhancement };
+
+  if (payload.summary?.trim()) {
+    enhancement.summary = payload.summary.trim();
+  }
+
+  Object.entries(payload.module_titles || {}).forEach(([key, value]) => {
+    const index = Number(key);
+    if (index > 0 && value?.trim()) overrides.moduleTitles[index] = value.trim();
+  });
+
+  Object.entries(payload.lesson_titles || {}).forEach(([key, value]) => {
+    const index = Number(key);
+    if (index > 0 && value?.trim()) overrides.lessonTitles[index] = value.trim();
+  });
+
+  Object.entries(payload.lesson_objectives || {}).forEach(([key, value]) => {
+    const index = Number(key);
+    if (index > 0 && value?.trim()) overrides.lessonObjectives[index] = value.trim();
+  });
+
+  const standards: StandardReference[] = (payload.standards || [])
+    .filter((item) => item.title?.trim() && item.key_point?.trim() && item.url?.trim())
+    .slice(0, 3)
+    .map((item, index) => ({
+      id: `ai-standard-${index + 1}`,
+      title: item.title.trim(),
+      source: item.source?.trim() || 'AI整合建议',
+      keyPoint: item.key_point.trim(),
+      url: item.url.trim(),
+    }));
+
+  if (standards.length) enhancement.standards = standards;
+
+  const resources = (payload.resources || [])
+    .filter((item) => item.title?.trim() && item.url?.trim())
+    .slice(0, 4)
+    .map((item) => ({
+      title: item.title.trim(),
+      note: item.note?.trim() || 'AI整合建议资源',
+      url: item.url.trim(),
+    }));
+
+  if (resources.length) enhancement.extraResources = resources;
+
+  return { overrides, enhancement };
+};
+
 export default function PreviewPage() {
   const {
     draft,
@@ -519,6 +666,11 @@ export default function PreviewPage() {
 
   const [input, setInput] = React.useState('');
   const [overrides, setOverrides] = React.useState(createEmptyTemplateOverrides);
+  const [autoOverrides, setAutoOverrides] = React.useState(createEmptyTemplateOverrides);
+  const [autoEnhancement, setAutoEnhancement] = React.useState<TemplateGenerationEnhancement>({});
+  const [isSynthesizing, setIsSynthesizing] = React.useState(false);
+  const [lastSynthesisKey, setLastSynthesisKey] = React.useState('');
+  const synthesisPendingKeyRef = React.useRef('');
   const [activeModuleId, setActiveModuleId] = React.useState('');
   const [activeLessonId, setActiveLessonId] = React.useState('');
   const [expandedLessons, setExpandedLessons] = React.useState<Record<string, boolean>>({});
@@ -547,9 +699,31 @@ export default function PreviewPage() {
     },
   ]);
 
+  const effectiveOverrides = React.useMemo(
+    () => ({
+      moduleTitles: { ...autoOverrides.moduleTitles, ...overrides.moduleTitles },
+      lessonTitles: { ...autoOverrides.lessonTitles, ...overrides.lessonTitles },
+      lessonObjectives: { ...autoOverrides.lessonObjectives, ...overrides.lessonObjectives },
+    }),
+    [autoOverrides, overrides],
+  );
+
+  const synthesisFingerprint = React.useMemo(
+    () => JSON.stringify({
+      courseType: draft.courseType,
+      mode: draft.preferences.entryDifficulty,
+      basicInfo: draft.basicInfo,
+      coreDesign: draft.coreDesign,
+      quickDesign: draft.quickDesign,
+      typedQuickDesign: draft.typedQuickDesign,
+      resources: draft.resources,
+    }),
+    [draft],
+  );
+
   const template = React.useMemo(
-    () => buildCourseWaterfallTemplate(draft, overrides),
-    [draft, overrides],
+    () => buildCourseWaterfallTemplate(draft, effectiveOverrides, autoEnhancement),
+    [draft, effectiveOverrides, autoEnhancement],
   );
 
   const moduleIdKey = React.useMemo(() => template.modules.map((module) => module.id).join('|'), [template]);
@@ -596,6 +770,75 @@ export default function PreviewPage() {
     if (!activeLesson) return;
     setExpandedLessons((prev) => (prev[activeLesson.id] ? prev : { ...prev, [activeLesson.id]: true }));
   }, [activeLesson]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const shouldRun = synthesisFingerprint !== lastSynthesisKey
+      && synthesisPendingKeyRef.current !== synthesisFingerprint
+      && (
+        draft.basicInfo.title.trim()
+        || draft.basicInfo.summary.trim()
+        || draft.coreDesign.drivingQuestion.trim()
+        || draft.quickDesign.coreTask.trim()
+      );
+
+    if (!shouldRun) return;
+
+    const run = async () => {
+      synthesisPendingKeyRef.current = synthesisFingerprint;
+      setIsSynthesizing(true);
+
+      try {
+        const response = await requestIDETextChat({
+          projectId: draft.integration.projectId || `course-preview-${draft.basicInfo.title.trim() || draft.courseType}`,
+          stage: 'engineering',
+          systemPrompt: buildAiPreviewSystemPrompt(),
+          messages: [
+            {
+              role: 'user',
+              text: `请根据以下课程录入内容，输出结构化课程整合 JSON：\n${stringifyDraftForAi(draft)}`,
+            },
+          ],
+        });
+
+        if (cancelled) return;
+
+        const payload = extractJsonPayload(response.text);
+        const { overrides: nextAutoOverrides, enhancement } = toAiEnhancement(payload);
+
+        setAutoOverrides(nextAutoOverrides);
+        setAutoEnhancement(enhancement);
+        setLastSynthesisKey(synthesisFingerprint);
+        setMessages((prev) => {
+          const filtered = prev.filter((item) => item.id !== 'ai-auto-synthesis');
+          return [
+            ...filtered,
+            {
+              id: 'ai-auto-synthesis',
+              role: 'ai',
+              text: '已根据录入内容完成一轮 AI 课程整合，模块命名、课时目标、课程标准和资源入口已刷新。',
+            },
+          ];
+        });
+      } catch (error) {
+        if (cancelled) return;
+        console.error('Preview synthesis error:', error);
+        setAutoOverrides(createEmptyTemplateOverrides());
+        setAutoEnhancement({});
+        setLastSynthesisKey(synthesisFingerprint);
+      } finally {
+        synthesisPendingKeyRef.current = '';
+        if (!cancelled) setIsSynthesizing(false);
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draft, lastSynthesisKey, synthesisFingerprint]);
 
   const resolveSegmentQa = (segment: SegmentView) => {
     if (segment.practiceCard?.mode === 'game' && segment.practiceCard.game) {
@@ -886,6 +1129,16 @@ export default function PreviewPage() {
     const next = [...messages, { id: `user-${Date.now()}`, role: 'user', text: content } as ChatMessage];
     const { reply, patches, overridePatch, resetOverrides } = processInstruction(content);
     const draftAfter = mergeDraftWithPatches(draft, patches);
+    const nextManualOverrides = resetOverrides
+      ? createEmptyTemplateOverrides()
+      : overridePatch
+        ? mergeTemplateOverrides(overrides, overridePatch)
+        : overrides;
+    const mergedPreviewOverrides = {
+      moduleTitles: { ...autoOverrides.moduleTitles, ...nextManualOverrides.moduleTitles },
+      lessonTitles: { ...autoOverrides.lessonTitles, ...nextManualOverrides.lessonTitles },
+      lessonObjectives: { ...autoOverrides.lessonObjectives, ...nextManualOverrides.lessonObjectives },
+    };
 
     if (resetOverrides) {
       setOverrides(createEmptyTemplateOverrides());
@@ -896,7 +1149,8 @@ export default function PreviewPage() {
     applyPatches(patches);
     const expectedModuleCount = buildCourseWaterfallTemplate(
       draftAfter,
-      resetOverrides ? createEmptyTemplateOverrides() : mergeTemplateOverrides(overrides, overridePatch),
+      mergedPreviewOverrides,
+      autoEnhancement,
     ).modules.length;
 
     setMessages([
@@ -930,7 +1184,7 @@ export default function PreviewPage() {
     ? foodHeroImage
     : isActivityTheme
       ? activityHeroImage
-      : seedImage(courseHeroSeed[draft.courseType], 1600, 800);
+      : (template.heroImage || seedImage(courseHeroSeed[draft.courseType], 1600, 800));
 
   const rootThemeClass = isFoodTheme
     ? 'kid-theme-paper kid-theme-food'
@@ -945,17 +1199,24 @@ export default function PreviewPage() {
       <main className="flex-1 py-8 px-4 md:px-8 max-w-[1500px] mx-auto w-full">
         <StepIndicator currentStep={4} />
 
-        <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6">
-          <section className={`bg-white rounded-[2rem] border-4 border-steam-dark p-5 flex flex-col min-h-[720px] shadow-cartoon ${isPlayfulTheme ? 'kid-panel' : ''}`}>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)] xl:items-start">
+          <aside className="xl:sticky xl:top-24 xl:self-start">
+            <section className={`bg-white rounded-[2rem] border-4 border-steam-dark p-5 flex flex-col min-h-[720px] shadow-cartoon xl:h-[calc(100vh-7.5rem)] xl:min-h-[calc(100vh-7.5rem)] xl:max-h-[calc(100vh-7.5rem)] xl:overflow-hidden ${isPlayfulTheme ? 'kid-panel' : ''}`}>
             <div className="mb-4">
               <h2 className={`text-xl font-black text-steam-dark flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
                 <span className="material-symbols-outlined text-[22px] text-steam-blue">chat</span>
-                课程设计对话窗口
+                课程设计AI助手
               </h2>
               <p className="text-sm font-medium text-gray-500 mt-1">左侧微调设计，右侧实时生成学生端互动学习页。</p>
+              {isSynthesizing ? (
+                <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-steam-blue/10 px-3 py-1 text-xs font-black text-steam-blue">
+                  <span className="size-2 rounded-full bg-steam-blue animate-pulse" />
+                  正在根据录入内容整合课程结构...
+                </div>
+              ) : null}
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 pr-1">
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
@@ -988,7 +1249,8 @@ export default function PreviewPage() {
                 </button>
               </div>
             </div>
-          </section>
+            </section>
+          </aside>
 
           <section className={`relative overflow-hidden rounded-[2rem] border-4 border-steam-dark p-5 md:p-6 shadow-cartoon ${visualTheme.previewShellClass} ${isPlayfulTheme ? 'kid-shell' : ''}`}>
             {isFoodTheme ? (
@@ -1075,7 +1337,7 @@ export default function PreviewPage() {
                     ? foodModuleImages[index % foodModuleImages.length]
                     : isActivityTheme
                       ? activityModuleImages[index % activityModuleImages.length]
-                      : seedImage(moduleImageSeed[draft.courseType][index] || `${draft.courseType}-module-${index + 1}`, 640, 360);
+                      : (module.image || seedImage(moduleImageSeed[draft.courseType][index] || `${draft.courseType}-module-${index + 1}`, 640, 360));
                   const moduleIcon = isActivityTheme
                     ? (module.icon || 'forest')
                     : ['travel_explore', 'inventory_2', 'campaign', 'emoji_events'][index % 4];
@@ -1099,13 +1361,16 @@ export default function PreviewPage() {
                     >
                       <div className="relative h-28">
                         <img src={moduleImage} alt={module.title} className="absolute inset-0 w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
                         <div className="absolute left-2 top-2 rounded-full bg-white/90 px-1.5 py-1 text-primary-teal">
                           <span className="material-symbols-outlined text-[14px] leading-none">{moduleIcon}</span>
                         </div>
-                        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-white text-xs font-semibold">
-                          <span>{module.phase}</span>
-                          <span>{module.lessons.length} 课时</span>
+                        <div className="absolute right-2 top-2 rounded-full bg-white/92 px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm">
+                          {module.lessons.length} 课时
+                        </div>
+                        <div className="absolute bottom-2 left-3">
+                          <span className="inline-flex rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-sm">
+                            {module.phase}
+                          </span>
                         </div>
                       </div>
                       <div className="p-3">
@@ -1130,12 +1395,13 @@ export default function PreviewPage() {
                         ? foodModuleImages[template.modules.findIndex((item) => item.id === activeModule.id) % foodModuleImages.length]
                         : isActivityTheme
                           ? activityModuleImages[template.modules.findIndex((item) => item.id === activeModule.id) % activityModuleImages.length]
-                        : seedImage(moduleImageSeed[draft.courseType][template.modules.findIndex((item) => item.id === activeModule.id)] || `${draft.courseType}-active`, 640, 360)}
+                        : (activeModule.image || seedImage(moduleImageSeed[draft.courseType][template.modules.findIndex((item) => item.id === activeModule.id)] || `${draft.courseType}-active`, 640, 360))}
                       alt={activeModule.title}
                       className="absolute inset-0 w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 to-transparent" />
-                    <div className="absolute left-3 bottom-3 text-white text-sm font-semibold">{activeModule.phase}</div>
+                    <div className="absolute left-3 bottom-3 rounded-full bg-white/92 px-3 py-1 text-sm font-semibold text-slate-700 shadow-sm">
+                      {activeModule.phase}
+                    </div>
                   </div>
                   <div>
                     <div className="flex items-center flex-wrap gap-2">
@@ -1223,11 +1489,11 @@ export default function PreviewPage() {
                     ? foodLessonImages[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % foodLessonImages.length]
                     : isActivityTheme
                       ? activityLessonImages[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % activityLessonImages.length]
-                    : seedImage(
+                    : (lesson.image || seedImage(
                       `${lessonImageSeed[(activeLessonIndex >= 0 ? activeLessonIndex : lesson.order) % lessonImageSeed.length]}-${draft.courseType}-${lesson.order}`,
                       640,
                       360,
-                    );
+                    ));
                   const expanded = Boolean(expandedLessons[lesson.id]);
                   const progress = getLessonProgress(lesson);
 
@@ -1337,12 +1603,11 @@ export default function PreviewPage() {
                                               >
                                                 <div className="relative h-20">
                                                   <img src={cover} alt={media.title} className="absolute inset-0 w-full h-full object-cover" />
-                                                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                                                   <div className="absolute top-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-white/85 text-slate-700">
                                                     {media.type === 'video' ? 'B站视频' : media.type === 'gif' ? '动图' : '示意图'}
                                                   </div>
-                                                  <div className="absolute left-2 right-2 bottom-1 text-white text-[11px] font-semibold line-clamp-1">{media.title}</div>
                                                 </div>
+                                                <div className="px-2 pt-1.5 text-[11px] font-semibold text-slate-800 line-clamp-1">{media.title}</div>
                                                 {media.note ? (
                                                   <div className="px-2 py-1.5 text-[11px] text-slate-600 line-clamp-2">{media.note}</div>
                                                 ) : null}
@@ -1706,9 +1971,8 @@ export default function PreviewPage() {
                                             >
                                               <div className="relative h-20">
                                                 <img src={finalResourceImage} alt={resource.title} className="absolute inset-0 w-full h-full object-cover" />
-                                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                                                <div className="absolute left-2 right-2 bottom-1 text-white text-[11px] font-semibold line-clamp-1">{resource.title}</div>
                                               </div>
+                                              <div className="px-2 pt-1.5 text-[11px] font-semibold text-slate-800 line-clamp-1">{resource.title}</div>
                                               {resource.note ? (
                                                 <div className="px-2 py-1.5 text-[11px] text-slate-600 line-clamp-2">{resource.note}</div>
                                               ) : null}
@@ -1740,9 +2004,8 @@ export default function PreviewPage() {
                   className={`rounded-xl border overflow-hidden hover:border-primary-teal/40 transition-colors ${visualTheme.statCardClass} ${isPlayfulTheme ? 'kid-card' : ''}`}
                 >
                   <div className="relative h-20">
-                    <img src={seedImage(`standard-${index}-${standard.id}`, 520, 240)} alt={standard.title} className="absolute inset-0 w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                    <div className="absolute left-3 right-3 bottom-2 text-white text-xs font-semibold line-clamp-1">课程标准链接</div>
+                    <img src={standard.image || seedImage(`standard-${index}-${standard.id}`, 520, 240)} alt={standard.title} className="absolute inset-0 w-full h-full object-cover" />
+                    <div className="absolute left-2 top-2 rounded-full bg-white/92 px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm">课程标准链接</div>
                   </div>
                   <div className="p-3">
                     <div className="text-sm font-semibold text-slate-800 line-clamp-2">{standard.title}</div>
