@@ -124,6 +124,12 @@ function generateAIReply(moduleId: string, userText: string, ability: number): s
   return `很好，继续推进。下一问：把你的想法改写成一句可执行任务（谁在什么地点做什么），并说出一个完成标准。`;
 }
 
+function getMetaCardWeight(items: string[] | undefined, baseWeight: number, itemWeight: number, charWeight: number) {
+  const safeItems = items ?? [];
+  const totalChars = safeItems.reduce((sum, item) => sum + item.length, 0);
+  return baseWeight + safeItems.length * itemWeight + Math.min(14, Math.ceil(totalChars / 16)) * charWeight;
+}
+
 export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) => {
   const chatStorageKey = `fc-ai-chat-${module.id}`;
   const abilityStorageKey = `fc-ai-ability-${module.id}`;
@@ -143,6 +149,20 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
   const [aiContext, setAiContext] = useState(defaultContext);
   const courseHostBridge = useCourseHostBridge();
   const { getItem, setItem } = useCoursePersistence();
+  const metaCardWeights = useMemo(() => {
+    const objectivesWeight = getMetaCardWeight(module.objectives, 20, 5, 1.4);
+    const toolsWeight = getMetaCardWeight(module.tools, 12, 3, 0.8);
+    const deliverablesWeight = module.deliverables ? getMetaCardWeight(module.deliverables, 15, 4, 1.1) : 0;
+    const rulesWeight = getMetaCardWeight(ENGINEERING_ACTION_RULES, 18, 4, 1.2);
+    const totalWeight = objectivesWeight + toolsWeight + deliverablesWeight + rulesWeight;
+
+    return {
+      objectives: `${(objectivesWeight / totalWeight) * 100}%`,
+      tools: `${(toolsWeight / totalWeight) * 100}%`,
+      deliverables: deliverablesWeight ? `${(deliverablesWeight / totalWeight) * 100}%` : undefined,
+      rules: `${(rulesWeight / totalWeight) * 100}%`,
+    };
+  }, [module.deliverables, module.objectives, module.tools]);
 
   useEffect(() => {
     const rawMessages = getItem(chatStorageKey);
@@ -301,31 +321,12 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
         </div>
       )}
 
-      <div className={`max-w-6xl mx-auto px-4 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 ${module.id === 'P4' ? '' : 'mt-16'}`}>
-        {/* Main Content: Waterfall Lessons */}
-        <div className="lg:col-span-9 space-y-12">
-          {module.lessons.map((lesson, index) => (
-            <section
-              key={lesson.id}
-              id={`lesson-${lesson.id}`}
-              className="min-h-[calc(100vh-240px)] scroll-mt-24"
-            >
-              <LessonCard
-                moduleId={module.id}
-                lesson={lesson}
-                index={index}
-                totalLessons={module.lessons.length}
-                aiAbility={aiAbility}
-                onAskAI={handleAskAI}
-              />
-            </section>
-          ))}
-        </div>
-
-        {/* Sidebar: Meta Info */}
-        <div className="lg:col-span-3 space-y-4">
-          {/* Objectives Card */}
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+      <div className={`max-w-6xl mx-auto px-4 md:px-8 ${module.id === 'P4' ? '' : 'mt-16'}`}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:flex xl:items-stretch">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[220px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.objectives, flexGrow: 1.2 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-red text-[20px]">track_changes</span>
               核心目标
@@ -342,8 +343,10 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             </ul>
           </div>
 
-          {/* Tools Card */}
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[190px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.tools, flexGrow: 0.9 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-blue text-[20px]">construction</span>
               关键工具
@@ -357,26 +360,31 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             </div>
           </div>
 
-          {/* Deliverables Card */}
-          {module.deliverables && (
-            <div className="bg-steam-yellow rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 relative overflow-hidden">
-               <span className="material-icons-round absolute -right-4 -bottom-4 text-7xl text-black/10 rotate-12">emoji_events</span>
-               <h3 className="font-display font-bold text-base text-steam-dark mb-3 relative z-10 flex items-center gap-2">
+          {module.deliverables ? (
+            <div
+              className="bg-steam-yellow rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 relative overflow-hidden xl:min-w-[220px] xl:max-w-none"
+              style={{ flexBasis: metaCardWeights.deliverables, flexGrow: 1 }}
+            >
+              <span className="material-icons-round absolute -right-4 -bottom-4 text-7xl text-black/10 rotate-12">emoji_events</span>
+              <h3 className="font-display font-bold text-base text-steam-dark mb-3 relative z-10 flex items-center gap-2">
                 <span className="material-icons-round text-[20px]">star</span>
                 本章成果
               </h3>
               <ul className="space-y-2 relative z-10">
                 {module.deliverables.map((item, i) => (
-                   <li key={i} className="flex items-center gap-2 font-bold text-steam-dark text-xs">
-                      <span className="material-icons-round text-[16px]">check_box</span>
-                      {item}
-                   </li>
+                  <li key={i} className="flex items-center gap-2 font-bold text-steam-dark text-xs">
+                    <span className="material-icons-round text-[16px]">check_box</span>
+                    {item}
+                  </li>
                 ))}
               </ul>
             </div>
-          )}
+          ) : null}
 
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[230px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.rules, flexGrow: 1.15 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-green text-[20px]">rule</span>
               工程行动准则
@@ -394,6 +402,24 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
           </div>
         </div>
 
+        <div className="mt-10 space-y-12">
+          {module.lessons.map((lesson, index) => (
+            <section
+              key={lesson.id}
+              id={`lesson-${lesson.id}`}
+              className="min-h-[calc(100vh-240px)] scroll-mt-24"
+            >
+              <LessonCard
+                moduleId={module.id}
+                lesson={lesson}
+                index={index}
+                totalLessons={module.lessons.length}
+                aiAbility={aiAbility}
+                onAskAI={handleAskAI}
+              />
+            </section>
+          ))}
+        </div>
       </div>
       {import.meta.env.DEV && courseHostBridge.onExportLocalData && (
         <div className="max-w-6xl mx-auto px-4 md:px-8 mt-8 flex justify-center">

@@ -1316,14 +1316,13 @@ export const TOOLBOX: Resource[] = [
   { name: 'AI 提示词生图（课程 IDE）', url: 'http://127.0.0.1:3000/', category: 'AI', description: '直接进入课程 IDE，粘贴提示词并生成方案图。' },
   { name: '混元 3D（腾讯官网）', url: 'https://3d.hunyuan.tencent.com/', category: 'AI', description: '腾讯混元 3D 官网，进行文生3D/图生3D。' },
   { name: '拓竹切片（官网）', url: 'https://bambulab.com/zh-cn', category: '3D', description: '拓竹官网，查看 Bambu Studio 与设备资料。' },
-  { name: '激光测距仪', url: '#', category: 'Measurement', description: '快速测量长宽高与关键尺寸。' },
   { name: '摄影测量/贴图', url: '#', category: 'Measurement', description: '多角度拍摄，辅助还原材质与建模参考。' },
   { name: '建筑案例（望京SOHO/东滩/竹藤馆）', url: 'https://search.bilibili.com/all?keyword=%E6%9C%9B%E4%BA%ACSOHO%20%E5%B4%87%E6%98%8E%E4%B8%9C%E6%BB%A9%20%E7%AB%B9%E8%97%A4%E9%A6%86%20%E5%BB%BA%E7%AD%91%20%E6%A1%88%E4%BE%8B', category: 'Reference', description: '用于课件同款案例拆解（社会派/学院派/设计院派，可筛选 3-5 分钟片段）。' },
 ];
 
 export const BADGES: Badge[] = [
-  { id: 'b1', name: '实事求是', icon: 'fact_check', color: 'text-steam-blue', unlocked: true, description: '完成测绘与数据自洽复盘' },
-  { id: 'b2', name: 'AI找问题小能手', icon: 'psychology', color: 'text-steam-red', unlocked: true, description: '完成 AI 环境分析与筛选' },
-  { id: 'b3', name: '制造工匠', icon: 'precision_manufacturing', color: 'text-steam-yellow', unlocked: false, description: '完成 3D 打印与后处理' },
-  { id: 'b4', name: '发布会讲述者', icon: 'campaign', color: 'text-steam-green', unlocked: false, description: '完成成果路演展示' },
+  { id: 'b1', name: '实事求是', icon: 'fact_check', color: 'text-steam-blue', image: '/badges/badge-1.png', unlocked: true, description: '完成测绘与数据自洽复盘' },
+  { id: 'b2', name: 'AI找问题小能手', icon: 'psychology', color: 'text-steam-red', image: '/badges/badge-2.png', unlocked: true, description: '完成 AI 环境分析与筛选' },
+  { id: 'b3', name: '制造工匠', icon: 'precision_manufacturing', color: 'text-steam-yellow', image: '/badges/badge-3.png', unlocked: false, description: '完成 3D 打印与后处理' },
+  { id: 'b4', name: '发布会讲述者', icon: 'campaign', color: 'text-steam-green', image: '/badges/badge-4.png', unlocked: false, description: '完成成果路演展示' },
 ];
