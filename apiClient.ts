@@ -1,7 +1,7 @@
 // FutureIDE V1.7 - 前端 API 调用
 // 连接到 NestJS 后端
 
-import { IDEChatMessage, IDEStage, User, UserRole } from './types';
+import { IDEChatMessage, IDEStage, TeacherDashboardData, TeacherManagedClass, TeacherAccountRequest, User, UserRole } from './types';
 import { getSystemConfig } from './services/configService';
 
 // ============================================
@@ -105,6 +105,25 @@ export async function getCurrentUser() {
 
 export function logout() {
   setAuthToken(null);
+}
+
+export async function fetchTeacherDashboard() {
+  const response = await fetch(`${getApiBaseUrl()}/api/users/teacher-dashboard`, {
+    headers: getAuthHeaders(),
+  });
+  return handleResponse<TeacherDashboardData>(response);
+}
+
+export async function updateTeacherDashboard(data: {
+  classes: TeacherManagedClass[];
+  accountRequests: TeacherAccountRequest[];
+}) {
+  const response = await fetch(`${getApiBaseUrl()}/api/users/teacher-dashboard`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  return handleResponse<TeacherDashboardData>(response);
 }
 
 // ============================================

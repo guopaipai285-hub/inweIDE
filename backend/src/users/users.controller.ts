@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Put, Param, Body, UseGuards, Request } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -6,6 +6,16 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 @UseGuards(JwtAuthGuard)
 export class UsersController {
   constructor(private usersService: UsersService) {}
+
+  @Get('teacher-dashboard')
+  async getTeacherDashboard(@Request() req: any) {
+    return this.usersService.getTeacherDashboard(req.user.id);
+  }
+
+  @Put('teacher-dashboard')
+  async updateTeacherDashboard(@Request() req: any, @Body() data: any) {
+    return this.usersService.updateTeacherDashboard(req.user.id, data);
+  }
 
   @Get(':id')
   async getUser(@Param('id') id: string) {

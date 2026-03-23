@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { registerUser } from '../apiClient';
 import { createStudentUser } from '../utils/userFactory';
 import { User, UserRole } from '../types';
 import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
+import { normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
 
 interface StudentRegistrationFormProps {
   onSubmit: (user: User) => void;
@@ -25,9 +27,12 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
 
     // 验证
     const newErrors: Record<string, string> = {};
@@ -40,9 +45,33 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
       return;
     }
 
-    // 创建用户
-    const user = createStudentUser(formData);
-    onSubmit(user);
+    const localUser = createStudentUser(formData);
+    setIsSubmitting(true);
+
+    try {
+      const result = await registerUser({
+        name: formData.name,
+        studentId: formData.studentId,
+        gender: formData.gender,
+        age: formData.age,
+        avatar: formData.avatar,
+        role: UserRole.STUDENT,
+      });
+      const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
+      onSubmit(mergedUser);
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '注册失败，请重试';
+      if (message.includes('已被注册')) {
+        setSubmitError('这个学号已经注册过了，请直接登录');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    const fallbackUser = saveRegisteredUser(localUser);
+    onSubmit(fallbackUser);
+    setIsSubmitting(false);
   };
 
   return (
@@ -185,11 +214,17 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
           </div>
 
           {/* 提交按钮 */}
+          {submitError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {submitError}
+            </div>
+          )}
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105"
+            className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105 disabled:opacity-60 disabled:hover:scale-100"
+            disabled={isSubmitting}
           >
-            完成注册
+            {isSubmitting ? '注册中...' : '完成注册'}
           </button>
         </form>
       </div>
