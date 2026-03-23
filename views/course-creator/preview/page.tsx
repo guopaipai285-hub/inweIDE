@@ -4,6 +4,11 @@ import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
 import { COURSE_CREATOR_THEME } from '../courseCreatorTheme';
+import { convertDraftToCourseConfig } from '../../../utils/courseConverter';
+import { getCourseById, saveCourse } from '../../../api/courses';
+import { CourseVisibility } from '../../../types/course';
+import { readJson } from '../../../storage';
+import { User } from '../../../types';
 import {
   buildCourseWaterfallTemplate,
   createEmptyTemplateOverrides,
@@ -657,6 +662,7 @@ const toAiEnhancement = (payload: AiCourseSynthesisPayload | null): {
 export default function PreviewPage() {
   const {
     draft,
+    activeTopicId,
     updateBasicInfo,
     updateCoreDesign,
     updateQuickDesign,
@@ -1166,18 +1172,62 @@ export default function PreviewPage() {
 
   const handlePublishCourse = () => {
     const courseTitle = draft.basicInfo.title.trim() || template.title;
+    const currentUser =
+      readJson<User | null>('futureide_user_v2', null) ||
+      readJson<User | null>('futureide_user_v1', null);
+    const publishedCourseId = `course-topic-${activeTopicId}`;
+    const existingCourse = getCourseById(publishedCourseId);
+    const baseCourse = convertDraftToCourseConfig(
+      {
+        ...draft,
+        integration: {
+          ...draft.integration,
+          projectId: publishedCourseId,
+          userName: currentUser?.name || draft.integration.userName || 'Aike教师',
+        },
+      },
+      template,
+      currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'local-user',
+    );
+
+    saveCourse({
+      ...existingCourse,
+      ...baseCourse,
+      id: publishedCourseId,
+      title: courseTitle,
+      description: draft.basicInfo.summary.trim() || template.summary,
+      image: heroImage,
+      author: currentUser?.name || existingCourse?.author || draft.integration.userName || 'Aike教师',
+      authorId: currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'local-user',
+      authorName: currentUser?.name || existingCourse?.authorName || draft.integration.userName || 'Aike教师',
+      visibility: CourseVisibility.PUBLIC,
+      status: 'published',
+      publishedAt: Date.now(),
+      createdAt: existingCourse?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
+      enrolledCount: existingCourse?.enrolledCount ?? 0,
+      viewCount: existingCourse?.viewCount ?? 0,
+    });
+
     markPublished();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('futureide:courses-updated', {
+          detail: { courseId: publishedCourseId, title: courseTitle },
+        }),
+      );
+    }
     if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
       window.parent.postMessage({
         type: 'futureide:course-published',
         payload: {
-          projectId: draft.integration.projectId,
-          projectTitle: draft.integration.projectTitle,
+          projectId: publishedCourseId,
+          projectTitle: draft.integration.projectTitle || courseTitle,
           courseTitle,
         },
       }, '*');
     }
-    setPublishHint(`已发布：${courseTitle}`);
+    setPublishHint(`${existingCourse ? '已更新发布' : '已发布'}：${courseTitle}`);
   };
 
   const heroImage = isFoodTheme

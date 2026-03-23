@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { IMAGES, PROJECTS, DEFAULT_PROJECT_ID, PROJECT_IDS } from '../constants';
 import {
@@ -15,6 +15,7 @@ import {
 import { AbilityScoreSection } from '../components/AbilityScoreSection';
 import { AikeGradientTitle } from '../components/AikeGradientTitle';
 import { TeacherDashboard } from '../components/TeacherDashboard';
+import { compressImage } from '../utils/imageCompression';
 
 const PLATFORM_BADGES: { id: string; label: string; hint: string; image: string }[] = [
   { id: 'starter', label: '平台启航', hint: '完成首次学习记录', image: '/badges/badge-5.png' },
@@ -69,9 +70,14 @@ export const DashboardView: React.FC<{
   progressStore: LearningProgressStore;
   ideStore: IDEProgressStore;
   submissionsStore: SubmissionsStore;
+  onUpdateUser?: (user: User) => void;
   setView?: (view: import('../types').ViewState) => void;
-}> = ({ user, completedWeeks, progressStore, ideStore, submissionsStore, setView }) => {
+}> = ({ user, completedWeeks, progressStore, ideStore, submissionsStore, onUpdateUser, setView }) => {
   const currentLevel = Math.max(1, Math.min(10, user.level || 1));
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [avatarFeedback, setAvatarFeedback] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const ideStages: IDEStage[] = ['brainstorm', 'modeling', 'engineering', 'simulation'];
   const stageIndex: Record<IDEStage, number> = {
     brainstorm: 0,
@@ -495,6 +501,45 @@ export const DashboardView: React.FC<{
     return { x: center + Math.cos(angle) * r, y: center + Math.sin(angle) * r };
   };
 
+  const openAvatarPicker = () => {
+    avatarInputRef.current?.click();
+  };
+
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) return;
+
+    setAvatarFeedback(null);
+    setAvatarError(null);
+
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('请上传图片文件。');
+      return;
+    }
+
+    if (file.size > 3 * 1024 * 1024) {
+      setAvatarError('头像图片不能超过 3MB。');
+      return;
+    }
+
+    try {
+      setAvatarUploading(true);
+      const avatarDataUrl = await compressImage(file);
+      onUpdateUser?.({
+        ...user,
+        avatar: avatarDataUrl,
+      });
+      setAvatarFeedback('头像已更新。');
+    } catch (error) {
+      console.error('头像上传失败:', error);
+      setAvatarError(error instanceof Error ? error.message : '头像上传失败，请重试。');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
   return (
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
         <header className="mb-8 flex items-center justify-between">
@@ -506,7 +551,27 @@ export const DashboardView: React.FC<{
             {/* Profile Summary */}
             <div className="bg-white rounded-3xl p-5 shadow-soft border border-slate-100 flex items-center gap-4">
 	                <div className="relative flex-shrink-0">
-	                    <div className="size-20 rounded-full bg-cover bg-center border-4 border-background-light shadow-md" style={{ backgroundImage: `url('${user.avatar}')` }}></div>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleAvatarChange}
+                      />
+                      <button
+                        type="button"
+                        onClick={openAvatarPicker}
+                        disabled={avatarUploading}
+                        className="group relative block rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-200 disabled:cursor-wait"
+                        aria-label="上传新头像"
+                      >
+	                        <div className="size-20 rounded-full bg-cover bg-center border-4 border-background-light shadow-md transition-transform duration-200 group-hover:scale-[1.03]" style={{ backgroundImage: `url('${user.avatar}')` }}></div>
+                        <div className="absolute inset-0 flex items-end justify-center rounded-full bg-slate-900/0 transition-colors duration-200 group-hover:bg-slate-900/12">
+                          <span className="mb-1.5 rounded-full bg-white/92 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+                            {avatarUploading ? '上传中' : '换头像'}
+                          </span>
+                        </div>
+                      </button>
                     <div className="absolute -bottom-2 -right-2 bg-accent text-text-main text-xs font-bold px-3 py-1 rounded-full border-2 border-white shadow-sm">{`等级 Lv.${currentLevel}`}</div>
 	                </div>
 	                <div className="flex flex-col flex-1">
@@ -548,7 +613,16 @@ export const DashboardView: React.FC<{
                               <span className="text-[10px] text-text-sub font-bold uppercase tracking-wider">选课</span>
                             </div>
                           </>
-                        )}
+	                        )}
+                    </div>
+                    <div className="mt-2 min-h-[18px] text-[11px]">
+                      {avatarError ? (
+                        <span className="font-medium text-rose-500">{avatarError}</span>
+                      ) : avatarFeedback ? (
+                        <span className="font-medium text-emerald-600">{avatarFeedback}</span>
+                      ) : (
+                        <span className="text-slate-400">点击头像可上传本地图片，大小不超过 3MB。</span>
+                      )}
                     </div>
                 </div>
             </div>

@@ -271,10 +271,10 @@ export const TeacherDashboard: React.FC<{
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth h-full">
       <header className="mb-8 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <AikeGradientTitle title="班级管理仪表盘" />
-          <p className="mt-3 text-sm text-slate-600">
-            以教师账号为中心统一管理班级、学生账号申请和学习进度，不再分散在重复面板里。
-          </p>
+          <AikeGradientTitle
+            title="班级管理仪表盘"
+            subtitle="以教师账号为中心统一管理班级、学生账号申请和学习进度，不再分散在重复面板里。"
+          />
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600">
           {loading ? '正在连接后台账号数据...' : '已进入教师账号绑定模式'}

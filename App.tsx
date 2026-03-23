@@ -263,6 +263,19 @@ const App: React.FC = () => {
     setView('course_editor');
   };
 
+  const handleCreateProject = () => {
+    const customProjectId = `custom-${Date.now()}`;
+    setSelectedProjectId(customProjectId);
+    setView('ide');
+  };
+
+  const handleUpdateUser = (nextUser: User) => {
+    setUser({
+      ...nextUser,
+      updatedAt: Date.now(),
+    });
+  };
+
   const handleLogout = () => {
     setShowLogoutModal(true);
   };
@@ -316,7 +329,7 @@ const App: React.FC = () => {
       />
 
       {/* Sidebar persists across views to allow animation */}
-      {user && <Sidebar currentView={view} setView={setView} user={user} onLogout={handleLogout} />}
+      {user && <Sidebar currentView={view} setView={setView} user={user} onLogout={handleLogout} onCreateProject={handleCreateProject} />}
 
       <main
         className={`flex-1 h-full relative ${
@@ -346,6 +359,7 @@ const App: React.FC = () => {
               progressStore={progressStore}
               ideStore={ideStore}
               submissionsStore={submissionsStore}
+              onUpdateUser={handleUpdateUser}
               setView={setView}
             />
           )}

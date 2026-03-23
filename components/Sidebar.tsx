@@ -9,6 +9,7 @@ interface SidebarProps {
   setView: (view: ViewState) => void;
   user: User;
   onLogout?: () => void;
+  onCreateProject?: () => void;
 }
 
 // 样式常量
@@ -57,7 +58,7 @@ const CollapsedTooltip = React.memo<{ text: string }>(({ text }) => (
 
 CollapsedTooltip.displayName = 'CollapsedTooltip';
 
-export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, onLogout }) => {
+export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, onLogout, onCreateProject }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -286,7 +287,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
       <div className={`flex flex-col gap-4 ${isCollapsed ? 'px-2' : 'px-6'}`}>
         {user.role === UserRole.STUDENT && (
           <button
-            onClick={handleViewChange('ide')}
+            onClick={onCreateProject ?? handleViewChange('ide')}
             className={`flex cursor-pointer items-center rounded-xl bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/30 transition-all hover:scale-[1.02] active:scale-95 group relative
               ${isCollapsed ? 'justify-center size-12 mx-auto' : 'w-full h-12 justify-center gap-2 overflow-hidden'}
             `}
