@@ -1,33 +1,36 @@
 import React, { useState } from 'react';
 import { createTeacherUser } from '../utils/userFactory';
-import { User } from '../types';
+import { User, UserRole } from '../types';
+import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
 
 interface TeacherRegistrationFormProps {
   onSubmit: (user: User) => void;
   onBack: () => void;
 }
 
-const AVATARS = [
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Lily', name: '女1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Sophie', name: '女2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Yuki', name: '女3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=Linda', name: '女4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=Maria', name: '女5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Emma', name: '女6' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Felix', name: '男1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Jack', name: '男2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Kai', name: '男3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=John', name: '男4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=David', name: '男5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Alex', name: '男6' },
-];
+const AVATARS = AVATAR_PRESETS;
 
 const TITLES = ['讲师', '副教授', '教授', '助教', '其他'];
 
 const SPECIALTIES = [
-  '人工智能', '机器学习', '数据科学', 'Web开发', '移动开发',
-  '算法设计', '数据库', '网络安全', '云计算', '物联网',
-  '游戏开发', 'UI/UX设计', '软件工程', '计算机图形学', '嵌入式系统'
+  '设计',
+  '艺术与美术',
+  '数学',
+  '语文',
+  '英语',
+  '科学',
+  '信息科技',
+  '劳动技术',
+  '音乐',
+  '体育',
+  '心理健康',
+  '班主任工作',
+  '机器人',
+  '创客教育',
+  '项目式学习',
+  '跨学科融合',
+  '课程研发',
+  '社会实践'
 ];
 
 export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherRegistrationFormProps) {
@@ -35,7 +38,7 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
     name: '',
     gender: '男' as '男' | '女' | '其他',
     age: 35,
-    avatar: AVATARS[6].url,
+    avatar: getAvatarUrl({ gender: '男', role: UserRole.TEACHER, seed: 'teacher-default' }),
     title: '讲师',
     department: '',
     bio: '',
@@ -117,7 +120,14 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
               </label>
               <select
                 value={formData.gender}
-                onChange={(e) => setFormData({ ...formData, gender: e.target.value as any })}
+                onChange={(e) => {
+                  const gender = e.target.value as '男' | '女' | '其他';
+                  setFormData({
+                    ...formData,
+                    gender,
+                    avatar: getAvatarUrl({ gender, role: UserRole.TEACHER, seed: `${formData.name || 'teacher'}-${formData.department || 'new'}` }),
+                  });
+                }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
               >
                 <option value="男">男</option>
@@ -176,7 +186,7 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
           {/* 专业领域（可选） */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              专业领域（可多选）
+              擅长领域（可多选）
             </label>
             <div className="flex flex-wrap gap-2">
               {SPECIALTIES.map(specialty => (
@@ -215,19 +225,19 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
             <label className="block text-sm font-medium text-gray-700 mb-2">
               选择头像
             </label>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
               {AVATARS.map(avatar => (
                 <button
-                  key={avatar.url}
+                  key={avatar.id}
                   type="button"
                   onClick={() => setFormData({ ...formData, avatar: avatar.url })}
-                  className={`w-16 h-16 rounded-full overflow-hidden transition-all ${
+                  className={`group flex items-center justify-center rounded-[20px] border bg-white/90 p-1.5 transition-all ${
                     formData.avatar === avatar.url
-                      ? 'ring-3 ring-primary scale-110 shadow-lg'
-                      : 'hover:scale-105 hover:shadow-md ring-1 ring-gray-200'
+                      ? 'border-primary/40 bg-cyan-50 shadow-lg shadow-cyan-100'
+                      : 'border-slate-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-white hover:shadow-md'
                   }`}
                 >
-                  <img src={avatar.url} alt={avatar.name} className="w-full h-full object-cover" />
+                  <img src={avatar.url} alt={avatar.name} className="aspect-[5/6] w-full max-w-[72px] rounded-[16px] object-cover shadow-sm" />
                 </button>
               ))}
             </div>

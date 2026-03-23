@@ -1,5 +1,6 @@
 import { User, UserRole } from '../types';
 import { createUserPermissions } from './permissions';
+import { getAvatarUrl } from './avatars';
 
 // 导出 createUserPermissions 供 migration.ts 使用
 export { createUserPermissions };
@@ -99,7 +100,7 @@ export function createAdminUser(
     email: 'admin@futureide.com',
     gender: '其他',
     age: 30,
-    avatar: '/default-admin-avatar.png',
+    avatar: getAvatarUrl({ gender: '其他', role: UserRole.ADMIN, seed: `${name}-admin` }),
     role: UserRole.ADMIN,
     permissions: createUserPermissions(UserRole.ADMIN),
     passwordHash,

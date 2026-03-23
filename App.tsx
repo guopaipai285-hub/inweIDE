@@ -27,6 +27,7 @@ import { shouldApplyRemoteIdeTelemetry } from './utils/ideTelemetry';
 import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
 import { initLearningEventService, destroyLearningEventService, trackEvent } from './services/learningEventService';
 import { flushAllDirty as flushAiConversations } from './services/aiConversationService';
+import { normalizeUserAvatar } from './utils/avatars';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
@@ -181,6 +182,17 @@ const App: React.FC = () => {
         age: (user as Partial<User>).age ?? 13,
       };
       setUser(migrated);
+    }
+  }, [user, setUser]);
+
+  useEffect(() => {
+    if (!user) return;
+    const normalized = normalizeUserAvatar(user);
+    if (normalized.avatar !== user.avatar) {
+      setUser({
+        ...normalized,
+        updatedAt: Date.now(),
+      });
     }
   }, [user, setUser]);
 

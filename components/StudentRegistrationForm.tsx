@@ -1,26 +1,14 @@
 import React, { useState } from 'react';
 import { createStudentUser } from '../utils/userFactory';
-import { User } from '../types';
+import { User, UserRole } from '../types';
+import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
 
 interface StudentRegistrationFormProps {
   onSubmit: (user: User) => void;
   onBack: () => void;
 }
 
-const AVATARS = [
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Zoe', name: '女1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Mia', name: '女2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Luna', name: '女3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=Amy', name: '女4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=Sakura', name: '女5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Nina', name: '女6' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Leo', name: '男1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Max', name: '男2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Ryu', name: '男3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=Tom', name: '男4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=Hiro', name: '男5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Kai', name: '男6' },
-];
+const AVATARS = AVATAR_PRESETS;
 
 const GRADES = ['2020级', '2021级', '2022级', '2023级', '2024级', '2025级', '2026级'];
 
@@ -30,7 +18,7 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
     studentId: '',
     gender: '男' as '男' | '女' | '其他',
     age: 18,
-    avatar: AVATARS[6].url,
+    avatar: getAvatarUrl({ gender: '男', role: UserRole.STUDENT, seed: 'student-default' }),
     grade: '2024级',
     major: '',
     class: ''
@@ -46,7 +34,6 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
     if (!formData.name.trim()) newErrors.name = '请输入姓名';
     if (!formData.studentId.trim()) newErrors.studentId = '请输入学号';
     if (formData.age < 6 || formData.age > 22) newErrors.age = '年龄应在 6-22 岁之间';
-    if (!formData.major.trim()) newErrors.major = '请输入专业';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -112,7 +99,14 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
               </label>
               <select
                 value={formData.gender}
-                onChange={(e) => setFormData({ ...formData, gender: e.target.value as any })}
+                onChange={(e) => {
+                  const gender = e.target.value as '男' | '女' | '其他';
+                  setFormData({
+                    ...formData,
+                    gender,
+                    avatar: getAvatarUrl({ gender, role: UserRole.STUDENT, seed: `${formData.name || 'student'}-${formData.studentId || 'new'}` }),
+                  });
+                }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="男">男</option>
@@ -153,21 +147,6 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
             </select>
           </div>
 
-          {/* 专业 */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              专业 <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={formData.major}
-              onChange={(e) => setFormData({ ...formData, major: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="例如：计算机科学与技术"
-            />
-            {errors.major && <p className="text-red-500 text-sm mt-1">{errors.major}</p>}
-          </div>
-
           {/* 班级（可选） */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -187,19 +166,19 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
             <label className="block text-sm font-medium text-gray-700 mb-2">
               选择头像
             </label>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
               {AVATARS.map(avatar => (
                 <button
-                  key={avatar.url}
+                  key={avatar.id}
                   type="button"
                   onClick={() => setFormData({ ...formData, avatar: avatar.url })}
-                  className={`w-16 h-16 rounded-full overflow-hidden transition-all ${
+                  className={`group flex items-center justify-center rounded-[20px] border bg-white/90 p-1.5 transition-all ${
                     formData.avatar === avatar.url
-                      ? 'ring-3 ring-primary scale-110 shadow-lg'
-                      : 'hover:scale-105 hover:shadow-md ring-1 ring-gray-200'
+                      ? 'border-primary/40 bg-cyan-50 shadow-lg shadow-cyan-100'
+                      : 'border-slate-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-white hover:shadow-md'
                   }`}
                 >
-                  <img src={avatar.url} alt={avatar.name} className="w-full h-full object-cover" />
+                  <img src={avatar.url} alt={avatar.name} className="aspect-[5/6] w-full max-w-[72px] rounded-[16px] object-cover shadow-sm" />
                 </button>
               ))}
             </div>
