@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { registerUser } from '../apiClient';
 import { createTeacherUser } from '../utils/userFactory';
-import { User } from '../types';
+import { User, UserRole } from '../types';
+import { normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
 
 interface TeacherRegistrationFormProps {
   onSubmit: (user: User) => void;
@@ -33,6 +35,7 @@ const SPECIALTIES = [
 export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherRegistrationFormProps) {
   const [formData, setFormData] = useState({
     name: '',
+    studentId: `T-${Date.now().toString(36).toUpperCase()}`,
     gender: '男' as '男' | '女' | '其他',
     age: 35,
     avatar: AVATARS[6].url,
@@ -43,6 +46,8 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const toggleSpecialty = (specialty: string) => {
     setFormData(prev => ({
@@ -53,12 +58,14 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
 
     // 验证
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = '请输入姓名';
+    if (!formData.studentId.trim()) newErrors.studentId = '请输入登录账号';
     if (formData.age < 22 || formData.age > 70) newErrors.age = '年龄应在 22-70 岁之间';
     if (!formData.department.trim()) newErrors.department = '请输入工作单位';
 
@@ -67,15 +74,36 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
       return;
     }
 
-    // 自动生成工号
-    const autoId = `T-${Date.now().toString(36).toUpperCase()}`;
-
-    // 创建用户
-    const user = createTeacherUser({
+    const localUser = createTeacherUser({
       ...formData,
-      studentId: autoId,
+      studentId: formData.studentId.trim(),
     });
-    onSubmit(user);
+    setIsSubmitting(true);
+
+    try {
+      const result = await registerUser({
+        name: formData.name,
+        studentId: formData.studentId.trim(),
+        gender: formData.gender,
+        age: formData.age,
+        avatar: formData.avatar,
+        role: UserRole.TEACHER,
+      });
+      const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
+      onSubmit(mergedUser);
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '注册失败，请重试';
+      if (message.includes('已被注册')) {
+        setSubmitError('这个账号已经注册过了，请直接登录');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    const fallbackUser = saveRegisteredUser(localUser);
+    onSubmit(fallbackUser);
+    setIsSubmitting(false);
   };
 
   return (
@@ -107,6 +135,20 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
               placeholder="请输入你的姓名"
             />
             {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              登录账号 <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.studentId}
+              onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="请输入教师账号 / 工号"
+            />
+            {errors.studentId && <p className="text-red-500 text-sm mt-1">{errors.studentId}</p>}
           </div>
 
           {/* 性别和年龄 */}
@@ -234,11 +276,17 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
           </div>
 
           {/* 提交按钮 */}
+          {submitError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {submitError}
+            </div>
+          )}
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-primary to-accent-green text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105"
+            className="w-full bg-gradient-to-r from-primary to-accent-green text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105 disabled:opacity-60 disabled:hover:scale-100"
+            disabled={isSubmitting}
           >
-            完成注册
+            {isSubmitting ? '注册中...' : '完成注册'}
           </button>
         </form>
       </div>

@@ -27,6 +27,8 @@ import { shouldApplyRemoteIdeTelemetry } from './utils/ideTelemetry';
 import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/migration';
 import { initLearningEventService, destroyLearningEventService, trackEvent } from './services/learningEventService';
 import { flushAllDirty as flushAiConversations } from './services/aiConversationService';
+import { logout } from './apiClient';
+import { saveRegisteredUser } from './utils/authUsers';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
@@ -76,6 +78,11 @@ const App: React.FC = () => {
   }, []);
 
   // 学习事件追踪：用户登录后初始化
+  useEffect(() => {
+    if (!user) return;
+    saveRegisteredUser(user);
+  }, [user]);
+
   useEffect(() => {
     if (!user) return;
 
@@ -249,6 +256,7 @@ const App: React.FC = () => {
   };
 
   const confirmLogout = () => {
+    logout();
     setUser(null);
     setView('landing');
     setShowLogoutModal(false);
@@ -309,10 +317,14 @@ const App: React.FC = () => {
           {view === 'library' && <LibraryView onSelectProject={handleSelectProject} onSelectCourse={handleSelectCourse} progressStore={progressStore} />}
           {view === 'ide' && (
             <IDEView
+              key={selectedProjectId ?? DEFAULT_PROJECT_ID}
               projectId={selectedProjectId ?? DEFAULT_PROJECT_ID}
               userId={user?.studentId ?? 'STU-0001'}
               ideStore={ideStore}
               setIdeStore={setIdeStore}
+              progressStore={progressStore}
+              submissionsStore={submissionsStore}
+              onProjectChange={setSelectedProjectId}
             />
           )}
           {view === 'dashboard' && user && (
