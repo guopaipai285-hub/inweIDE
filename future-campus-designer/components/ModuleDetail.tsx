@@ -778,7 +778,7 @@ const SegmentQuiz: React.FC<{
   }, [selected, submitted, storageKey, setItem]);
 
   const isCorrect = selected === qa.answerIndex;
-  const submitDisabled = selected === null;
+  const submitDisabled = selected === null || submitted;
 
   const askAIDirectly = () => {
     onAskAI({
@@ -816,7 +816,10 @@ const SegmentQuiz: React.FC<{
           <button
             key={idx}
             type="button"
-            onClick={() => setSelected(idx)}
+            onClick={() => {
+              setSelected(idx);
+              setSubmitted(false);
+            }}
             className={`text-left px-3 py-2 rounded-lg border text-sm font-semibold transition-colors ${
               selected === idx
                 ? 'border-steam-blue bg-steam-blue/10 text-steam-dark'
@@ -831,11 +834,15 @@ const SegmentQuiz: React.FC<{
         type="button"
         disabled={submitDisabled}
         onClick={handleSubmit}
-        className={`w-full mt-1 text-sm font-black text-white rounded-lg py-2.5 transition-opacity ${
-          submitDisabled ? 'bg-gray-300 cursor-not-allowed' : 'bg-steam-blue'
+        className={`w-full mt-1 text-sm font-black rounded-lg py-2.5 transition-colors ${
+          submitted
+            ? 'bg-gray-300 text-gray-700'
+            : submitDisabled
+              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+              : 'bg-steam-blue text-white'
         }`}
       >
-        提交答案
+        {submitted ? '已提交' : '提交答案'}
       </button>
       {submitted && (
         <div className={`text-sm font-semibold ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
@@ -877,6 +884,7 @@ const SegmentGame: React.FC<{
   }, [selected, checked, storageKey, setItem]);
 
   const toggleOption = (idx: number) => {
+    setChecked(false);
     setSelected((prev) =>
       prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx]
     );
@@ -937,9 +945,16 @@ const SegmentGame: React.FC<{
       <button
         type="button"
         onClick={handleCheck}
-        className="w-full mt-1 text-sm font-black text-white bg-steam-green rounded-lg py-2.5"
+        disabled={selected.length === 0 || checked}
+        className={`w-full mt-1 text-sm font-black rounded-lg py-2.5 transition-colors ${
+          checked
+            ? 'bg-gray-300 text-gray-700'
+            : selected.length === 0
+              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+              : 'bg-steam-green text-white'
+        }`}
       >
-        检查结果
+        {checked ? '已提交' : '检查结果'}
       </button>
       {checked && (
         <div className={`text-sm font-semibold ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
@@ -962,6 +977,7 @@ const SegmentSubmission: React.FC<{
 }> = ({ lessonId, segmentId, segmentTitle, lessonTitle, submission, aiAbility, onAskAI }) => {
   const storageKey = `fc-submission-${lessonId}-${segmentId}`;
   const [text, setText] = useState('');
+  const [savedText, setSavedText] = useState('');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [soloResult, setSoloResult] = useState<SoloLevelResult | null>(null);
   const [overallSolo, setOverallSolo] = useState<ReturnType<typeof evaluateOverallSolo> | null>(null);
@@ -972,7 +988,10 @@ const SegmentSubmission: React.FC<{
     if (!saved) return;
     try {
       const parsed = JSON.parse(saved);
-      if (typeof parsed?.text === 'string') setText(parsed.text);
+      if (typeof parsed?.text === 'string') {
+        setText(parsed.text);
+        setSavedText(parsed.text);
+      }
       if (typeof parsed?.savedAt === 'string') setSavedAt(parsed.savedAt);
       if (parsed?.soloResult && typeof parsed.soloResult?.label === 'string') {
         setSoloResult(parsed.soloResult as SoloLevelResult);
@@ -990,6 +1009,7 @@ const SegmentSubmission: React.FC<{
     const nextSoloResult = evaluateSoloLevel(text);
     setSoloResult(nextSoloResult);
     setSavedAt(timestamp);
+    setSavedText(text);
 
     let progress: SoloProgress = getDefaultSoloProgress();
     const rawProgress = getItem(SOLO_PROGRESS_KEY);
@@ -1063,6 +1083,10 @@ const SegmentSubmission: React.FC<{
     ];
   }, [segmentId, aiAbility]);
 
+  const isSynced = savedText.trim().length > 0 && text === savedText;
+  const canSave = text.trim().length > 0 && !isSynced;
+  const isDirty = text !== savedText;
+
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -1101,9 +1125,18 @@ const SegmentSubmission: React.FC<{
       <button
         type="button"
         onClick={handleSave}
-        className="w-full text-sm font-black text-white bg-steam-dark rounded-lg py-2.5"
+        disabled={!canSave}
+        className={`w-full text-sm font-black rounded-lg py-2.5 transition-colors ${
+          isSynced
+            ? 'bg-gray-300 text-gray-700'
+            : canSave
+              ? 'bg-steam-dark text-white'
+              : isDirty
+                ? 'bg-steam-dark/10 text-steam-dark'
+                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+        }`}
       >
-        保存记录
+        {isSynced ? '已提交' : '提交记录'}
       </button>
       {soloResult ? (
         <div className="rounded-lg border border-steam-yellow/40 bg-steam-yellow/10 p-2.5 space-y-1.5">

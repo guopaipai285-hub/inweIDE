@@ -1,6 +1,17 @@
 import { User, UserRole, UserPermissions } from '../types';
 import { CourseConfig, CourseVisibility } from '../types/course';
 
+function isCourseOwner(user: User, course: CourseConfig): boolean {
+  if (course.authorId && course.authorId === user.id) {
+    return true;
+  }
+
+  const normalizedUserName = user.name?.trim();
+  const normalizedAuthorName = (course.authorName || course.author || '').trim();
+
+  return Boolean(normalizedUserName && normalizedAuthorName && normalizedUserName === normalizedAuthorName);
+}
+
 /**
  * 创建默认权限
  */
@@ -44,7 +55,7 @@ export function canEditCourse(user: User, course: CourseConfig): boolean {
     return true;
   }
   if (userRole === UserRole.TEACHER || (typeof userRole === 'string' && userRole.includes('教师'))) {
-    return course.authorId === user.id;
+    return isCourseOwner(user, course);
   }
   return false;
 }
@@ -55,7 +66,7 @@ export function canEditCourse(user: User, course: CourseConfig): boolean {
 export function canDeleteCourse(user: User, course: CourseConfig): boolean {
   if (user.role === UserRole.ADMIN) return true;
   if (user.role === UserRole.TEACHER) {
-    return course.authorId === user.id;
+    return isCourseOwner(user, course);
   }
   return false;
 }
@@ -69,7 +80,7 @@ export function canViewCourse(user: User, course: CourseConfig): boolean {
     return true;
   }
   // 作者可以查看自己的所有课程
-  if (course.authorId === user.id) {
+  if (isCourseOwner(user, course)) {
     return true;
   }
   // 管理员可以查看所有课程
@@ -90,7 +101,7 @@ export function getVisibleCourses(user: User, allCourses: CourseConfig[]): Cours
  * 获取用户自己创建的课程
  */
 export function getOwnCourses(user: User, allCourses: CourseConfig[]): CourseConfig[] {
-  return allCourses.filter(course => course.authorId === user.id);
+  return allCourses.filter(course => isCourseOwner(user, course));
 }
 
 /**

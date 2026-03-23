@@ -688,7 +688,7 @@ export const Week3AestheticsAIView: React.FC<{
   );
 
   return (
-    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-5">
+    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-[15px]">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -729,7 +729,7 @@ export const Week3AestheticsAIView: React.FC<{
           {...lessons[0]}
           locked={!isLessonUnlocked(1)}
         />
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <HollowVsSolidViz mode={aestheticMode} setMode={setAestheticMode} />
           <QuickSingleChoice
             question="工程师追求“镂空”的一个最常见原因是？"
@@ -765,7 +765,7 @@ export const Week3AestheticsAIView: React.FC<{
           locked={!isLessonUnlocked(2)}
         />
         {isLessonUnlocked(2) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <PromptSpellLab />
             <QuickSingleChoice
               question="下面哪条“咒语”更容易让 AI 画出结构清晰的机器人？"
@@ -789,7 +789,7 @@ export const Week3AestheticsAIView: React.FC<{
             </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={2} />
           </div>
         )}
@@ -809,7 +809,7 @@ export const Week3AestheticsAIView: React.FC<{
           locked={!isLessonUnlocked(3)}
         />
         {isLessonUnlocked(3) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
               <div className="font-black text-slate-900">先做 <HexapodGlossaryTerm term="情绪板" /></div>
               <div className="mt-2 text-sm leading-relaxed text-slate-700">
@@ -832,7 +832,7 @@ export const Week3AestheticsAIView: React.FC<{
             />
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={3} />
           </div>
         )}
@@ -852,7 +852,7 @@ export const Week3AestheticsAIView: React.FC<{
           locked={!isLessonUnlocked(4)}
         />
         {isLessonUnlocked(4) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <ColorLab color={primaryColor} setColor={setPrimaryColor} />
             <SaveableTextArea
               id="w3-4-core-color"
@@ -884,7 +884,7 @@ export const Week3AestheticsAIView: React.FC<{
             </details>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={4} />
           </div>
         )}

@@ -1515,14 +1515,14 @@ const buildActivityKnowledgeMedia = (
       type: 'image',
       title: `${topic.visual}（示意图）`,
       url: makeKnowledgeDiagramUrl(themeId, topic.visual, slotTitle),
-      note: `对应环节：${slotTitle}`,
+      note: `对应环节：${slotTitle} · 建议发布前核验`,
     },
     {
       type: 'video',
-      title: `${topic.videoTitle}（B站）`,
+      title: `${topic.videoTitle}（参考视频）`,
       url: makeBilibiliVideoUrl(topic.bvid),
       thumbnail: makeKnowledgeDiagramUrl(themeId, topic.videoTitle, `固定视频编号：${topic.bvid}`),
-      note: `固定视频编号：${topic.bvid}`,
+      note: `建议发布前核验资源：${topic.bvid}`,
     },
   ];
 };

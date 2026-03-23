@@ -5,7 +5,7 @@ import { LearningProgressStore, User } from '../types';
 import { Category } from '../types/category';
 import { getAllCategories } from '../api/categories';
 import { CourseConfig, CourseVisibility } from '../types/course';
-import { getAllCourses } from '../api/courses';
+import { fetchAllCourses } from '../api/courses';
 import { canEditCourse } from '../utils/permissions';
 import { readJson } from '../storage';
 import { AikeGradientTitle } from '../components/AikeGradientTitle';
@@ -14,9 +14,10 @@ const ALL_FILTER = '全部任务';
 
 export const LibraryView: React.FC<{
   onSelectProject?: (id: string) => void;
-  onSelectCourse?: (id: string) => void;
+  onSelectCourse?: (course: CourseConfig) => void;
+  onEditCourse?: (course: CourseConfig) => void;
   progressStore?: LearningProgressStore;
-}> = ({ onSelectProject, onSelectCourse, progressStore }) => {
+}> = ({ onSelectProject, onSelectCourse, onEditCourse, progressStore }) => {
   const [activeFilter, setActiveFilter] = useState(ALL_FILTER);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,9 +52,9 @@ export const LibraryView: React.FC<{
     }
   };
 
-  const loadCourses = () => {
+  const loadCourses = async () => {
     try {
-      const allCourses = getAllCourses();
+      const allCourses = await fetchAllCourses();
       setCourses(allCourses);
     } catch (error) {
       console.error('加载课程失败:', error);
@@ -321,7 +322,7 @@ export const LibraryView: React.FC<{
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: (filteredProjects.length + i) * 0.08 }}
-                    onClick={() => onSelectCourse && onSelectCourse(course.id)}
+                    onClick={() => onSelectCourse?.(course)}
                     className="group flex flex-col bg-white rounded-2xl overflow-hidden shadow-soft hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border border-slate-100 h-full cursor-pointer"
                   >
                     <div
@@ -376,8 +377,7 @@ export const LibraryView: React.FC<{
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              // TODO: 跳转到编辑页面
-                              console.log('编辑课程:', course.id);
+                              onEditCourse?.(course);
                             }}
                             className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
                           >

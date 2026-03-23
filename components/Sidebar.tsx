@@ -195,20 +195,20 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
               </div>
 
               <div className="mt-3 flex flex-col gap-2">
-                {user.role === UserRole.ADMIN && (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setView('system_config');
-                      closeAccountMenu();
-                    }}
-                    className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-primary hover:bg-slate-50 transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[20px]">settings</span>
-                    <span>设置</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setView(user.role === UserRole.ADMIN ? 'system_config' : 'dashboard');
+                    closeAccountMenu();
+                  }}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-primary hover:bg-slate-50 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[20px]">
+                    {user.role === UserRole.ADMIN ? 'settings' : 'manage_accounts'}
+                  </span>
+                  <span>{user.role === UserRole.ADMIN ? '设置' : '个人设置'}</span>
+                </button>
 
                 {onLogout && (
                   <button

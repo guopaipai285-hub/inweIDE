@@ -973,7 +973,7 @@ export const Week2MechanicalView: React.FC<{
   );
 
   return (
-    <div className="flex flex-col gap-5 pb-20">
+    <div className="flex flex-col gap-[15px] pb-20">
       {activeStandardId && (
         <StandardModal standard={STANDARDS[activeStandardId]} onClose={() => setActiveStandardId(null)} />
       )}
@@ -1021,7 +1021,7 @@ export const Week2MechanicalView: React.FC<{
           {...lessons[0]}
           locked={false}
         />
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <HumanLegDoFHook />
           <LegThreeSegmentViz />
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
@@ -1081,7 +1081,7 @@ export const Week2MechanicalView: React.FC<{
           locked={!isLessonUnlocked(2)}
         />
         {isLessonUnlocked(2) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <HexapodPartsLab />
           <SaveableTextArea
             id="w2-2-parts-task"
@@ -1165,7 +1165,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </details>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={2} />
           </div>
         )}
@@ -1185,7 +1185,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           locked={!isLessonUnlocked(3)}
         />
         {isLessonUnlocked(3) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <ServoTeardownLab />
           <ImageSubmitCard
             id="w2-3-servo-task"
@@ -1217,7 +1217,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={3} />
           </div>
         )}
@@ -1237,7 +1237,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           locked={!isLessonUnlocked(4)}
         />
         {isLessonUnlocked(4) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
             <summary className="cursor-pointer select-none font-black text-red-600 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-red-50 hover:shadow-sm active:scale-[0.99]">
               <span className="material-symbols-outlined text-[18px] text-red-600 transition-transform duration-200 group-hover:scale-110">
@@ -1315,7 +1315,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={4} />
           </div>
         )}

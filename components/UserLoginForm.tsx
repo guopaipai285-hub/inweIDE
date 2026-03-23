@@ -23,6 +23,7 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
   const [studentId, setStudentId] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [offlineCandidate, setOfflineCandidate] = useState<User | null>(null);
 
   const recentUsers = useMemo(
     () => getRegisteredUsersByRole(role).slice().sort((a, b) => (b.lastLoginAt ?? 0) - (a.lastLoginAt ?? 0)).slice(0, 4),
@@ -32,6 +33,7 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
   const fillStudentId = (value: string) => {
     setStudentId(value);
     setError('');
+    setOfflineCandidate(null);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -45,6 +47,7 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
 
     setLoading(true);
     setError('');
+    setOfflineCandidate(null);
 
     const localUser = getRegisteredUserByStudentId(trimmedStudentId);
     if (localUser && localUser.role !== role) {
@@ -60,12 +63,12 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
       return;
     } catch (remoteError) {
       if (localUser) {
-        const fallbackUser = saveRegisteredUser({
+        setOfflineCandidate({
           ...localUser,
           lastLoginAt: Date.now(),
           updatedAt: Date.now(),
         });
-        onSubmit(fallbackUser);
+        setError('当前无法连接云端。你可以继续本机离线体验，但这次登录不会同步到其他设备。');
         return;
       }
 
@@ -133,6 +136,16 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
             </div>
           )}
 
+          {offlineCandidate && (
+            <button
+              type="button"
+              onClick={() => onSubmit(saveRegisteredUser(offlineCandidate))}
+              className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              继续本机离线体验
+            </button>
+          )}
+
           <div className="flex gap-3 pt-2">
             <button
               type="button"
@@ -155,4 +168,3 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
     </div>
   );
 }
-

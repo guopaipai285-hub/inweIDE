@@ -3,6 +3,14 @@
 
 import { IDEChatMessage, IDEStage, TeacherDashboardData, TeacherManagedClass, TeacherAccountRequest, User, UserRole } from './types';
 import { getSystemConfig } from './services/configService';
+import {
+  fetchProjectProgress as fetchProjectProgressCore,
+  saveProjectProgress as saveProjectProgressCore,
+  fetchProjectSubmissions as fetchProjectSubmissionsCore,
+  saveProjectSubmissions as saveProjectSubmissionsCore,
+  fetchIdeProgress as fetchIdeProgressCore,
+  saveIdeProgress as saveIdeProgressCore,
+} from './api';
 
 // ============================================
 // 配置
@@ -218,21 +226,11 @@ export async function fetchMyCourses(status?: string) {
 // ============================================
 
 export async function fetchProjectProgress(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/progress/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const result = await handleResponse<{ data: any }>(response);
-  return result.data || { weeks: {} };
+  return fetchProjectProgressCore(userId, courseId);
 }
 
 export async function saveProjectProgress(userId: string, courseId: string, data: any) {
-  const response = await fetch(`${getApiBaseUrl()}/api/progress/${courseId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ data }),
-  });
-  return handleResponse<any>(response);
+  return saveProjectProgressCore(userId, courseId, data);
 }
 
 export async function markLessonComplete(courseId: string, week: number, lesson: number) {
@@ -249,20 +247,7 @@ export async function markLessonComplete(courseId: string, week: number, lesson:
 // ============================================
 
 export async function fetchProjectSubmissions(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/submissions/course/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const submissions = await handleResponse<any[]>(response);
-
-  // 转换为 key-value 格式
-  const map: Record<string, string> = {};
-  submissions.forEach(item => {
-    const key = `${item.week}.${item.lesson}.${item.fieldId}`;
-    map[key] = item.value;
-  });
-
-  return map;
+  return fetchProjectSubmissionsCore(userId, courseId);
 }
 
 export async function saveProjectSubmissions(
@@ -270,25 +255,7 @@ export async function saveProjectSubmissions(
   courseId: string,
   submissionsByKey: Record<string, string>
 ) {
-  // 转换为数组格式并逐个提交
-  const promises = Object.entries(submissionsByKey).map(([key, value]) => {
-    const match = key.match(/^(\d+)\.(\d+)\.(.+)$/);
-    if (!match) return Promise.resolve();
-
-    return fetch(`${getApiBaseUrl()}/api/submissions`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        courseId,
-        week: Number(match[1]),
-        lesson: Number(match[2]),
-        fieldId: match[3],
-        value,
-      }),
-    });
-  });
-
-  await Promise.all(promises);
+  return saveProjectSubmissionsCore(userId, courseId, submissionsByKey);
 }
 
 // ============================================
@@ -306,21 +273,11 @@ export type IDETelemetryPayload = {
 };
 
 export async function fetchIdeProgress(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/ide-progress/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const result = await handleResponse<{ data: any }>(response);
-  return result.data as IDETelemetryPayload | null;
+  return fetchIdeProgressCore(userId, courseId);
 }
 
 export async function saveIdeProgress(userId: string, courseId: string, data: IDETelemetryPayload) {
-  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${courseId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ data }),
-  });
-  return handleResponse<any>(response);
+  return saveIdeProgressCore(userId, courseId, data);
 }
 
 // ============================================

@@ -17,7 +17,17 @@ export const SaveableTextArea = React.memo<{
     if (value !== undefined) setDraft(value);
   }, [value]);
 
-  const canSubmit = !disabled && draft.trim().length > 0;
+  useEffect(() => {
+    if (value !== undefined) return;
+    setDraft(savedValue ?? '');
+  }, [savedValue, value]);
+
+  const normalizedSavedValue = savedValue ?? '';
+  const hasSavedSubmission = normalizedSavedValue.trim().length > 0;
+  const isSynced = hasSavedSubmission && draft === normalizedSavedValue;
+  const hasDraftContent = draft.trim().length > 0;
+  const canSubmit = !disabled && hasDraftContent && !isSynced;
+  const isDirty = draft !== normalizedSavedValue;
 
   return (
     <div className="bg-white rounded-xl p-4 border border-slate-200">
@@ -45,12 +55,18 @@ export const SaveableTextArea = React.memo<{
           onClick={() => {
             onSubmit(draft);
           }}
-          className={`rounded-xl px-4 py-2 text-xs font-black flex items-center gap-2 ${
-            canSubmit ? 'bg-primary hover:bg-primary-dark text-white' : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+          className={`rounded-xl border px-4 py-2 text-xs font-black flex items-center gap-2 transition-colors ${
+            isSynced
+              ? 'border-slate-300 bg-slate-300 text-slate-700 cursor-default'
+              : canSubmit
+                ? 'border-primary bg-primary hover:bg-primary-dark text-white'
+                : isDirty
+                  ? 'border-primary/25 bg-primary/10 text-primary'
+                  : 'border-slate-200 bg-slate-200 text-slate-500 cursor-not-allowed'
           }`}
         >
-          <span className="material-symbols-outlined text-[18px]">send</span>
-          提交
+          <span className="material-symbols-outlined text-[18px]">{isSynced ? 'check_circle' : 'send'}</span>
+          {isSynced ? '已提交' : '提交'}
         </button>
       </div>
     </div>

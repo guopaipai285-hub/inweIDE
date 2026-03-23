@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import { CourseConfig } from '../../types/course';
 
 export type CourseType = 'pbl' | 'standard' | 'activity' | 'club';
 export type NonPblCourseType = Exclude<CourseType, 'pbl'>;
@@ -121,6 +122,10 @@ interface CourseDraftContextValue {
   setCourseType: (courseType: CourseType) => void;
   createTopic: (courseType: CourseType) => void;
   openTopic: (courseType: CourseType, topicId: string) => void;
+  restorePublishedCourse: (
+    course: CourseConfig,
+    options?: { preferredCourseType?: CourseType; preferredTopicId?: string },
+  ) => { courseType: CourseType; topicId: string };
   deleteTopic: (courseType: CourseType, topicId: string) => void;
   updatePreferences: (patch: Partial<CourseDraft['preferences']>) => void;
   updateBasicInfo: (patch: Partial<CourseDraft['basicInfo']>) => void;
@@ -280,6 +285,201 @@ const normalizeDraftForType = (courseType: CourseType, draft: Partial<CourseDraf
       entryDifficulty: normalizeEntryDifficulty(courseType, merged.preferences.entryDifficulty),
     },
   };
+};
+
+const mapCourseDifficultyToEntry = (difficulty: CourseConfig['difficulty']): EntryDifficulty => {
+  if (difficulty === '高级' || difficulty === '挑战') return 'advanced';
+  if (difficulty === '中级') return 'normal';
+  return 'easy';
+};
+
+const inferCourseTypeFromCourse = (course: CourseConfig): CourseType => {
+  if (isCourseType(course.sourceCourseType)) return course.sourceCourseType;
+
+  const source = `${course.category} ${course.title} ${course.description}`.toLowerCase();
+  if (/(标准|学科|语文|数学|科学|英语|物理|化学|生物|历史|地理)/.test(source)) return 'standard';
+  if (/(活动|体验|营地|实践|研学|赛事|挑战赛)/.test(source)) return 'activity';
+  if (/(社团|兴趣|工作坊|俱乐部)/.test(source)) return 'club';
+  return 'pbl';
+};
+
+const inferCourseSubject = (course: CourseConfig) => {
+  const source = `${course.category} ${course.title} ${course.description}`.toLowerCase();
+  if (/(语文|阅读|写作)/.test(source)) return '语文';
+  if (/(数学|几何|计算)/.test(source)) return '数学';
+  if (/(科学|物理|化学|生物|实验)/.test(source)) return '科学';
+  if (/(美术|艺术|设计|审美|造型)/.test(source)) return '艺术';
+  if (/(编程|机器人|工程|技术|ai|智能)/.test(source)) return '信息科技';
+  if (/(生态|社会|社区|综合实践)/.test(source)) return '综合实践';
+  return '综合实践';
+};
+
+const inferCourseGrade = (course: CourseConfig) => {
+  const source = `${course.title} ${course.description}`.toLowerCase();
+  if (/(小学|启蒙|低段|高段)/.test(source)) return '小学';
+  if (/(初中|中学|初阶)/.test(source)) return '初中';
+  if (/(高中)/.test(source)) return '高中';
+  return '小学高段';
+};
+
+const inferFinalProduct = (course: CourseConfig): ProductType => {
+  const source = `${course.title} ${course.description}`.toLowerCase();
+  if (/(模型|机器人|装置|原型|硬件)/.test(source)) return '实物模型';
+  if (/(报告|研究|分析|调研)/.test(source)) return '研究报告';
+  if (/(软件|app|程序|平台|系统)/.test(source)) return '软件/APP原型';
+  if (/(方案|行动|倡议|社区)/.test(source)) return '社区行动方案';
+  return '多媒体展示';
+};
+
+const flattenCourseLessonTitles = (course: CourseConfig) =>
+  course.weeks.flatMap((week) => week.lessons.map((lesson) => lesson.title.trim()).filter(Boolean));
+
+const flattenCourseSectionTitles = (course: CourseConfig) =>
+  course.weeks.flatMap((week) =>
+    week.lessons.flatMap((lesson) => lesson.sections.map((section) => section.title.trim()).filter(Boolean)),
+  );
+
+const collectCourseResources = (course: CourseConfig): ResourceItem[] => {
+  const collected: ResourceItem[] = [];
+  const seen = new Set<string>();
+
+  course.weeks.forEach((week) => {
+    week.lessons.forEach((lesson) => {
+      lesson.sections.forEach((section) => {
+        section.blocks.forEach((block) => {
+          if (block.type === 'link' && block.url && !seen.has(block.url)) {
+            seen.add(block.url);
+            collected.push({
+              id: createResourceId(),
+              name: block.title || '课程链接',
+              type: '链接',
+              stage: '课中',
+              url: block.url,
+              notes: block.description || '',
+            });
+          }
+
+          if (block.type === 'image' && block.src && !seen.has(block.src)) {
+            seen.add(block.src);
+            collected.push({
+              id: createResourceId(),
+              name: block.alt || block.caption || '课程图片',
+              type: '图片',
+              stage: '课中',
+              url: block.src,
+              notes: block.caption || '',
+            });
+          }
+
+          if (block.type === 'video' && block.src && !seen.has(block.src)) {
+            seen.add(block.src);
+            collected.push({
+              id: createResourceId(),
+              name: block.title || '课程视频',
+              type: '视频',
+              stage: '课中',
+              url: block.src,
+              notes: '',
+            });
+          }
+        });
+      });
+    });
+  });
+
+  return collected.slice(0, 8);
+};
+
+const buildDraftFromPublishedCourse = (
+  course: CourseConfig,
+  runtime: RuntimeContext,
+  options?: { preferredCourseType?: CourseType },
+): CourseDraft => {
+  const courseType = options?.preferredCourseType ?? inferCourseTypeFromCourse(course);
+  const weekTitles = course.weeks
+    .map((week) => `第${week.weekNumber}周：${week.title}`.trim())
+    .filter(Boolean);
+  const lessonTitles = flattenCourseLessonTitles(course);
+  const sectionTitles = flattenCourseSectionTitles(course);
+  const resources = collectCourseResources(course);
+  const assessmentSource = sectionTitles.slice(0, 4).join('；');
+  const lessonFlow = lessonTitles.slice(0, 8).join(' → ');
+  const objectives = [
+    course.description.trim(),
+    ...course.weeks.map((week) => week.description.trim()).filter(Boolean),
+  ]
+    .filter(Boolean)
+    .slice(0, 4)
+    .join('\n');
+
+  let draft = normalizeDraftForType(courseType, {
+    courseType,
+    integration: {
+      source: 'main-platform',
+      projectId: course.id,
+      projectTitle: course.title,
+      returnTo: '/library',
+      userName: course.authorName || course.author || '',
+    },
+    preferences: {
+      entryDifficulty: mapCourseDifficultyToEntry(course.difficulty),
+    },
+    basicInfo: {
+      title: course.title,
+      subject: inferCourseSubject(course),
+      grade: inferCourseGrade(course),
+      classHours: `${course.totalLessons || lessonTitles.length || Math.max(course.totalWeeks * 4, 4)}课时`,
+      summary: course.description || `${course.title}课程发布稿`,
+      objectives,
+    },
+    coreDesign: {
+      drivingQuestion: course.description || `围绕“${course.title}”继续推进课程设计与课堂实施。`,
+      scenario: course.weeks[0]?.description || course.description || '',
+      finalProduct: inferFinalProduct(course),
+      milestones: weekTitles.join('\n'),
+    },
+    quickDesign: {
+      coreTask: course.description || `继续完善《${course.title}》的课程任务链路。`,
+      expectedOutcome: course.weeks.at(-1)?.description || `形成《${course.title}》的完整课堂成果与发布内容。`,
+      activityFlow: lessonFlow || weekTitles.join(' → '),
+      assessment: assessmentSource || lessonTitles.slice(0, 4).join('；'),
+      supportPlan: '',
+      extension: '',
+    },
+    typedQuickDesign: {
+      ...emptyDraft.typedQuickDesign,
+      standard: {
+        unitTopic: course.title,
+        keyKnowledge: lessonTitles.slice(0, 4).join('；'),
+        misconceptions: '',
+        practiceArrangement: lessonFlow,
+        homeworkBridge: '',
+      },
+      activity: {
+        experienceTheme: course.title,
+        warmup: course.weeks[0]?.description || '',
+        challengeTask: weekTitles.join('\n'),
+        safetyNotice: '',
+        reflectionPrompt: lessonTitles.at(-1) || '',
+      },
+      club: {
+        clubTopic: course.title,
+        toolList: resources.map((item) => item.name).join('；'),
+        creationSprint: weekTitles.join('\n'),
+        showcasePlan: course.weeks.at(-1)?.title || '',
+        operationPlan: '',
+      },
+    },
+    resources,
+    meta: {
+      status: course.status === 'published' ? 'published' : 'draft',
+      lastSavedAt: new Date(course.updatedAt || Date.now()).toISOString(),
+      publishedAt: course.publishedAt ? new Date(course.publishedAt).toISOString() : '',
+    },
+  });
+
+  draft = withBridgePatch(draft, runtime.bridgePatch);
+  return withSavedTime(draft);
 };
 
 const withSavedTime = (next: CourseDraft): CourseDraft => ({
@@ -735,6 +935,19 @@ export function CourseDraftProvider({
           if (latest) return activateExistingTopic(prevStore, latest, runtimeContext);
           return createTopicAndActivate(prevStore, courseType, runtimeContext);
         });
+      },
+      restorePublishedCourse: (course, options) => {
+        const courseType = options?.preferredCourseType ?? inferCourseTypeFromCourse(course);
+        const topicId = options?.preferredTopicId || course.sourceTopicId || createTopicId();
+
+        updateStore((prevStore) => {
+          const nextDraft = buildDraftFromPublishedCourse(course, runtimeContext, {
+            preferredCourseType: courseType,
+          });
+          return setActiveDraft(prevStore, { courseType, topicId }, nextDraft);
+        });
+
+        return { courseType, topicId };
       },
       deleteTopic: (courseType, topicId) => {
         updateStore((prevStore) => removeTopicFromStore(prevStore, courseType, topicId));

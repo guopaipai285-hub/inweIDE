@@ -29,10 +29,12 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [offlineCandidate, setOfflineCandidate] = useState<User | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setOfflineCandidate(null);
 
     // 验证
     const newErrors: Record<string, string> = {};
@@ -67,11 +69,12 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
         setIsSubmitting(false);
         return;
       }
-    }
 
-    const fallbackUser = saveRegisteredUser(localUser);
-    onSubmit(fallbackUser);
-    setIsSubmitting(false);
+      setSubmitError('当前无法连接云端。你可以继续本机离线体验，但账号信息只会保存在这台设备。');
+      setOfflineCandidate(localUser);
+      setIsSubmitting(false);
+      return;
+    }
   };
 
   return (
@@ -218,6 +221,16 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
               {submitError}
             </div>
+          )}
+
+          {offlineCandidate && (
+            <button
+              type="button"
+              onClick={() => onSubmit(saveRegisteredUser(offlineCandidate))}
+              className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              继续本机离线体验
+            </button>
           )}
           <button
             type="submit"

@@ -80,6 +80,11 @@ export interface CourseConfig {
   updatedAt: number; // 更新时间戳
   publishedAt?: number; // 发布时间
 
+  // 发布来源信息
+  sourceTopicId?: string; // 对应教研课题 ID
+  sourceCourseType?: 'pbl' | 'standard' | 'activity' | 'club'; // 对应教研课程类型
+  sourceViewPath?: '/preview'; // 回到教研中心时默认打开的页面
+
   status: 'draft' | 'published' | 'archived'; // 课程状态
   weeks: WeekConfig[]; // 4 周课程内容
 }

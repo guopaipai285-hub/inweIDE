@@ -5,7 +5,7 @@ import { StepIndicator } from '../StepIndicator';
 import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
 import { COURSE_CREATOR_THEME } from '../courseCreatorTheme';
 import { convertDraftToCourseConfig } from '../../../utils/courseConverter';
-import { getCourseById, saveCourse } from '../../../api/courses';
+import { getCourseById, publishCourse } from '../../../api/courses';
 import { CourseVisibility } from '../../../types/course';
 import { readJson } from '../../../storage';
 import { User } from '../../../types';
@@ -659,7 +659,11 @@ const toAiEnhancement = (payload: AiCourseSynthesisPayload | null): {
   return { overrides, enhancement };
 };
 
-export default function PreviewPage() {
+export default function PreviewPage({
+  displayMode = 'author',
+}: {
+  displayMode?: 'author' | 'published';
+}) {
   const {
     draft,
     activeTopicId,
@@ -691,6 +695,8 @@ export default function PreviewPage() {
   const [submissionDrafts, setSubmissionDrafts] = React.useState<Record<string, string>>({});
   const [submittedSegments, setSubmittedSegments] = React.useState<Record<string, boolean>>({});
   const [publishHint, setPublishHint] = React.useState('');
+  const [isPublishing, setIsPublishing] = React.useState(false);
+  const isPublishedView = displayMode === 'published';
 
   const [messages, setMessages] = React.useState<ChatMessage[]>([
     {
@@ -1170,12 +1176,12 @@ export default function PreviewPage() {
     setInput('');
   };
 
-  const handlePublishCourse = () => {
+  const handlePublishCourse = async () => {
     const courseTitle = draft.basicInfo.title.trim() || template.title;
     const currentUser =
       readJson<User | null>('futureide_user_v2', null) ||
       readJson<User | null>('futureide_user_v1', null);
-    const publishedCourseId = `course-topic-${activeTopicId}`;
+    const publishedCourseId = draft.integration.projectId.trim() || `course-topic-${activeTopicId}`;
     const existingCourse = getCourseById(publishedCourseId);
     const baseCourse = convertDraftToCourseConfig(
       {
@@ -1183,51 +1189,63 @@ export default function PreviewPage() {
         integration: {
           ...draft.integration,
           projectId: publishedCourseId,
-          userName: currentUser?.name || draft.integration.userName || 'Aike教师',
+          userName: currentUser?.name || draft.integration.userName || existingCourse?.authorName || '未命名教师',
         },
       },
       template,
-      currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'local-user',
+      currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'anonymous-user',
     );
 
-    saveCourse({
-      ...existingCourse,
-      ...baseCourse,
-      id: publishedCourseId,
-      title: courseTitle,
-      description: draft.basicInfo.summary.trim() || template.summary,
-      image: heroImage,
-      author: currentUser?.name || existingCourse?.author || draft.integration.userName || 'Aike教师',
-      authorId: currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'local-user',
-      authorName: currentUser?.name || existingCourse?.authorName || draft.integration.userName || 'Aike教师',
-      visibility: CourseVisibility.PUBLIC,
-      status: 'published',
-      publishedAt: Date.now(),
-      createdAt: existingCourse?.createdAt ?? Date.now(),
-      updatedAt: Date.now(),
-      enrolledCount: existingCourse?.enrolledCount ?? 0,
-      viewCount: existingCourse?.viewCount ?? 0,
-    });
+    setIsPublishing(true);
 
-    markPublished();
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('futureide:courses-updated', {
-          detail: { courseId: publishedCourseId, title: courseTitle },
-        }),
-      );
+    try {
+      await publishCourse({
+        ...existingCourse,
+        ...baseCourse,
+        id: publishedCourseId,
+        title: courseTitle,
+        description: draft.basicInfo.summary.trim() || template.summary,
+        image: heroImage,
+        author: currentUser?.name || existingCourse?.author || draft.integration.userName || '未命名教师',
+        authorId: currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'anonymous-user',
+        authorName: currentUser?.name || existingCourse?.authorName || draft.integration.userName || '未命名教师',
+        visibility: CourseVisibility.PUBLIC,
+        status: 'published',
+        publishedAt: Date.now(),
+        createdAt: existingCourse?.createdAt ?? Date.now(),
+        updatedAt: Date.now(),
+        enrolledCount: existingCourse?.enrolledCount ?? 0,
+        viewCount: existingCourse?.viewCount ?? 0,
+        sourceTopicId: activeTopicId,
+        sourceCourseType: draft.courseType,
+        sourceViewPath: '/preview',
+      });
+
+      markPublished();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('futureide:courses-updated', {
+            detail: { courseId: publishedCourseId, title: courseTitle },
+          }),
+        );
+      }
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: 'futureide:course-published',
+          payload: {
+            projectId: publishedCourseId,
+            projectTitle: draft.integration.projectTitle || courseTitle,
+            courseTitle,
+          },
+        }, '*');
+      }
+      setPublishHint(`${existingCourse ? '已更新发布到云端' : '已发布到云端'}：${courseTitle}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '发布失败';
+      setPublishHint(`发布未成功：${message}`);
+    } finally {
+      setIsPublishing(false);
     }
-    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-      window.parent.postMessage({
-        type: 'futureide:course-published',
-        payload: {
-          projectId: publishedCourseId,
-          projectTitle: draft.integration.projectTitle || courseTitle,
-          courseTitle,
-        },
-      }, '*');
-    }
-    setPublishHint(`${existingCourse ? '已更新发布' : '已发布'}：${courseTitle}`);
   };
 
   const heroImage = isFoodTheme
@@ -1244,12 +1262,13 @@ export default function PreviewPage() {
 
   return (
     <div className={`${COURSE_CREATOR_THEME.pageClass} ${visualTheme.pageBgClass} ${rootThemeClass}`}>
-      <Header themeColor="teal" />
+      {isPublishedView ? null : <Header themeColor="teal" />}
 
-      <main className="flex-1 py-8 px-4 md:px-8 max-w-[1500px] mx-auto w-full">
-        <StepIndicator currentStep={4} />
+      <main className={`flex-1 px-4 md:px-8 mx-auto w-full ${isPublishedView ? 'py-6 max-w-[1320px]' : 'py-8 max-w-[1500px]'}`}>
+        {isPublishedView ? null : <StepIndicator currentStep={4} />}
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px_minmax(0,1fr)] xl:items-start">
+        <div className={`grid grid-cols-1 gap-6 ${isPublishedView ? '' : 'xl:grid-cols-[360px_minmax(0,1fr)] xl:items-start'}`}>
+          {isPublishedView ? null : (
           <aside className="xl:sticky xl:top-24 xl:self-start">
             <section className={`bg-white rounded-[2rem] border-4 border-steam-dark p-5 flex flex-col min-h-[720px] shadow-cartoon xl:h-[calc(100vh-7.5rem)] xl:min-h-[calc(100vh-7.5rem)] xl:max-h-[calc(100vh-7.5rem)] xl:overflow-hidden ${isPlayfulTheme ? 'kid-panel' : ''}`}>
             <div className="mb-4">
@@ -1301,6 +1320,7 @@ export default function PreviewPage() {
             </div>
             </section>
           </aside>
+          )}
 
           <section className={`relative overflow-hidden rounded-[2rem] border-4 border-steam-dark p-5 md:p-6 shadow-cartoon ${visualTheme.previewShellClass} ${isPlayfulTheme ? 'kid-shell' : ''}`}>
             {isFoodTheme ? (
@@ -2065,24 +2085,27 @@ export default function PreviewPage() {
               ))}
             </div>
 
+            {isPublishedView ? null : (
             <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
               {publishHint ? (
-                <span className="text-xs text-emerald-700 font-semibold">{publishHint}</span>
+                <span className={`text-xs font-semibold ${publishHint.startsWith('发布未成功') ? 'text-rose-600' : 'text-emerald-700'}`}>{publishHint}</span>
               ) : null}
               <button
                 type="button"
                 onClick={handlePublishCourse}
+                disabled={isPublishing}
                 className={`h-11 px-6 rounded-xl text-sm font-bold ${
                   isFoodTheme
                     ? 'kid-action-btn bg-[#ef476f] text-white hover:bg-[#dd3f65]'
                     : isActivityTheme
                       ? 'kid-action-btn bg-[#1f7a50] text-white hover:bg-[#16623f]'
                       : 'bg-primary-teal text-white hover:bg-primary-teal/90'
-                }`}
+                } ${isPublishing ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                发布课程
+                {isPublishing ? '正在发布...' : '发布课程'}
               </button>
             </div>
+            )}
           </section>
         </div>
 

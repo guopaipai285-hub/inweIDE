@@ -16,6 +16,7 @@ import { AbilityScoreSection } from '../components/AbilityScoreSection';
 import { AikeGradientTitle } from '../components/AikeGradientTitle';
 import { TeacherDashboard } from '../components/TeacherDashboard';
 import { compressImage } from '../utils/imageCompression';
+import { getCourseById } from '../api/courses';
 
 const PLATFORM_BADGES: { id: string; label: string; hint: string; image: string }[] = [
   { id: 'starter', label: '平台启航', hint: '完成首次学习记录', image: '/badges/badge-5.png' },
@@ -40,7 +41,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.ADMIN]: '管理员',
 };
 
-const LESSON_TARGET_PER_PROJECT = 20;
+const DEFAULT_WEEKLY_LESSONS = [4, 4, 4, 4];
 const TECHNICAL_TERMS = ['自由度', 'DOF', '关节', '舵机', 'PWM', '脉冲', '扭矩', '力臂', '齿轮', '校准', '映射', '结构', '步态', '传感', '控制'];
 const LINKING_KEYWORDS = ['因为', '所以', '因此', '导致', '如果', '那么', '同时', '对比', '关系'];
 const REFLECTION_KEYWORDS = ['发现', '反思', '复盘', '调整', '改进', '优化', '下一次', '收获'];
@@ -62,6 +63,19 @@ const determineGrade = (score: number) => {
   if (score >= 70) return 'B';
   if (score >= 60) return 'C';
   return 'D';
+};
+
+const getCourseLessonStructure = (projectId: string) => {
+  const course = getCourseById(projectId);
+  const weeklyTargets = course?.weeks?.length
+    ? course.weeks.map((week) => Math.max(1, week.lessons?.length || 0))
+    : DEFAULT_WEEKLY_LESSONS;
+  const totalLessons = course?.totalLessons || weeklyTargets.reduce((sum, count) => sum + count, 0);
+
+  return {
+    totalLessons: Math.max(1, totalLessons),
+    weeklyTargets,
+  };
 };
 
 export const DashboardView: React.FC<{
@@ -135,10 +149,12 @@ export const DashboardView: React.FC<{
         (sum, week) => sum + (weeks[week]?.lessonsCompleted?.length ?? 0),
         0,
       );
-      const completedWeeksCount = (['1', '2', '3', '4'] as const).filter(
-        (week) => (weeks[week]?.lessonsCompleted?.length ?? 0) >= 5,
-      ).length;
-      const lessonPercent = Math.round((lessonsCompleted / LESSON_TARGET_PER_PROJECT) * 100);
+      const lessonStructure = getCourseLessonStructure(projectId);
+      const completedWeeksCount = lessonStructure.weeklyTargets.reduce((count, target, index) => {
+        const weekKey = String(index + 1) as '1' | '2' | '3' | '4';
+        return count + ((weeks[weekKey]?.lessonsCompleted?.length ?? 0) >= target ? 1 : 0);
+      }, 0);
+      const lessonPercent = Math.round((lessonsCompleted / lessonStructure.totalLessons) * 100);
 
       const submissionEntries = Object.entries(submissionsStore.projects[projectId] ?? {})
         .map(([key, value]) => ({ key, text: String(value ?? '').trim() }))
@@ -181,7 +197,7 @@ export const DashboardView: React.FC<{
         0,
         100,
       );
-      const completed = completedWeeksCount >= 4 || (lessonPercent >= 90 && submissionEntries.length >= 4) || overallProgress >= 88;
+      const completed = completedWeeksCount >= lessonStructure.weeklyTargets.length || (lessonPercent >= 90 && submissionEntries.length >= 4) || overallProgress >= 88;
       const hasActivity =
         lessonsCompleted > 0 ||
         submissionEntries.length > 0 ||
@@ -194,6 +210,7 @@ export const DashboardView: React.FC<{
         projectId,
         project,
         lessonsCompleted,
+        lessonTarget: lessonStructure.totalLessons,
         completedWeeksCount,
         lessonPercent,
         submissionCount: submissionEntries.length,
@@ -235,7 +252,7 @@ export const DashboardView: React.FC<{
   );
   const completedProjectCount = engagedProjects.filter((item) => item.completed).length;
   const overallLessonPercent = engagedProjects.length > 0
-    ? Math.round((totalLessonsCompleted / (engagedProjects.length * LESSON_TARGET_PER_PROJECT)) * 100)
+    ? Math.round((totalLessonsCompleted / engagedProjects.reduce((sum, item) => sum + item.lessonTarget, 0)) * 100)
     : 0;
   const avgSubmissionLength = totalSubmissions > 0
     ? Math.round(

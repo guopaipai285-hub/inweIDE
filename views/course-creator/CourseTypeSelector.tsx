@@ -2,7 +2,7 @@ import React from 'react';
 import { Header } from './Header';
 import { StepIndicator } from './StepIndicator';
 import { CourseTypeCard } from './CourseTypeCard';
-import { useNavigate } from '../CourseCreatorView';
+import { useGoBack, useNavigate } from '../CourseCreatorView';
 import { CourseType, EntryDifficulty, useCourseDraft } from './CourseDraftContext';
 import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from './courseCreatorTheme';
 
@@ -29,6 +29,7 @@ const formatSavedAt = (value: string) => {
 
 export default function SelectTypePage() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { draft, topicsByType, activeTopicId, createTopic, openTopic, deleteTopic, updatePreferences } = useCourseDraft();
   const [selectedType, setSelectedType] = React.useState<CourseType>(draft.courseType);
 
@@ -54,11 +55,7 @@ export default function SelectTypePage() {
   };
 
   const handleExit = () => {
-    if (draft.integration.returnTo) {
-      window.location.assign(draft.integration.returnTo);
-      return;
-    }
-    window.history.back();
+    goBack();
   };
 
   const courseTypes = [

@@ -84,6 +84,35 @@ const STAGES: { id: ProjectStage; label: string; subLabel: string; icon: string;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+const parseSubmissionKey = (key: string) => {
+  const [weekText, lessonText, ...fieldParts] = key.split('.');
+  const week = Number(weekText);
+  const lesson = Number(lessonText);
+  return {
+    week: Number.isFinite(week) ? week : null,
+    lesson: Number.isFinite(lesson) ? lesson : null,
+    fieldId: fieldParts.join('.'),
+  };
+};
+
+const formatSubmissionFieldLabel = (fieldId: string) =>
+  fieldId
+    .split('_')
+    .filter(Boolean)
+    .map((chunk) => {
+      if (/^[a-z0-9]+$/i.test(chunk)) {
+        return chunk.charAt(0).toUpperCase() + chunk.slice(1);
+      }
+      return chunk;
+    })
+    .join(' ');
+
+const summarizeSubmissionSnippet = (text: string, maxLength = 34) => {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized) return '还没有填写具体内容';
+  return normalized.length > maxLength ? `${normalized.slice(0, maxLength)}...` : normalized;
+};
+
 const getSyncStatusLabel = (value: string) => {
   if (value === 'synced') return { label: '已同步', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
   if (value === 'syncing') return { label: '同步中', className: 'bg-sky-50 text-sky-700 border-sky-200' };
@@ -741,17 +770,36 @@ export const IDEView: React.FC<{
         .map((week) => Number(week)),
     [weekProgress],
   );
-  const evidenceCards = useMemo(
-    () =>
-      submissionEntries
-        .slice(-3)
-        .reverse()
-        .map((item) => ({
-          key: item.key,
-          text: item.text.length > 72 ? `${item.text.slice(0, 72)}...` : item.text,
-        })),
-    [submissionEntries],
-  );
+  const evidenceCards = useMemo(() => {
+    if (submissionEntries.length === 0) return [];
+
+    const latestEntry = submissionEntries[submissionEntries.length - 1];
+    const latestMeta = parseSubmissionKey(latestEntry.key);
+    const recentLabels = submissionEntries
+      .slice(-3)
+      .map((item) => {
+        const meta = parseSubmissionKey(item.key);
+        const prefix = meta.week && meta.lesson ? `W${meta.week}-0${meta.lesson}` : '本课';
+        const fieldLabel = meta.fieldId ? formatSubmissionFieldLabel(meta.fieldId) : '学习记录';
+        return `${prefix} ${fieldLabel}`;
+      });
+    const latestPrefix = latestMeta.week && latestMeta.lesson ? `W${latestMeta.week}-0${latestMeta.lesson}` : '最近一次';
+
+    return [
+      {
+        key: 'progress',
+        text: `已完成 ${lessonCount} 节前置课程，累计提交 ${submissionEntries.length} 条学习记录。`,
+      },
+      {
+        key: 'latest-focus',
+        text: `${latestPrefix} 重点思考：${summarizeSubmissionSnippet(latestEntry.text, 40)}`,
+      },
+      {
+        key: 'readiness',
+        text: `已形成 ${recentLabels.join('、')} 的学习沉淀，适合继续推进 ${STAGES.find((stage) => stage.id === currentStage)?.subLabel ?? '当前阶段'}。`,
+      },
+    ];
+  }, [currentStage, lessonCount, submissionEntries]);
 
   const stageReadyMap = useMemo(
     () =>
@@ -1016,8 +1064,8 @@ function decideActions(packet: SensorPacket) {
   };
 }
 
-console.log(greenhouseRuntime);
-console.log(decideActions({ temperature: 29, humidity: 58, soilMoisture: 34, co2: 980 }));
+export const greenhousePreviewRuntime = greenhouseRuntime;
+export const greenhousePreviewActions = decideActions({ temperature: 29, humidity: 58, soilMoisture: 34, co2: 980 });
 `
           : projectIdSafe === PROJECT_IDS.PIY_DRONE
             ? `type MissionPoint = { x: number; y: number; z: number; action: string };
@@ -1039,8 +1087,8 @@ function nextAction(point: MissionPoint) {
   return "当前航点：" + point.action;
 }
 
-console.log(runtimeState);
-console.log(nextAction(droneMission[0]));
+export const dronePreviewRuntime = runtimeState;
+export const droneFirstAction = nextAction(droneMission[0]);
 `
             : `type EmotionSignal = "平静" | "兴奋" | "低落";
 
@@ -1057,8 +1105,8 @@ function mapEmotionToFeedback(signal: EmotionSignal) {
   return { light: "青绿常亮", sound: "环境底噪", motion: "轻微摆动" };
 }
 
-console.log(interactionState);
-console.log(mapEmotionToFeedback("平静"));
+export const interactionPreviewState = interactionState;
+export const calmFeedbackPreset = mapEmotionToFeedback("平静");
 `;
 
       const secondaryContent =
@@ -1154,8 +1202,8 @@ const runtime = {
   audienceMode: "${audienceMode}",
 };
 
-console.table(flow);
-console.log(runtime);
+export const interactionFlow = flow;
+export const interactionRuntime = runtime;
 `,
         secondaryContent: JSON.stringify(
           {
@@ -1215,9 +1263,9 @@ function applyTimeMode(timeMode: string) {
   return "控制整体照度均衡，减少黑板反光";
 }
 
-console.log(classroomScene);
-console.log(applyTimeMode(classroomScene.timeMode));
-console.table(presets);
+export const classroomLightingScene = classroomScene;
+export const classroomTimeAdvice = applyTimeMode(classroomScene.timeMode);
+export const classroomLightingPresets = presets;
 `,
         secondaryContent: JSON.stringify(
           {
@@ -1970,7 +2018,7 @@ console.table(presets);
             style={{ x: boardLayout.evidence.x, y: boardLayout.evidence.y }}
             className="absolute bottom-[28%] left-[12%] w-72 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur p-4 shadow-lg"
           >
-            <div className="text-xs font-black text-slate-400">课程证据</div>
+            <div className="text-xs font-black text-slate-400">学习小结</div>
             <div className="mt-3 space-y-2">
               {evidenceCards.length > 0 ? evidenceCards.map((item) => (
                 <div key={item.key} className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600 leading-6">
@@ -1978,7 +2026,7 @@ console.table(presets);
                 </div>
               )) : (
                 <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-400">
-                  还没有课程提交，先在课程页面完成一条学习记录，IDE 会自动接入这些内容。
+                  还没有前置课程提交内容，先在课程页面完成一条学习记录，这里会自动生成学习小结。
                 </div>
               )}
             </div>

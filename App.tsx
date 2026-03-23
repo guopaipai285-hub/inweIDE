@@ -30,6 +30,18 @@ import { flushAllDirty as flushAiConversations } from './services/aiConversation
 import { normalizeUserAvatar } from './utils/avatars';
 import { logout } from './apiClient';
 import { saveRegisteredUser } from './utils/authUsers';
+import { CourseConfig } from './types/course';
+import type { CourseType } from './views/course-creator/CourseDraftContext';
+
+type CourseCreatorLaunchState = {
+  initialPath?: string;
+  initialTopicId?: string;
+  initialCourseType?: CourseType;
+  initialCourse?: CourseConfig;
+  previewMode?: 'author' | 'published';
+};
+
+type CourseEditorMode = 'study' | 'edit';
 
 const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
 
@@ -37,7 +49,10 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [view, setViewRaw] = useState<ViewState>('landing');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [courseEditorMode, setCourseEditorMode] = useState<CourseEditorMode>('study');
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [courseCreatorLaunch, setCourseCreatorLaunch] = useState<CourseCreatorLaunchState | null>(null);
 
   // 包装 setView：切换视图时推送浏览器历史记录
   const setView = (newView: ViewState) => {
@@ -108,68 +123,78 @@ const App: React.FC = () => {
     let cancelled = false;
 
     const syncDashboardData = async () => {
-      const userId = user.studentId || 'STU-0001';
+      const userId = user.studentId?.trim() || user.id;
+      const customRegistryKey = `futureide_${userId}_custom_project_registry_v1`;
+      const customProjects = readJson<Array<{ id: string }>>(customRegistryKey, []);
+      const projectIds = Array.from(
+        new Set([
+          ...PROJECTS.map((project) => project.id),
+          ...customProjects.map((project) => project.id),
+          ...Object.keys(progressStore.projects),
+          ...Object.keys(submissionsStore.projects),
+          ...Object.keys(ideStore.projects),
+        ].filter(Boolean)),
+      );
 
-      try {
-        const remoteProgress = await fetchProjectProgress(userId, DEFAULT_PROJECT_ID);
-        if (!cancelled) {
-          setProgressStore((prev) => {
-            const next = {
+      await Promise.allSettled(projectIds.map(async (projectId) => {
+        try {
+          const remoteProgress = await fetchProjectProgress(userId, projectId);
+          if (!cancelled && remoteProgress && Object.keys((remoteProgress as { weeks?: Record<string, unknown> }).weeks ?? {}).length > 0) {
+            setProgressStore((prev) => ({
               ...prev,
               projects: {
                 ...prev.projects,
-                [DEFAULT_PROJECT_ID]: remoteProgress as LearningProgressStore['projects'][string],
+                [projectId]: remoteProgress as LearningProgressStore['projects'][string],
               },
-            };
-            return next;
-          });
+            }));
+          }
+        } catch (error) {
+          console.error(`同步进度失败: ${projectId}`, error);
         }
-      } catch (error) {
-        console.error('同步进度失败:', error);
-      }
 
-      try {
-        const remoteSubmissions = await fetchProjectSubmissions(userId, DEFAULT_PROJECT_ID);
-        if (!cancelled) {
-          setSubmissionsStore((prev) => {
-            const existing = prev.projects[DEFAULT_PROJECT_ID] ?? {};
-            return {
-              ...prev,
-              projects: {
-                ...prev.projects,
-                [DEFAULT_PROJECT_ID]: {
-                  ...existing,
-                  ...remoteSubmissions,
+        try {
+          const remoteSubmissions = await fetchProjectSubmissions(userId, projectId);
+          if (!cancelled && Object.keys(remoteSubmissions).length > 0) {
+            setSubmissionsStore((prev) => {
+              const existing = prev.projects[projectId] ?? {};
+              return {
+                ...prev,
+                projects: {
+                  ...prev.projects,
+                  [projectId]: {
+                    ...existing,
+                    ...remoteSubmissions,
+                  },
                 },
-              },
-            };
-          });
+              };
+            });
+          }
+        } catch (error) {
+          console.error(`同步提交记录失败: ${projectId}`, error);
         }
-      } catch (error) {
-        console.error('同步提交记录失败:', error);
-      }
 
-      try {
-        const remoteIde = await fetchIdeProgress(userId, DEFAULT_PROJECT_ID);
-        if (!cancelled && remoteIde) {
-          setIdeStore((prev) => {
-            const local = prev.projects[DEFAULT_PROJECT_ID];
-            if (!shouldApplyRemoteIdeTelemetry(local, remoteIde)) {
-              return prev;
-            }
+        try {
+          const remoteIde = await fetchIdeProgress(userId, projectId);
+          if (!cancelled && remoteIde) {
+            setIdeStore((prev) => {
+              const local = prev.projects[projectId];
+              if (!shouldApplyRemoteIdeTelemetry(local, remoteIde)) {
+                return prev;
+              }
 
-            return {
-              ...prev,
-              projects: {
-                ...prev.projects,
-                [DEFAULT_PROJECT_ID]: remoteIde,
-              },
-            };
-          });
+              return {
+                ...prev,
+                projects: {
+                  ...prev.projects,
+                  [projectId]: remoteIde,
+                },
+              };
+            });
+          }
+        } catch (error) {
+          console.error(`同步 IDE 进度失败: ${projectId}`, error);
         }
-      } catch (error) {
-        console.error('同步 IDE 进度失败:', error);
-      }
+      }));
     };
 
     void syncDashboardData();
@@ -184,7 +209,7 @@ const App: React.FC = () => {
     if (!('studentId' in user) || !('gender' in user) || !('age' in user)) {
       const migrated: User = {
         ...user,
-        studentId: (user as Partial<User>).studentId ?? 'STU-0001',
+        studentId: (user as Partial<User>).studentId ?? user.id,
         gender: (user as Partial<User>).gender ?? '其他',
         age: (user as Partial<User>).age ?? 13,
       };
@@ -256,11 +281,28 @@ const App: React.FC = () => {
       }
   };
 
-  const handleSelectCourse = (id: string) => {
-    // TODO: 实现课程详情页面
-    console.log('选择课程:', id);
-    // 暂时跳转到课程编辑器
-    setView('course_editor');
+  const handleSelectCourse = (course: CourseConfig) => {
+    setSelectedCourseId(course.id);
+    setCourseEditorMode('study');
+    setCourseCreatorLaunch({
+      initialPath: course.sourceViewPath ?? '/preview',
+      initialTopicId: course.sourceTopicId,
+      initialCourseType: course.sourceCourseType,
+      initialCourse: course,
+      previewMode: 'published',
+    });
+    setView('course_creator');
+  };
+
+  const handleEditCourse = (course: CourseConfig) => {
+    setCourseCreatorLaunch({
+      initialPath: course.sourceViewPath ?? '/preview',
+      initialTopicId: course.sourceTopicId,
+      initialCourseType: course.sourceCourseType,
+      initialCourse: course,
+      previewMode: 'author',
+    });
+    setView('course_creator');
   };
 
   const handleCreateProject = () => {
@@ -339,12 +381,19 @@ const App: React.FC = () => {
         }`}
       >
         <Suspense fallback={<ViewLoader />}>
-          {view === 'library' && <LibraryView onSelectProject={handleSelectProject} onSelectCourse={handleSelectCourse} progressStore={progressStore} />}
+          {view === 'library' && (
+            <LibraryView
+              onSelectProject={handleSelectProject}
+              onSelectCourse={handleSelectCourse}
+              onEditCourse={handleEditCourse}
+              progressStore={progressStore}
+            />
+          )}
           {view === 'ide' && (
             <IDEView
               key={selectedProjectId ?? DEFAULT_PROJECT_ID}
               projectId={selectedProjectId ?? DEFAULT_PROJECT_ID}
-              userId={user?.studentId ?? 'STU-0001'}
+              userId={user?.studentId?.trim() || user?.id || 'anonymous'}
               ideStore={ideStore}
               setIdeStore={setIdeStore}
               progressStore={progressStore}
@@ -364,12 +413,25 @@ const App: React.FC = () => {
             />
           )}
           {view === 'solo_theory' && <SOLOTheoryView onBack={() => setView('dashboard')} />}
-          {view === 'course_editor' && <CourseEditorView />}
+          {view === 'course_editor' && (
+            <CourseEditorView
+              courseId={selectedCourseId ?? undefined}
+              mode={courseEditorMode}
+              onBack={() => setView('library')}
+              userId={user?.studentId?.trim() || user?.id || 'anonymous'}
+              progressStore={progressStore}
+              setProgressStore={setProgressStore}
+              submissionsStore={submissionsStore}
+              setSubmissionsStore={setSubmissionsStore}
+            />
+          )}
           {view === 'course_creator' && user && (
             <CourseCreatorView
               onBack={() => setView('library')}
               userId={user.id}
               userName={user.name}
+              launchState={courseCreatorLaunch}
+              onLaunchHandled={() => setCourseCreatorLaunch(null)}
             />
           )}
           {view === 'category_management' && <CategoryManagementView />}
@@ -384,13 +446,15 @@ const App: React.FC = () => {
               onBack={() => setView('library')}
               setView={setView}
               onExportLocalData={handleExportLocalData}
+              setProgressStore={setProgressStore}
+              setSubmissionsStore={setSubmissionsStore}
             />
           )}
           {view === 'project_detail' ? (
             selectedProject ? (
               <ProjectDetailView
                 project={selectedProject}
-                userId={user?.studentId ?? 'STU-0001'}
+                userId={user?.studentId?.trim() || user?.id || 'anonymous'}
                 onBack={() => setView('library')}
                 setView={setView}
                 progressStore={progressStore}

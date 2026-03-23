@@ -28,60 +28,37 @@ function getTeacherDashboardStorageKey(userId: string) {
 
 function buildLocalDashboard(user: User, classes: TeacherManagedClass[], accountRequests: TeacherAccountRequest[]): TeacherDashboardData {
   const managedClassNames = new Set(classes.map((item) => item.name));
-  const students = getRegisteredUsersByRole(UserRole.STUDENT)
+  const accountOnlyStudents = getRegisteredUsersByRole(UserRole.STUDENT)
     .filter((item) => {
       const className = item.studentProfile?.class?.trim() || '';
       return managedClassNames.has(className);
-    })
-    .map((item, index) => {
-      const lessonProgress = clampPercent(18 + index * 11);
-      const ideProgress = clampPercent(12 + index * 9);
-      const overallProgress = clampPercent(lessonProgress * 0.65 + ideProgress * 0.35);
-      const soloLevel = Math.max(0, Math.min(4, Math.round(overallProgress / 25)));
-      return {
-        id: item.id,
-        name: item.name,
-        studentId: item.studentId,
-        className: item.studentProfile?.class || '未分班',
-        grade: item.studentProfile?.grade || '未设置',
-        projectTitle: classes.find((classItem) => classItem.name === item.studentProfile?.class)?.focus || '未绑定课程',
-        lessonProgress,
-        ideProgress,
-        overallProgress,
-        ideStageLabel: ideProgress >= 76 ? '模拟运行' : ideProgress >= 52 ? '工程核心' : ideProgress >= 28 ? '外观造型' : '头脑风暴',
-        soloLevel,
-        lastActiveLabel: '本机账号',
-        isActiveToday: true,
-        status: overallProgress >= 76 ? '稳定推进' : overallProgress >= 45 ? '需关注' : '重点跟进',
-      };
     });
 
   const dashboardClasses = classes.map((classItem) => {
-    const classStudents = students.filter((student) => student.className === classItem.name);
-    const studentCount = classStudents.length;
+    const studentCount = accountOnlyStudents.filter((student) => student.studentProfile?.class === classItem.name).length;
     return {
       ...classItem,
       studentCount,
-      avgLessonProgress: clampPercent(classStudents.reduce((sum, student) => sum + student.lessonProgress, 0) / Math.max(1, studentCount)),
-      avgIdeProgress: clampPercent(classStudents.reduce((sum, student) => sum + student.ideProgress, 0) / Math.max(1, studentCount)),
-      avgOverallProgress: clampPercent(classStudents.reduce((sum, student) => sum + student.overallProgress, 0) / Math.max(1, studentCount)),
-      activeStudents: classStudents.filter((student) => student.isActiveToday).length,
-      alerts: classStudents.filter((student) => student.status !== '稳定推进').length,
+      avgLessonProgress: 0,
+      avgIdeProgress: 0,
+      avgOverallProgress: 0,
+      activeStudents: 0,
+      alerts: 0,
       pendingAccounts: Math.max(0, classItem.capacity - studentCount),
     };
   });
 
   return {
     classes: dashboardClasses,
-    students,
+    students: [],
     accountRequests,
     summary: {
       classCount: dashboardClasses.length,
-      studentCount: students.length,
-      activeToday: students.filter((student) => student.isActiveToday).length,
-      avgProgress: clampPercent(dashboardClasses.reduce((sum, item) => sum + item.avgOverallProgress, 0) / Math.max(1, dashboardClasses.length)),
+      studentCount: accountOnlyStudents.length,
+      activeToday: 0,
+      avgProgress: 0,
       pendingAccounts: dashboardClasses.reduce((sum, item) => sum + item.pendingAccounts, 0),
-      focusStudents: students.filter((student) => student.status !== '稳定推进').length,
+      focusStudents: 0,
     },
     generatedAt: new Date().toISOString(),
   };
@@ -103,6 +80,7 @@ export const TeacherDashboard: React.FC<{
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [dataMode, setDataMode] = useState<'remote' | 'local-structure'>('local-structure');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState(() => createClassDraft(user));
   const [selectedClassId, setSelectedClassId] = useState('');
@@ -128,6 +106,7 @@ export const TeacherDashboard: React.FC<{
         const remoteDashboard = await fetchTeacherDashboard();
         if (!cancelled) {
           setDashboard(remoteDashboard);
+          setDataMode('remote');
           writeJson(storageKey, {
             classes: remoteDashboard.classes.map((item) => ({
               id: item.id,
@@ -144,8 +123,9 @@ export const TeacherDashboard: React.FC<{
         }
       } catch {
         if (!cancelled) {
+          setDataMode('local-structure');
           setSelectedClassId((prev) => prev || initialStored.classes[0]?.id || '');
-          setNotice('当前使用本地班级数据，后台恢复后会自动切回账号绑定模式。');
+          setNotice('当前仅展示教师账号下的班级与账号结构。学生真实学习进度将在后台恢复连接后显示。');
         }
       } finally {
         if (!cancelled) {
@@ -277,7 +257,7 @@ export const TeacherDashboard: React.FC<{
           />
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600">
-          {loading ? '正在连接后台账号数据...' : '已进入教师账号绑定模式'}
+          {loading ? '正在连接后台账号数据...' : dataMode === 'remote' ? '已进入教师账号绑定模式' : '当前为班级结构模式'}
         </div>
       </header>
 
@@ -291,8 +271,8 @@ export const TeacherDashboard: React.FC<{
         {[
           { label: '班级数', value: dashboard.summary.classCount, hint: '管理中的教学班' },
           { label: '学生账号', value: dashboard.summary.studentCount, hint: '已绑定学生' },
-          { label: '今日活跃', value: dashboard.summary.activeToday, hint: '最近 12 小时' },
-          { label: '平均进度', value: `${dashboard.summary.avgProgress}%`, hint: '课程 + IDE' },
+          { label: '今日活跃', value: dataMode === 'remote' ? dashboard.summary.activeToday : '--', hint: dataMode === 'remote' ? '最近 12 小时' : '需后台连接' },
+          { label: '平均进度', value: dataMode === 'remote' ? `${dashboard.summary.avgProgress}%` : '--', hint: dataMode === 'remote' ? '课程 + IDE' : '需后台连接' },
           { label: '待补账号', value: dashboard.summary.pendingAccounts, hint: '仍需申请' },
         ].map((item) => (
           <div key={item.label} className="rounded-[28px] border border-slate-100 bg-white p-5 shadow-soft">
@@ -488,6 +468,12 @@ export const TeacherDashboard: React.FC<{
 
           {expandedSections.students ? (
             <>
+              {dataMode !== 'remote' ? (
+                <div className="mt-5 rounded-[28px] border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-sm leading-7 text-slate-500">
+                  当前后台未返回学生学习数据。班级和账号申请仍会保存在教师账号下，等后台恢复连接后，这里会自动切换为真实学习进度表。
+                </div>
+              ) : (
+                <>
               <div className="mt-5 flex justify-end">
                 <label className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
                   <span className="material-symbols-outlined text-[18px]">search</span>
@@ -553,6 +539,8 @@ export const TeacherDashboard: React.FC<{
                   </div>
                 ) : null}
               </div>
+                </>
+              )}
             </>
           ) : null}
         </section>
@@ -574,9 +562,15 @@ export const TeacherDashboard: React.FC<{
             </button>
             {expandedSections.focus ? (
               <div className="mt-5 space-y-3">
-                {focusStudents.length === 0 ? (
+                {dataMode !== 'remote' ? (
+                  <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
+                    重点关注名单会在后台学习数据接通后自动生成。
+                  </div>
+                ) : null}
+                {dataMode === 'remote' && focusStudents.length === 0 ? (
                   <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">当前没有需要重点跟进的学生。</div>
-                ) : (
+                ) : null}
+                {dataMode === 'remote' ? (
                   focusStudents.map((student) => (
                     <div key={student.id} className="rounded-2xl border border-slate-200 p-4">
                       <div className="flex items-start justify-between gap-3">
@@ -598,7 +592,7 @@ export const TeacherDashboard: React.FC<{
                       </div>
                     </div>
                   ))
-                )}
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -614,9 +608,15 @@ export const TeacherDashboard: React.FC<{
                 <p className="mt-1 text-sm text-slate-500">保留老师端理论入口，但只显示最关键的班级层级结果。</p>
               </div>
               <div className="flex items-center gap-3">
-                <div className="rounded-2xl bg-primary/10 px-3 py-2 text-xs font-black text-primary">
-                  均值：{SOLO_LABELS[averageSolo]}
-                </div>
+                {dataMode === 'remote' ? (
+                  <div className="rounded-2xl bg-primary/10 px-3 py-2 text-xs font-black text-primary">
+                    均值：{SOLO_LABELS[averageSolo]}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-500">
+                    待同步
+                  </div>
+                )}
                 <span className={`material-symbols-outlined text-slate-400 transition-transform ${expandedSections.solo ? 'rotate-180' : ''}`}>
                   expand_more
                 </span>

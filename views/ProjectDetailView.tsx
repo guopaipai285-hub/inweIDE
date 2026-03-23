@@ -1001,9 +1001,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         setScoreLoading(true);
         const score = await fetchAbilityScore(project.id);
         setAbilityScore(score);
-      } catch (err) {
+      } catch {
         // 如果没有评分记录，不显示错误
-        console.log('暂无评分记录');
       } finally {
         setScoreLoading(false);
       }
@@ -1365,7 +1364,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
         <StudentAIAssistantProvider enabled={!showOverview}>
         <div className={`hexapod-learning-stage flex min-w-0 flex-1 ${showOverview ? '' : 'items-start gap-8'}`}>
         {/* Content Feed */}
-        <div className={`hexapod-learning-feed min-w-0 shrink-0 flex flex-col gap-5 pb-8 ${showOverview ? 'hexapod-learning-feed--overview' : ''}`}>
+        <div className={`hexapod-learning-feed min-w-0 shrink-0 flex flex-col gap-[15px] pb-8 ${showOverview ? 'hexapod-learning-feed--overview' : ''}`}>
           {showOverview ? (
             <>
               <HexapodOverviewLanding
@@ -1601,7 +1600,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     </div>
                 </div>
                 
-                <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-[15px]">
                     <a href="https://news.qq.com/rain/a/20260130A04ERL00" target="_blank" rel="noopener noreferrer"
                        className="p-4 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl hover:shadow-md transition-all group border border-purple-100">
                         <div className="flex items-center gap-2 mb-2">
