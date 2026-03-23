@@ -1831,8 +1831,8 @@ export const classroomLightingPresets = presets;
         </div>
       </div>
     ) : (
-    <div className="h-full flex gap-6">
-      <div className="w-[390px] min-w-[390px] bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
+    <div className="h-full flex flex-col gap-6 xl:flex-row">
+      <div className="w-full xl:w-[clamp(320px,30vw,390px)] xl:min-w-[320px] bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
         <div className="p-4 border-b border-slate-100 bg-yellow-50/30">
           <div className="mb-2 flex items-center gap-2 text-yellow-600">
             <span className="material-symbols-outlined filled-icon">lightbulb</span>
@@ -2038,8 +2038,8 @@ export const classroomLightingPresets = presets;
   );
 
   const renderModeling = () => (
-    <div className="h-full flex gap-4">
-      <div className="w-1/3 min-w-[336px] bg-white rounded-3xl border border-[#eadcf9] flex flex-col overflow-hidden shadow-sm shadow-fuchsia-100/40">
+    <div className="h-full flex flex-col gap-4 xl:flex-row">
+      <div className="w-full xl:w-[clamp(300px,28vw,336px)] xl:min-w-[300px] bg-white rounded-3xl border border-[#eadcf9] flex flex-col overflow-hidden shadow-sm shadow-fuchsia-100/40">
         <div className="p-4 border-b border-[#f1e6fb] bg-[linear-gradient(180deg,rgba(250,245,255,0.98),rgba(255,247,252,0.92))]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-[linear-gradient(135deg,#f3e8ff,#fde7f3)] flex items-center justify-center text-fuchsia-600 shadow-sm">
@@ -2157,7 +2157,7 @@ export const classroomLightingPresets = presets;
 
   const renderEngineering = () => (
     <div className="h-full flex flex-col lg:flex-row gap-0 bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="w-full lg:w-[410px] flex flex-col border-r border-slate-200 bg-slate-50">
+      <div className="w-full lg:w-[clamp(320px,32vw,410px)] flex flex-col border-r border-slate-200 bg-slate-50">
         <div className="p-4 border-b border-slate-200 bg-white">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
@@ -2291,7 +2291,7 @@ export const classroomLightingPresets = presets;
           <div className="absolute inset-0 bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9),linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9)] [background-position:0_0,10px_10px] [background-size:20px_20px]" />
 
           {simulationWorkspace.mode === 'robotics' ? (
-            <div className="relative w-[420px] h-[420px] bg-white rounded-full shadow-2xl flex items-center justify-center border-8 border-white">
+            <div className="relative h-[min(420px,88vw)] w-[min(420px,88vw)] bg-white rounded-full shadow-2xl flex items-center justify-center border-8 border-white">
               <motion.img
                 src={projectMeta?.image ?? IMAGES.hexapod}
                 animate={{ rotate: rotation }}

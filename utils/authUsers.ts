@@ -6,6 +6,19 @@ const REGISTERED_USERS_KEY = 'futureide_registered_users_v1';
 
 type RegisteredUsersMap = Record<string, User>;
 
+function getLocalVisitDay(timestamp: number): string {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function mergeVisitDays(existing: string[] | undefined, incoming: string[] | undefined, now: number): string[] {
+  const merged = new Set<string>([...(existing ?? []), ...(incoming ?? []), getLocalVisitDay(now)]);
+  return Array.from(merged).sort();
+}
+
 function mapRole(role: unknown, fallback: UserRole = UserRole.STUDENT): UserRole {
   if (role === UserRole.STUDENT || role === 'STUDENT' || role === 'student' || role === '学生') {
     return UserRole.STUDENT;
@@ -44,9 +57,17 @@ export function getRegisteredUserByStudentId(studentId: string): User | null {
 
 export function saveRegisteredUser(user: User): User {
   const users = getRegisteredUsers();
-  users[user.studentId] = user;
+  const existingUser = users[user.studentId];
+  const now = Date.now();
+  const normalizedUser: User = {
+    ...existingUser,
+    ...user,
+    updatedAt: now,
+    visitDays: mergeVisitDays(existingUser?.visitDays, user.visitDays, now),
+  };
+  users[user.studentId] = normalizedUser;
   writeJson(REGISTERED_USERS_KEY, users);
-  return user;
+  return normalizedUser;
 }
 
 export function normalizeAuthUser(rawUser: Partial<User> | null | undefined, existingUser?: User | null): User {
@@ -78,6 +99,6 @@ export function normalizeAuthUser(rawUser: Partial<User> | null | undefined, exi
     createdAt: Number(rawUser?.createdAt ?? existingUser?.createdAt ?? now),
     updatedAt: Number(rawUser?.updatedAt ?? now),
     lastLoginAt: Number(rawUser?.lastLoginAt ?? existingUser?.lastLoginAt ?? now),
+    visitDays: mergeVisitDays(existingUser?.visitDays, rawUser?.visitDays, now),
   };
 }
-

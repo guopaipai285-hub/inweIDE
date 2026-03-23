@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
+import { InPageExternalViewer, useInPageExternalViewer } from '../components/course/InPageExternalViewer';
+import { HEXAPOD_THEME } from '../components/hexapodTheme';
 import { SaveableTextArea } from '../components/SaveableTextArea';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
@@ -215,7 +217,7 @@ const QuickSingleChoice: React.FC<{
       {picked && (
         <div
           className={`mt-3 rounded-xl p-3 text-sm border ${
-            picked.ok ? 'bg-emerald-50 border-emerald-100 text-emerald-900' : 'bg-rose-50 border-rose-100 text-rose-900'
+            picked.ok ? `${HEXAPOD_THEME.surfaces.focus} text-slate-800` : `${HEXAPOD_THEME.surfaces.reflection} text-slate-800`
           }`}
         >
           {picked.tip}
@@ -280,7 +282,7 @@ const PromptSpellLab: React.FC<{
       </div>
 
       <div className="mt-3 grid lg:grid-cols-2 gap-3">
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div className={`rounded-xl p-3 ${HEXAPOD_THEME.surfaces.task}`}>
           <div className="text-xs font-black text-slate-600">点选关键词</div>
           <div className="mt-2 space-y-3">
             <div>
@@ -303,7 +305,7 @@ const PromptSpellLab: React.FC<{
                 {STYLES.map((s) => (
                   <Chip
                     key={s}
-                    className={s === style ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-white text-slate-700 border border-slate-200'}
+                    className={s === style ? 'bg-violet-50 text-slate-800 border border-violet-200' : 'bg-white text-slate-700 border border-slate-200'}
                     onClick={() => setStyle(s)}
                   >
                     {s}
@@ -317,7 +319,7 @@ const PromptSpellLab: React.FC<{
                 {MATERIALS.map((m) => (
                   <Chip
                     key={m}
-                    className={m === material ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-slate-700 border border-slate-200'}
+                    className={m === material ? 'bg-teal-50 text-slate-800 border border-teal-200' : 'bg-white text-slate-700 border border-slate-200'}
                     onClick={() => setMaterial(m)}
                   >
                     {m}
@@ -331,7 +333,7 @@ const PromptSpellLab: React.FC<{
                 {LIGHTS.map((l) => (
                   <Chip
                     key={l}
-                    className={l === light ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-white text-slate-700 border border-slate-200'}
+                    className={l === light ? 'bg-sky-50 text-slate-800 border border-sky-200' : 'bg-white text-slate-700 border border-slate-200'}
                     onClick={() => setLight(l)}
                   >
                     {l}
@@ -654,6 +656,7 @@ export const Week3AestheticsAIView: React.FC<{
   canCompleteLesson,
   getBlockReason,
 }) => {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const isLessonCompleted = (lesson: 1 | 2 | 3 | 4) => lessonsCompleted.includes(lesson);
   const isLessonUnlocked = (lesson: 1 | 2 | 3 | 4) => (lesson === 1 ? true : isLessonCompleted((lesson - 1) as any));
 
@@ -688,7 +691,8 @@ export const Week3AestheticsAIView: React.FC<{
   );
 
   return (
-    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-[15px]">
+    <>
+    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-[15px]" onClickCapture={handleExternalLinkCapture}>
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -708,17 +712,17 @@ export const Week3AestheticsAIView: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-sm mt-1">
-          <span className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
-            <span className="material-symbols-outlined text-blue-500 text-base">schedule</span>
-            <span className="text-blue-700 font-bold">4 课时 / 180分钟</span>
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.neutral}`}>
+            <span className="material-symbols-outlined text-slate-500 text-base">schedule</span>
+            <span className="text-slate-700 font-bold">4 课时 / 180分钟</span>
           </span>
-          <span className="flex items-center gap-1 bg-purple-50 px-3 py-1 rounded-full">
-            <span className="material-symbols-outlined text-purple-600 text-base">palette</span>
-            <span className="text-purple-700 font-bold">赛博美学</span>
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.team}`}>
+            <span className="material-symbols-outlined text-violet-600 text-base">palette</span>
+            <span className="text-violet-700 font-bold">赛博美学</span>
           </span>
-          <span className="flex items-center gap-1 bg-cyan-50 px-3 py-1 rounded-full">
-            <span className="material-symbols-outlined text-cyan-600 text-base">smart_toy</span>
-            <span className="text-cyan-700 font-bold">AI 协作</span>
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.focus}`}>
+            <span className="material-symbols-outlined text-teal-600 text-base">smart_toy</span>
+            <span className="text-teal-700 font-bold">AI 协作</span>
           </span>
         </div>
       </motion.div>
@@ -784,7 +788,7 @@ export const Week3AestheticsAIView: React.FC<{
               savedValue={getSubmission(2, 'prompt_spell')}
               onSubmit={(v) => onSubmitText(2, 'prompt_spell', v)}
             />
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">
+            <div className={`rounded-2xl p-4 text-sm text-slate-700 ${HEXAPOD_THEME.surfaces.team}`}>
               小技巧：每次只改一个关键词（比如只改材质），更容易看出“哪个词产生了什么变化”。
             </div>
           </motion.div>
@@ -931,5 +935,7 @@ export const Week3AestheticsAIView: React.FC<{
         </div>
       )}
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 };

@@ -9,6 +9,7 @@ import { getCourseById, publishCourse } from '../../../api/courses';
 import { CourseVisibility } from '../../../types/course';
 import { readJson } from '../../../storage';
 import { User } from '../../../types';
+import { InPageExternalViewer, useInPageExternalViewer } from '../../../components/course/InPageExternalViewer';
 import {
   buildCourseWaterfallTemplate,
   createEmptyTemplateOverrides,
@@ -664,6 +665,7 @@ export default function PreviewPage({
 }: {
   displayMode?: 'author' | 'published';
 }) {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const {
     draft,
     activeTopicId,
@@ -1261,7 +1263,11 @@ export default function PreviewPage({
       : '';
 
   return (
-    <div className={`${COURSE_CREATOR_THEME.pageClass} ${visualTheme.pageBgClass} ${rootThemeClass}`}>
+    <>
+    <div
+      className={`${COURSE_CREATOR_THEME.pageClass} ${visualTheme.pageBgClass} ${rootThemeClass}`}
+      onClickCapture={handleExternalLinkCapture}
+    >
       {isPublishedView ? null : <Header themeColor="teal" />}
 
       <main className={`flex-1 px-4 md:px-8 mx-auto w-full ${isPublishedView ? 'py-6 max-w-[1320px]' : 'py-8 max-w-[1500px]'}`}>
@@ -2111,5 +2117,7 @@ export default function PreviewPage({
 
       </main>
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 }

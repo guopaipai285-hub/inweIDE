@@ -22,6 +22,8 @@ import { useLocalStorageState } from '../storage';
 import { SaveableTextArea } from '../components/SaveableTextArea';
 import { StudentAIAssistantDock, StudentAIAssistantProvider } from '../components/StudentAIAssistant';
 import type { SyncStatus } from '../components/SyncStatusBadge';
+import { InPageExternalViewer, useInPageExternalViewer } from '../components/course/InPageExternalViewer';
+import { HEXAPOD_THEME } from '../components/hexapodTheme';
 import {
   fetchProjectProgress,
   fetchProjectSubmissions,
@@ -886,6 +888,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   setSubmissionsStore,
   onExportLocalData,
 }) => {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const LESSONS_PER_WEEK: Record<WeekNumber, number> = { 1: 4, 2: 4, 3: 4, 4: 4 };
   const lessonsPerWeek = (week: WeekNumber) => LESSONS_PER_WEEK[week] ?? 5;
 
@@ -1292,7 +1295,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   );
 
   return (
-    <div className="flex h-full flex-col bg-[#eff6ff]">
+    <>
+    <div className="flex h-full flex-col bg-[#eff6ff]" onClickCapture={handleExternalLinkCapture}>
       <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#eff6ff] scroll-smooth relative">
         <ConfettiBurst show={showConfetti} onDone={() => setShowConfetti(false)} />
         {/* Top Navigation Bar */}
@@ -1461,13 +1465,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     <h1 className="text-2xl font-black text-gray-900 mb-2">第 1 周：未来工程师启航——科技之巅的足迹</h1>
                     <p className="text-gray-500 text-sm mb-3">建立对仿生机器人和程序逻辑的第一印象，打破对“高科技”的敬畏心，进入造物心流。</p>
                     <div className="flex flex-wrap items-center gap-3 text-sm">
-                        <span className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
-                          <span className="material-symbols-outlined text-blue-500 text-base">schedule</span> 
-                          <span className="text-blue-700 font-bold">{lessonsPerWeek(1)} 课时 / {lessonsPerWeek(1) * 45}分钟</span>
+                        <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.neutral}`}>
+                          <span className="material-symbols-outlined text-slate-500 text-base">schedule</span> 
+                          <span className="text-slate-700 font-bold">{lessonsPerWeek(1)} 课时 / {lessonsPerWeek(1) * 45}分钟</span>
                         </span>
-                        <span className="flex items-center gap-1 bg-green-50 px-3 py-1 rounded-full">
-                          <span className="material-symbols-outlined text-green-500 text-base">school</span>
-                          <span className="text-green-700 font-bold">认知启蒙</span>
+                        <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.focus}`}>
+                          <span className="material-symbols-outlined text-teal-500 text-base">school</span>
+                          <span className="text-teal-700 font-bold">认知启蒙</span>
                         </span>
                     </div>
                 </div>
@@ -1486,8 +1490,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             </div>
 
             {/* 0-8' 宇树科技 + 即时反馈 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="p-4 border-b border-slate-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.task} rounded-2xl shadow-sm overflow-hidden`}>
+                <div className="p-4 border-b border-[#c7d2d7]">
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">0-8'</span>
@@ -1507,10 +1511,11 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                      </div>
                 </a>
 
-                <div className="p-4 bg-blue-50 border-t border-blue-100">
+                <div className="p-4">
+                    <div className="rounded-xl bg-white/85 border border-white/70 p-4">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="text-lg">💬</span>
-                        <span className="font-bold text-blue-800 text-sm">即时思考</span>
+                        <span className="font-bold text-slate-800 text-sm">即时思考</span>
                     </div>
                     <SaveableTextArea
                       id="w1-1-impression"
@@ -1520,12 +1525,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                       savedValue={getSubmission(1, 1, 'impression')}
                       onSubmit={(v) => submitText(1, 1, 'impression', v)}
                     />
+                    </div>
                 </div>
             </motion.div>
 
             {/* 8-15' 仿生机器人百科 + 反馈 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="p-4 border-b border-slate-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.knowledge} rounded-2xl shadow-sm overflow-hidden`}>
+                <div className="p-4 border-b border-[#d7c49e]">
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">8-15'</span>
@@ -1537,34 +1543,35 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 
                 <div className="p-4">
                     <a href="https://baike.baidu.com/item/%E4%BB%BF%E7%94%9F%E6%9C%BA%E5%99%A8%E4%BA%BA/2904356" target="_blank" rel="noopener noreferrer"
-                       className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors group">
-                        <div className="w-16 h-16 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-3xl text-blue-500">menu_book</span>
+                       className="flex items-center gap-4 p-4 bg-white/88 rounded-xl hover:bg-white transition-colors group border border-white/75">
+                        <div className="w-16 h-16 bg-sky-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-3xl text-sky-600">menu_book</span>
                         </div>
                         <div className="flex-1">
-                            <h4 className="font-bold text-gray-800 group-hover:text-blue-600">百度百科：仿生机器人</h4>
+                            <h4 className="font-bold text-gray-800 group-hover:text-slate-900">百度百科：仿生机器人</h4>
                             <p className="text-sm text-gray-500">了解仿生机器人的定义、分类和发展历史</p>
                         </div>
-                        <span className="material-symbols-outlined text-gray-400 group-hover:text-blue-500">arrow_forward</span>
+                        <span className="material-symbols-outlined text-gray-400 group-hover:text-slate-700">arrow_forward</span>
                     </a>
                     
                     <a href="http://baike.baidu.com/l/EtCdyxDI" target="_blank" rel="noopener noreferrer"
-                       className="flex items-center gap-4 p-4 bg-red-50 rounded-xl hover:bg-red-100 transition-colors group mt-3">
-                        <div className="w-16 h-16 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-3xl text-red-500">play_circle</span>
+                       className="flex items-center gap-4 p-4 bg-white/88 rounded-xl hover:bg-white transition-colors group mt-3 border border-white/75">
+                        <div className="w-16 h-16 bg-rose-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-3xl text-rose-500">play_circle</span>
                         </div>
                         <div className="flex-1">
-                            <h4 className="font-bold text-gray-800 group-hover:text-red-600">百科视频：仿生机器人详解</h4>
+                            <h4 className="font-bold text-gray-800 group-hover:text-slate-900">百科视频：仿生机器人详解</h4>
                             <p className="text-sm text-gray-500">3分钟视频快速了解仿生机器人</p>
                         </div>
-                        <span className="material-symbols-outlined text-gray-400 group-hover:text-red-500">arrow_forward</span>
+                        <span className="material-symbols-outlined text-gray-400 group-hover:text-slate-700">arrow_forward</span>
                     </a>
                 </div>
 
-                <div className="p-4 bg-green-50 border-t border-green-100">
+                <div className="p-4 pt-0">
+                    <div className="rounded-xl bg-white/84 border border-white/75 p-4">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="text-lg">✍️</span>
-                        <span className="font-bold text-green-800 text-sm">知识点记录</span>
+                        <span className="font-bold text-slate-800 text-sm">知识点记录</span>
                     </div>
                     <p className="text-gray-600 text-sm mb-2">仿生机器人模仿的是生物的哪些特征？（选择所有正确答案）</p>
                     <div className="flex flex-wrap gap-2">
@@ -1585,12 +1592,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                             </label>
                         ))}
                     </div>
+                    </div>
                 </div>
             </motion.div>
 
             {/* 15-25' 人形机器人新闻 + 反馈 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="p-4 border-b border-slate-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.reflection} rounded-2xl shadow-sm overflow-hidden`}>
+                <div className="p-4 border-b border-[#d8c8cd]">
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">15-25'</span>
@@ -1602,28 +1610,29 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 
                 <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-[15px]">
                     <a href="https://news.qq.com/rain/a/20260130A04ERL00" target="_blank" rel="noopener noreferrer"
-                       className="p-4 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl hover:shadow-md transition-all group border border-purple-100">
+                       className="p-4 bg-[#f7f4fb] rounded-xl hover:shadow-md transition-all group border border-violet-100">
                         <div className="flex items-center gap-2 mb-2">
-                            <span className="bg-purple-500 text-white text-xs px-2 py-0.5 rounded font-bold">腾讯新闻</span>
+                            <span className="bg-violet-500 text-white text-xs px-2 py-0.5 rounded font-bold">腾讯新闻</span>
                         </div>
-                        <h4 className="font-bold text-gray-800 group-hover:text-purple-600 text-sm mb-1">人形机器人行业深度报道</h4>
+                        <h4 className="font-bold text-gray-800 group-hover:text-slate-900 text-sm mb-1">人形机器人行业深度报道</h4>
                         <p className="text-xs text-gray-500">了解人形机器人的最新发展趋势...</p>
                     </a>
                     
                     <a href="https://www.bilibili.com/video/BV1RFqPBbENu?vd_source=2742df38c2a2512ca55a0392852b7124" target="_blank" rel="noopener noreferrer"
-                       className="p-4 bg-gradient-to-br from-orange-50 to-red-50 rounded-xl hover:shadow-md transition-all group border border-orange-100">
+                       className="p-4 bg-[#fcf8f1] rounded-xl hover:shadow-md transition-all group border border-amber-100">
                         <div className="flex items-center gap-2 mb-2">
                             <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded font-bold">B 站</span>
                         </div>
-                        <h4 className="font-bold text-gray-800 group-hover:text-orange-600 text-sm mb-1">波士顿动力近期机器人宣传片</h4>
+                        <h4 className="font-bold text-gray-800 group-hover:text-slate-900 text-sm mb-1">波士顿动力近期机器人宣传片</h4>
                         <p className="text-xs text-gray-500">看“展示片”如何呈现机器人动作与能力</p>
                     </a>
                 </div>
 
-                <div className="p-4 bg-purple-50 border-t border-purple-100">
+                <div className="p-4 pt-0">
+                    <div className="rounded-xl bg-white/84 border border-white/75 p-4">
                     <div className="flex items-center gap-2 mb-2">
                         <span className="text-lg">🤔</span>
-                        <span className="font-bold text-purple-800 text-sm">深度思考</span>
+                        <span className="font-bold text-slate-800 text-sm">深度思考</span>
                     </div>
                     <SaveableTextArea
                       id="w1-1-deep-think"
@@ -1633,17 +1642,18 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                       savedValue={getSubmission(1, 1, 'deep_think')}
                       onSubmit={(v) => submitText(1, 1, 'deep_think', v)}
                     />
+                    </div>
                 </div>
             </motion.div>
 
             {/* 25-35' 核心问题讨论 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-2xl p-5 shadow-sm border border-blue-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.task} rounded-2xl p-5 shadow-sm`}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">25-35'</span>
                        核心讨论：生物本能 vs <HexapodGlossaryTerm term="程序逻辑" />
                     </h3>
-                    <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">🧠 讨论</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${HEXAPOD_THEME.chips.task}`}>🧠 讨论</span>
                 </div>
 
                 <div className="bg-white rounded-xl p-4 border border-blue-100 mb-4">
@@ -1653,16 +1663,16 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
-                    <div className="bg-green-50 rounded-xl p-3 border border-green-200">
-                        <h5 className="font-bold text-green-800 text-sm mb-2">🐛 生物本能</h5>
-                        <ul className="text-xs text-green-700 space-y-1">
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                        <h5 className="font-bold text-slate-800 text-sm mb-2">🐛 生物本能</h5>
+                        <ul className="text-xs text-slate-600 space-y-1">
                             <li>• 神经自动调节</li>
                             <li>• 本能反应</li>
                         </ul>
                     </div>
-                    <div className="bg-purple-50 rounded-xl p-3 border border-purple-200">
-                        <h5 className="font-bold text-purple-800 text-sm mb-2">🤖 程序逻辑</h5>
-                        <ul className="text-xs text-purple-700 space-y-1">
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                        <h5 className="font-bold text-slate-800 text-sm mb-2">🤖 程序逻辑</h5>
+                        <ul className="text-xs text-slate-600 space-y-1">
                             <li>• 预设应对策略</li>
                             <li>• 算法学习</li>
                         </ul>
@@ -1680,13 +1690,13 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             </motion.div>
 
             {/* 35-45' 角色认同 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-2xl p-5 shadow-sm border border-purple-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.team} rounded-2xl p-5 shadow-sm`}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">35-45'</span>
                        角色认同：我是工程师
                     </h3>
-                    <span className="bg-purple-100 text-purple-700 text-xs font-bold px-2 py-0.5 rounded">身份</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded ${HEXAPOD_THEME.chips.team}`}>身份</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
@@ -1708,7 +1718,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
 
                 <div className="bg-white rounded-xl p-3 border border-purple-100 text-center">
                     <span className="text-lg">🎖️</span>
-                    <p className="text-purple-800 font-bold text-sm mt-1">"不怕失败，只怕不复盘"</p>
+                    <p className="text-slate-800 font-bold text-sm mt-1">"不怕失败，只怕不复盘"</p>
                 </div>
             </motion.div>
             <LessonCompleteButton
@@ -1739,8 +1749,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               <>
 
             {/* 45-70' 工具漫游 - 4个实时预览窗口 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="p-4 border-b border-slate-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.task} rounded-2xl shadow-sm overflow-hidden`}>
+                <div className="p-4 border-b border-[#c7d2d7]">
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">45-70'</span>
@@ -1778,7 +1788,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                     />
                 </div>
 
-                <div className="p-4 bg-slate-900 border-t border-slate-700">
+                <div className="mx-4 rounded-2xl bg-slate-900 border border-slate-700 p-4">
                     <div className="flex items-center gap-2 mb-3">
                         <div className="w-3 h-3 rounded-full bg-red-500"></div>
                         <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
@@ -1800,8 +1810,9 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </pre>
                 </div>
 
-                <div className="p-4 bg-green-50 border-t border-green-100">
-                    <p className="text-green-800 text-sm font-medium text-center">
+                <div className="p-4">
+                    <div className="rounded-xl bg-white/84 border border-white/75 p-4">
+                    <p className="text-slate-800 text-sm font-medium text-center">
                         🎉 恭喜！你已经在"写代码"了——每一次点击都是一条指令！
                     </p>
                     <div className="mt-3">
@@ -1814,11 +1825,12 @@ pixel.size = ${toolTourState.pixelSize};`}
                         onSubmit={(v) => submitText(1, 2, 'tool_tour_note', v)}
                       />
                     </div>
+                    </div>
                 </div>
             </motion.div>
 
             {/* 70-90' 挑战任务 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-2xl p-5 shadow-sm border border-orange-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.strategy} rounded-2xl p-5 shadow-sm`}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">70-90'</span>
@@ -1828,15 +1840,15 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </div>
 
                     <div className="space-y-3 mb-4">
-                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-orange-100">
+                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
                         <input type="checkbox" className="w-5 h-5 rounded text-orange-500" />
                         <span className="text-sm">在「仪表盘」中找到你的名字</span>
                     </div>
-                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-orange-100">
+                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
                         <input type="checkbox" className="w-5 h-5 rounded text-orange-500" />
                         <span className="text-sm">查看你的初始等级（Lv.1 起步）</span>
                     </div>
-                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-orange-100">
+                    <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200">
                         <input type="checkbox" className="w-5 h-5 rounded text-orange-500" />
                         <span className="text-sm">完成第一个任务，升级到 Lv.2</span>
                     </div>
@@ -1844,7 +1856,7 @@ pixel.size = ${toolTourState.pixelSize};`}
 
                 <button 
                     onClick={() => setView('dashboard')}
-                    className="w-full px-4 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
+                    className="w-full px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
                 >
                     <span className="material-symbols-outlined">rocket_launch</span>
                     开始挑战
@@ -1882,8 +1894,8 @@ pixel.size = ${toolTourState.pixelSize};`}
               <>
 
             {/* 90-100' 视频引入：机器人能做什么 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-cyan-100 overflow-hidden">
-                <div className="p-4 border-b border-slate-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.task} rounded-2xl shadow-sm overflow-hidden`}>
+                <div className="p-4 border-b border-[#c7d2d7]">
                     <div className="flex items-center justify-between">
                         <h3 className="font-bold text-gray-800 flex items-center gap-2">
                            <span className="text-gray-400 text-sm">90-100'</span>
@@ -1920,8 +1932,8 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </a>
                 </div>
 
-                <div className="p-4 bg-cyan-50 border-t border-cyan-100">
-                    <div className="mt-3">
+                <div className="p-4 pt-0">
+                    <div className="mt-3 rounded-xl bg-white/84 border border-white/75 p-4">
                       <SaveableTextArea
                         id="w1-3-video-scenes"
                         label="看完视频后，记下让你印象最深的 3 个应用场景"
@@ -1935,7 +1947,7 @@ pixel.size = ${toolTourState.pixelSize};`}
             </motion.div>
 
             {/* 100-110' 聚焦六足机器人 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-5 shadow-sm border border-emerald-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.focus} rounded-2xl p-5 shadow-sm`}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">100-110'</span>
@@ -1944,8 +1956,8 @@ pixel.size = ${toolTourState.pixelSize};`}
                     <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded">🎯 聚焦</span>
                 </div>
 
-                <div className="bg-white rounded-xl p-4 border border-emerald-100 mb-4">
-                    <h4 className="font-bold text-emerald-800 mb-3">🦎 六足形态的特殊能力</h4>
+                <div className="bg-white rounded-xl p-4 border border-slate-200 mb-4">
+                    <h4 className="font-bold text-slate-800 mb-3">🦎 六足形态的特殊能力</h4>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                         {[
                             { icon: '🏔️', text: '复杂地形穿越' },
@@ -1955,15 +1967,15 @@ pixel.size = ${toolTourState.pixelSize};`}
                             { icon: '🔍', text: '狭小空间探测' },
                             { icon: '⚡', text: '低能耗移动' },
                         ].map((item, i) => (
-                            <div key={i} className="bg-emerald-50 rounded-lg p-2 text-center">
+                            <div key={i} className="bg-[#edf3ee] rounded-lg p-2 text-center border border-[#d6e0d4]">
                                 <span className="text-xl">{item.icon}</span>
-                                <p className="text-xs text-emerald-700 mt-1">{item.text}</p>
+                                <p className="text-xs text-slate-700 mt-1">{item.text}</p>
                             </div>
                         ))}
                     </div>
                 </div>
 
-                <div className="bg-white rounded-xl p-4 border border-emerald-100">
+                <div className="bg-white rounded-xl p-4 border border-slate-200">
                     <SaveableTextArea
                       id="w1-3-focus"
                       label="选 1 个你熟悉的复杂地形，写出六足比轮子更强的 3 个原因"
@@ -1976,23 +1988,23 @@ pixel.size = ${toolTourState.pixelSize};`}
             </motion.div>
 
             {/* Step 1-5 灵感工作坊 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-blue-100 overflow-hidden">
-                <div className="p-4 border-b border-blue-100 bg-blue-50">
-                    <h3 className="font-bold text-blue-800 flex items-center gap-2">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className={`p-4 border-b ${HEXAPOD_THEME.surfaces.task}`}>
+                    <h3 className="font-bold text-slate-800 flex items-center gap-2">
                         <span className="material-symbols-outlined">lightbulb</span>
                         灵感碰撞工作坊（110-135'）
                     </h3>
-                    <p className="text-blue-600 text-sm mt-1">设计思维双钻石模型：发散 → 收敛 → 发散 → 收敛</p>
+                    <p className="text-slate-600 text-sm mt-1">设计思维双钻石模型：发散 → 收敛 → 发散 → 收敛</p>
                 </div>
 
                 <div className="p-4 space-y-4">
                     {/* Step 1 */}
-                    <div className="bg-cyan-50 rounded-xl p-4 border border-cyan-200">
+                    <div className={`${HEXAPOD_THEME.surfaces.task} rounded-xl p-4`}>
                         <div className="flex items-center justify-between mb-3">
                             <span className="bg-cyan-500 text-white px-2 py-0.5 rounded text-xs font-bold">Step 1 发散</span>
                             <span className="text-xs text-gray-500">5分钟</span>
                         </div>
-                        <h4 className="font-bold text-cyan-800 mb-2">自由联想：你希望你设计的六足机器人可以做什么？</h4>
+                        <h4 className="font-bold text-slate-800 mb-2">自由联想：你希望你设计的六足机器人可以做什么？</h4>
                         <p className="text-sm text-gray-600 mb-2">不要限制想象，尽可能多写（目标≥8个）</p>
                         <SaveableTextArea
                           id="w1-3-idea-list"
@@ -2005,15 +2017,15 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </div>
 
                     {/* Step 2 */}
-                    <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
+                    <div className={`${HEXAPOD_THEME.surfaces.task} rounded-xl p-4`}>
                         <div className="flex items-center justify-between mb-3">
                             <span className="bg-blue-500 text-white px-2 py-0.5 rounded text-xs font-bold">Step 2 收敛</span>
                             <span className="text-xs text-gray-500">5分钟</span>
                         </div>
-                        <h4 className="font-bold text-blue-800 mb-2">场景分类：把想法归类到领域</h4>
+                        <h4 className="font-bold text-slate-800 mb-2">场景分类：把想法归类到领域</h4>
                         <div className="grid grid-cols-3 gap-2">
                             {['🏭 工业', '🏥 医疗', '🌾 农业', '🏠 家庭', '🔬 科研', '🎮 娱乐'].map(cat => (
-                                <label key={cat} className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border cursor-pointer hover:border-blue-400">
+                                <label key={cat} className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-400">
                                     <input type="checkbox" className="rounded text-blue-500" />
                                     <span className="text-sm">{cat}</span>
                                 </label>
@@ -2022,12 +2034,12 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </div>
 
                     {/* Step 3 */}
-                    <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
+                    <div className={`${HEXAPOD_THEME.surfaces.strategy} rounded-xl p-4`}>
                         <div className="flex items-center justify-between mb-3">
                             <span className="bg-amber-500 text-white px-2 py-0.5 rounded text-xs font-bold">Step 3 深挖</span>
                             <span className="text-xs text-gray-500">5分钟</span>
                         </div>
-                        <h4 className="font-bold text-amber-800 mb-2">痛点挖掘：这个领域有什么问题？</h4>
+                        <h4 className="font-bold text-slate-800 mb-2">痛点挖掘：这个领域有什么问题？</h4>
                         <div className="space-y-2">
                             <SaveableTextArea
                               id="w1-3-pain-1"
@@ -2049,12 +2061,12 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </div>
 
                     {/* Step 4 */}
-                    <div className="bg-green-50 rounded-xl p-4 border border-green-200">
+                    <div className={`${HEXAPOD_THEME.surfaces.focus} rounded-xl p-4`}>
                         <div className="flex items-center justify-between mb-3">
                             <span className="bg-green-500 text-white px-2 py-0.5 rounded text-xs font-bold">Step 4 方案</span>
                             <span className="text-xs text-gray-500">5分钟</span>
                         </div>
-                        <h4 className="font-bold text-green-800 mb-2">解决方案：六足机器人如何帮忙？</h4>
+                        <h4 className="font-bold text-slate-800 mb-2">解决方案：六足机器人如何帮忙？</h4>
                         <SaveableTextArea
                           id="w1-3-solution"
                           label="六足机器人如何帮忙？"
@@ -2066,12 +2078,12 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </div>
 
                     {/* Step 5 - 搜索看板 */}
-                    <div className="bg-indigo-50 rounded-xl p-4 border border-indigo-200">
+                    <div className={`${HEXAPOD_THEME.surfaces.team} rounded-xl p-4`}>
                         <div className="flex items-center justify-between mb-3">
                             <span className="bg-indigo-500 text-white px-2 py-0.5 rounded text-xs font-bold">Step 5 灵感</span>
                             <span className="text-xs text-gray-500">5分钟</span>
                         </div>
-                        <h4 className="font-bold text-indigo-800 mb-2">灵感收集：搜索参考图片</h4>
+                        <h4 className="font-bold text-slate-800 mb-2">灵感收集：搜索参考图片</h4>
                         <SearchMoodboard storageKey={`futureide_${project.id}_moodboard_v1`} />
                     </div>
                 </div>
@@ -2108,7 +2120,7 @@ pixel.size = ${toolTourState.pixelSize};`}
               <>
 
             {/* 135-160' 小组组建 */}
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-gradient-to-br from-pink-50 to-rose-50 rounded-2xl p-5 shadow-sm border border-pink-100">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${HEXAPOD_THEME.surfaces.team} rounded-2xl p-5 shadow-sm`}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
                        <span className="text-gray-400 text-sm">135-160'</span>
@@ -2117,8 +2129,8 @@ pixel.size = ${toolTourState.pixelSize};`}
                     <span className="bg-pink-100 text-pink-700 text-xs font-bold px-2 py-0.5 rounded">👥 团队</span>
                 </div>
 
-                <div className="bg-white rounded-xl p-4 border border-pink-100 mb-4">
-                    <h4 className="font-bold text-pink-800 text-sm mb-3">🎨 战队信息</h4>
+                <div className="bg-white rounded-xl p-4 border border-slate-200 mb-4">
+                    <h4 className="font-bold text-slate-800 text-sm mb-3">🎨 战队信息</h4>
                     <div className="flex flex-wrap gap-2 mb-3">
                         <span className="bg-slate-800 text-cyan-400 px-3 py-1 rounded-lg text-xs font-mono">碳基之影</span>
                         <span className="bg-slate-800 text-green-400 px-3 py-1 rounded-lg text-xs font-mono">光速骨架</span>
@@ -2142,8 +2154,8 @@ pixel.size = ${toolTourState.pixelSize};`}
                     </div>
                 </div>
 
-                <div className="bg-white rounded-xl p-4 border border-pink-100">
-                    <h4 className="font-bold text-pink-800 text-sm mb-3">👥 成员分工</h4>
+                <div className="bg-white rounded-xl p-4 border border-slate-200">
+                    <h4 className="font-bold text-slate-800 text-sm mb-3">👥 成员分工</h4>
                     <TeamMemberInput members={teamMembers} setMembers={setTeamMembers} />
                 </div>
             </motion.div>
@@ -2158,7 +2170,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                     <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded">🎤 展示</span>
                 </div>
 
-                <div className="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
+                <div className={`${HEXAPOD_THEME.surfaces.team} rounded-xl p-4`}>
                     <div className="space-y-2 text-sm">
                         <div className="flex items-center gap-2 bg-white p-2 rounded-lg">
                             <span className="bg-indigo-500 text-white px-2 py-0.5 rounded text-xs">10秒</span>
@@ -2176,15 +2188,15 @@ pixel.size = ${toolTourState.pixelSize};`}
                 </div>
 
                 <details className="mt-4 rounded-xl bg-white border border-indigo-100 overflow-hidden">
-                  <summary className="cursor-pointer select-none px-4 py-3 bg-indigo-50 text-indigo-800 font-black text-sm flex items-center justify-between">
+                  <summary className={`cursor-pointer select-none px-4 py-3 text-slate-800 font-black text-sm flex items-center justify-between ${HEXAPOD_THEME.surfaces.team}`}>
                     <span className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-[18px]">lightbulb</span>
                       案例参考（可展开）
                     </span>
-                    <span className="text-xs text-indigo-600 font-bold">点我展开</span>
+                    <span className="text-xs text-slate-500 font-bold">点我展开</span>
                   </summary>
                   <div className="p-4 space-y-3 text-sm text-slate-800">
-                    <div className="flex items-start gap-3 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <div className="flex items-start gap-3 rounded-lg bg-[#f4effd] border border-[#ddd3f4] p-3">
                       <span className="shrink-0 bg-indigo-500 text-white px-2 py-0.5 rounded text-xs font-black">【战队名】10秒</span>
                       <div className="leading-relaxed">
                         <div className="font-black">“我们是‘眼保侠’——</div>
@@ -2192,7 +2204,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-3 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <div className="flex items-start gap-3 rounded-lg bg-[#f4effd] border border-[#ddd3f4] p-3">
                       <span className="shrink-0 bg-indigo-500 text-white px-2 py-0.5 rounded text-xs font-black">【痛点】20秒</span>
                       <div className="leading-relaxed">
                         <div>“中国小学生近视率 52.7%，但家长只知道‘少看手机’，</div>
@@ -2201,7 +2213,7 @@ pixel.size = ${toolTourState.pixelSize};`}
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-3 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <div className="flex items-start gap-3 rounded-lg bg-[#f4effd] border border-[#ddd3f4] p-3">
                       <span className="shrink-0 bg-indigo-500 text-white px-2 py-0.5 rounded text-xs font-black">【方案】30秒</span>
                       <div className="leading-relaxed">
                         <div>“我们的台灯内置视觉传感器，实时监测亮度、距离、时长，</div>
@@ -2370,5 +2382,7 @@ pixel.size = ${toolTourState.pixelSize};`}
       </div>
 
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 };

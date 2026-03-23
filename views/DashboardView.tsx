@@ -21,7 +21,7 @@ import { getCourseById } from '../api/courses';
 const PLATFORM_BADGES: { id: string; label: string; hint: string; image: string }[] = [
   { id: 'starter', label: '平台启航', hint: '完成首次学习记录', image: '/badges/badge-5.png' },
   { id: 'maker', label: '探索拓展', hint: '同时推进 2 门以上课程', image: '/badges/badge-6.png' },
-  { id: 'streak10', label: '持续推进', hint: '累计 10 次有效学习动作', image: '/badges/badge-7.png' },
+  { id: 'streak10', label: '十日连登', hint: '登录注册后连续 10 天访问网站', image: '/badges/badge-7.png' },
   { id: 'breakthrough', label: '突破自己', hint: '综合评估进入高阶表现', image: '/badges/badge-8.png' },
   { id: 'project', label: '课程通关', hint: '完整完成 1 个项目', image: '/badges/通关.png' },
 ];
@@ -32,6 +32,67 @@ const COURSE_COLLECTION_BADGES: { id: string; label: string; hint: string; image
   { id: 'campus-maker', label: '制造工匠', hint: '完成模型与制作表达', image: '/badges/badge-3.png', projectLabel: '未来校园设计师' },
   { id: 'campus-story', label: '发布会讲述者', hint: '完成成果讲述与发布', image: '/badges/badge-4.png', projectLabel: '未来校园设计师' },
 ];
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const parseVisitDay = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, (month || 1) - 1, date || 1).getTime();
+};
+
+const getConsecutiveVisitDays = (visitDays: string[] | undefined) => {
+  if (!visitDays?.length) return 0;
+  const sorted = Array.from(new Set(visitDays))
+    .map((day) => ({ key: day, time: parseVisitDay(day) }))
+    .sort((a, b) => b.time - a.time);
+
+  if (sorted.length === 0) return 0;
+
+  let streak = 1;
+  for (let index = 1; index < sorted.length; index += 1) {
+    const diff = Math.round((sorted[index - 1].time - sorted[index].time) / MS_PER_DAY);
+    if (diff === 1) {
+      streak += 1;
+      continue;
+    }
+    if (diff > 1) break;
+  }
+  return streak;
+};
+
+const DashboardBadgeCard: React.FC<{
+  label: string;
+  image: string;
+  unlocked: boolean;
+  noWrapLabel?: boolean;
+}> = ({ label, image, unlocked, noWrapLabel = false }) => (
+  <motion.div
+    whileHover={unlocked ? { y: -3, scale: 1.04 } : undefined}
+    transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+    className="group flex min-w-0 w-full flex-col items-center gap-1.5"
+  >
+    <div
+      className={`relative flex aspect-square w-full max-w-[92px] min-w-0 items-center justify-center overflow-hidden rounded-[24px] border bg-white p-2 transition-all duration-300 ${
+        unlocked
+          ? 'border-[#7dd3c6] shadow-[0_10px_24px_rgba(45,212,191,0.18)]'
+          : 'border-slate-200 opacity-60'
+      }`}
+    >
+      <img
+        src={image}
+        alt={label}
+        className={`h-full w-full object-contain transition-all duration-300 ${unlocked ? '' : 'grayscale brightness-75'}`}
+      />
+    </div>
+    <span
+      className={`max-w-full text-center text-[clamp(11px,0.9vw,12px)] font-semibold leading-tight ${noWrapLabel ? 'whitespace-nowrap' : ''} ${
+        unlocked ? 'text-text-sub' : 'text-slate-300'
+      }`}
+    >
+      {label}
+    </span>
+  </motion.div>
+);
 
 const SOLO_LABELS = ['前结构', '单点结构', '多点结构', '关联结构', '拓展抽象'] as const;
 
@@ -250,7 +311,19 @@ export const DashboardView: React.FC<{
     (sum, item) => sum + item.lessonsCompleted + item.submissionCount + item.ideUserMessageCount,
     0,
   );
-  const completedProjectCount = engagedProjects.filter((item) => item.completed).length;
+  const completedProjectCount = projectMetrics.filter((item) => item.completed).length;
+  const consecutiveVisitDays = getConsecutiveVisitDays(user.visitDays);
+  const levelBadgeProgress = Math.max(
+    0,
+    Math.min(
+      10,
+      projectMetrics.reduce((sum, item) => {
+        if (!item.completed) return sum;
+        const isHighDifficulty = item.project?.difficulty === '挑战' || item.project?.difficulty === '高级';
+        return sum + (isHighDifficulty ? 2 : 1);
+      }, 0),
+    ),
+  );
   const overallLessonPercent = engagedProjects.length > 0
     ? Math.round((totalLessonsCompleted / engagedProjects.reduce((sum, item) => sum + item.lessonTarget, 0)) * 100)
     : 0;
@@ -399,7 +472,7 @@ export const DashboardView: React.FC<{
     starter: totalLearningActions >= 1,
     maker: engagedProjects.length >= 2 && totalSubmissions >= 3,
     project: completedProjectCount >= 1,
-    streak10: totalLearningActions >= 10,
+    streak10: consecutiveVisitDays >= 10,
     breakthrough: evaluation.score >= 80 || dims.filter((dimension) => dimension.level >= 3).length >= 3,
   };
   const courseCollectionUnlocked: Record<string, boolean> = {
@@ -427,7 +500,7 @@ export const DashboardView: React.FC<{
     const level = idx + 1;
     return {
       level,
-      unlocked: level <= currentLevel,
+      unlocked: level <= levelBadgeProgress,
       image: `/badges/lv${level}.png`,
     };
   });
@@ -733,110 +806,40 @@ export const DashboardView: React.FC<{
                 </h3>
                 <div className="space-y-5">
                   <div>
-                    <div className="mb-2 text-xs font-black text-slate-500">平台成就徽章 · 课程收藏徽章</div>
-                    <div className="flex gap-4 flex-wrap">
+                    <div className="mb-2 whitespace-nowrap text-xs font-black text-slate-500">平台成就徽章 · 课程收藏徽章</div>
+                    <div className="grid grid-cols-9 justify-items-center gap-x-2 gap-y-4">
                       {PLATFORM_BADGES.filter((badge) => badge.id !== 'project').map((badge) => {
                         const unlocked = badgeUnlocked[badge.id];
                         return (
-                          <motion.div
+                          <DashboardBadgeCard
                             key={badge.id}
-                            whileHover={unlocked ? { y: -3, scale: 1.04 } : undefined}
-                            transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                            className="flex flex-col items-center gap-1.5 group cursor-pointer w-[104px]"
-                          >
-                            <div
-                              className={`relative flex h-[92px] w-[92px] items-center justify-center overflow-hidden rounded-[26px] border bg-white p-2 transition-all duration-300 ${
-                                unlocked
-                                  ? 'border-[#7dd3c6] shadow-[0_10px_24px_rgba(45,212,191,0.18)]'
-                                  : 'border-slate-200 opacity-60'
-                              }`}
-                            >
-                              <img
-                                src={badge.image}
-                                alt={badge.label}
-                                className={`h-full w-full object-contain transition-all duration-300 ${unlocked ? '' : 'grayscale brightness-75'}`}
-                              />
-                              {unlocked ? (
-                                <span className="absolute right-2 top-2 rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-black text-emerald-600 shadow-sm">
-                                  已点亮
-                                </span>
-                              ) : (
-                                <span className="absolute right-2 top-2 rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-black text-slate-400 shadow-sm">
-                                  待解锁
-                                </span>
-                              )}
-                            </div>
-                            <span className={`text-xs font-semibold text-center leading-tight ${unlocked ? 'text-text-sub' : 'text-slate-300'}`}>{badge.label}</span>
-                            <span className={`text-[10px] text-center leading-tight ${unlocked ? 'text-slate-500' : 'text-slate-300'}`}>{badge.hint}</span>
-                          </motion.div>
+                            label={badge.label}
+                            image={badge.image}
+                            unlocked={unlocked}
+                          />
                         );
                       })}
                       {COURSE_COLLECTION_BADGES.map((badge) => {
                         const unlocked = courseCollectionUnlocked[badge.id];
                         return (
-                          <motion.div
+                          <DashboardBadgeCard
                             key={badge.id}
-                            whileHover={unlocked ? { y: -3, scale: 1.04 } : undefined}
-                            transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                            className="flex w-[104px] flex-col items-center gap-1.5"
-                          >
-                            <div className={`relative flex h-[92px] w-[92px] items-center justify-center overflow-hidden rounded-[26px] border bg-white p-2 ${
-                              unlocked
-                                ? 'border-[#7dd3c6] shadow-[0_10px_24px_rgba(45,212,191,0.18)]'
-                                : 'border-slate-200 opacity-60'
-                            }`}>
-                              <img
-                                src={badge.image}
-                                alt={badge.label}
-                                className={`h-full w-full object-contain ${unlocked ? '' : 'grayscale brightness-75'}`}
-                              />
-                              <span className={`absolute left-2 top-2 rounded-full px-1.5 py-0.5 text-[9px] font-black shadow-sm ${
-                                unlocked
-                                  ? 'bg-white/95 text-cyan-600'
-                                  : 'bg-white/95 text-slate-400'
-                              }`}>
-                                {unlocked ? '已收集' : '待收集'}
-                              </span>
-                            </div>
-                            <span className={`text-xs font-semibold text-center leading-tight ${unlocked ? 'text-text-sub' : 'text-slate-300'}`}>{badge.label}</span>
-                            <span className={`text-[10px] text-center leading-tight ${unlocked ? 'text-slate-500' : 'text-slate-300'}`}>{badge.hint}</span>
-                          </motion.div>
+                            label={badge.label}
+                            image={badge.image}
+                            unlocked={unlocked}
+                          />
                         );
                       })}
                       {PLATFORM_BADGES.filter((badge) => badge.id === 'project').map((badge) => {
                         const unlocked = badgeUnlocked[badge.id];
                         return (
-                          <motion.div
+                          <DashboardBadgeCard
                             key={badge.id}
-                            whileHover={unlocked ? { y: -3, scale: 1.04 } : undefined}
-                            transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                            className="flex flex-col items-center gap-1.5 group cursor-pointer w-[104px]"
-                          >
-                            <div
-                              className={`relative flex h-[92px] w-[92px] items-center justify-center overflow-hidden rounded-[26px] border bg-white p-2 transition-all duration-300 ${
-                                unlocked
-                                  ? 'border-[#7dd3c6] shadow-[0_10px_24px_rgba(45,212,191,0.18)]'
-                                  : 'border-slate-200 opacity-60'
-                              }`}
-                            >
-                              <img
-                                src={badge.image}
-                                alt={badge.label}
-                                className={`h-full w-full object-contain transition-all duration-300 ${unlocked ? '' : 'grayscale brightness-75'}`}
-                              />
-                              {unlocked ? (
-                                <span className="absolute right-2 top-2 rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-black text-emerald-600 shadow-sm">
-                                  已点亮
-                                </span>
-                              ) : (
-                                <span className="absolute right-2 top-2 rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-black text-slate-400 shadow-sm">
-                                  待解锁
-                                </span>
-                              )}
-                            </div>
-                            <span className={`text-xs font-semibold text-center leading-tight ${unlocked ? 'text-text-sub' : 'text-slate-300'}`}>{badge.label}</span>
-                            <span className={`text-[10px] text-center leading-tight ${unlocked ? 'text-slate-500' : 'text-slate-300'}`}>{badge.hint}</span>
-                          </motion.div>
+                            label={badge.label}
+                            image={badge.image}
+                            unlocked={unlocked}
+                            noWrapLabel
+                          />
                         );
                       })}
                     </div>
@@ -844,14 +847,14 @@ export const DashboardView: React.FC<{
 
                   <div>
                     <div className="text-xs font-black text-slate-500 mb-2">等级徽章 Lv.1 - Lv.10</div>
-                    <div className="grid grid-cols-5 md:grid-cols-10 gap-2">
+                    <div className="grid grid-cols-10 justify-items-center gap-2">
                       {levelBadges.map((item) => (
                         <motion.div
                           key={`lv-${item.level}`}
                           whileHover={item.unlocked ? { y: -3, scale: 1.06 } : undefined}
-                          className="flex w-[104px] flex-col items-center gap-1.5"
+                          className="flex min-w-0 w-full flex-col items-center gap-1.5"
                         >
-                          <div className={`relative flex h-[92px] w-[92px] items-center justify-center overflow-hidden rounded-[26px] border bg-white p-2 ${
+                          <div className={`relative flex aspect-square w-full max-w-[92px] min-w-0 items-center justify-center overflow-hidden rounded-[24px] border bg-white p-2 ${
                             item.unlocked
                               ? 'border-[#7dd3c6] shadow-[0_10px_24px_rgba(45,212,191,0.18)]'
                               : 'border-slate-200 opacity-60'
@@ -862,7 +865,7 @@ export const DashboardView: React.FC<{
                               className={`h-full w-full object-contain ${item.unlocked ? '' : 'grayscale brightness-75'}`}
                             />
                           </div>
-                          <div className={`text-xs font-semibold text-center leading-tight ${item.unlocked ? 'text-slate-700' : 'text-slate-400'}`}>{`LV${item.level}`}</div>
+                          <div className={`text-[clamp(11px,0.9vw,12px)] font-semibold text-center leading-tight ${item.unlocked ? 'text-slate-700' : 'text-slate-400'}`}>{`LV${item.level}`}</div>
                         </motion.div>
                       ))}
                     </div>

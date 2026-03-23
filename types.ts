@@ -76,6 +76,7 @@ export interface User {
   createdAt: number;
   updatedAt: number;
   lastLoginAt?: number;
+  visitDays?: string[];
 }
 
 export type WeekNumber = 1 | 2 | 3 | 4;

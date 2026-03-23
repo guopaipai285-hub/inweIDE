@@ -4,27 +4,84 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>最新资讯 - 因未创新</title>
+    <link rel="icon" type="image/png" href="resources/logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --primary-color: #2563eb;
-            --secondary-color: #f97316;
+            --primary-color: #1ea7c6;
+            --secondary-color: #25c58a;
             --text-color: #1f2937;
             --bg-color: #fefefe;
+        }
+
+        .text-blue-100 {
+            color: #d8faf7 !important;
+        }
+
+        .text-blue-600,
+        .hover\:text-blue-600:hover {
+            color: #1ea7c6 !important;
+        }
+
+        .text-blue-800,
+        .hover\:text-blue-800:hover {
+            color: #0f7e94 !important;
+        }
+
+        .text-orange-600,
+        .hover\:text-orange-600:hover {
+            color: #25c58a !important;
+        }
+
+        .bg-blue-100 {
+            background-color: #e7f8fb !important;
+        }
+
+        .bg-blue-600 {
+            background-color: #1ea7c6 !important;
+        }
+
+        .bg-orange-100 {
+            background-color: #e8f9ef !important;
+        }
+
+        .bg-orange-600 {
+            background-color: #25c58a !important;
+        }
+
+        .from-blue-50 {
+            --tw-gradient-from: #eefbfd var(--tw-gradient-from-position) !important;
+            --tw-gradient-to: rgb(238 251 253 / 0) var(--tw-gradient-to-position) !important;
+            --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+        }
+
+        .from-blue-600 {
+            --tw-gradient-from: #179fbe var(--tw-gradient-from-position) !important;
+            --tw-gradient-to: rgb(23 159 190 / 0) var(--tw-gradient-to-position) !important;
+            --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+        }
+
+        .to-orange-50 {
+            --tw-gradient-to: #eefbf4 var(--tw-gradient-to-position) !important;
+        }
+
+        .to-orange-600 {
+            --tw-gradient-to: #25c58a var(--tw-gradient-to-position) !important;
         }
         
         body {
             font-family: 'Noto Sans SC', sans-serif;
             color: var(--text-color);
             background-color: var(--bg-color);
+            overflow-x: hidden;
         }
         
         .section-title {
             font-family: 'Noto Serif SC', serif;
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            background: linear-gradient(135deg, #0f5464 0%, #0f6c73 52%, #16816a 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -53,7 +110,26 @@
         .nav-link:hover::after {
             width: 100%;
         }
-        
+
+        .aike-link {
+            display: inline-flex;
+            align-items: center;
+            font-weight: 850;
+            letter-spacing: -0.04em;
+        }
+
+        .aike-link .aike-word {
+            color: #0f172a;
+        }
+
+        .aike-link .ide-word {
+            background: linear-gradient(90deg, #1f9bc3 0%, #16c2b7 50%, #54d889 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            color: transparent;
+        }
+
         .stats-number {
             font-family: 'Noto Serif SC', serif;
             font-weight: 700;
@@ -84,8 +160,40 @@
         
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.3);
+            box-shadow: 0 10px 20px rgba(30, 167, 198, 0.24);
         }
+
+        .journey-footer {
+            position: relative;
+            background: #08111f;
+            overflow: hidden;
+            width: 100vw;
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+
+        .journey-footer::before {
+            content: '';
+            position: absolute;
+            top: 56px;
+            left: -120px;
+            width: 320px;
+            height: 320px;
+            background: radial-gradient(circle, rgba(30, 167, 198, 0.2) 0%, rgba(30, 167, 198, 0) 72%);
+            pointer-events: none;
+        }
+
+        .journey-footer::after {
+            content: '';
+            position: absolute;
+            right: -140px;
+            bottom: -140px;
+            width: 360px;
+            height: 360px;
+            background: radial-gradient(circle, rgba(37, 197, 138, 0.2) 0%, rgba(37, 197, 138, 0) 70%);
+            pointer-events: none;
+        }
+
     </style>
 </head>
 <body>
@@ -100,14 +208,14 @@
                 <div class="hidden md:block">
                     <div class="ml-10 flex items-baseline space-x-8">
                         <a href="index.html" class="nav-link text-gray-600 hover:text-gray-900 font-medium">首页</a>
-                        <a href="about.html?v=20251208" class="nav-link text-gray-600 hover:text-gray-900 font-medium">关于我们</a>
+                        <a href="about.html" class="nav-link text-gray-600 hover:text-gray-900 font-medium">关于我们</a>
                         <a href="services.html" class="nav-link text-gray-600 hover:text-gray-900 font-medium">服务项目</a>
                         <a href="achievements.html" class="nav-link text-gray-900 font-medium">最新资讯</a>
-                        <a href="contact.html" class="nav-link text-gray-600 hover:text-gray-900 font-medium">联系我们</a>
+                        <a href="/" class="nav-link aike-link font-medium"><span class="aike-word">Aike</span><span class="ide-word">IDE</span></a>
                     </div>
                 </div>
                 <div class="md:hidden">
-                    <button id="mobile-menu-btn" class="text-gray-600 hover:text-gray-900">
+                    <button id="mobile-menu-btn" class="text-gray-600 hover:text-gray-900" aria-label="打开导航菜单" aria-expanded="false">
                         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
@@ -118,10 +226,10 @@
         <div id="mobile-menu" class="md:hidden hidden bg-white border-t border-gray-100">
             <div class="px-2 pt-2 pb-3 space-y-1">
                 <a href="index.html" class="block px-3 py-2 text-gray-600 hover:text-gray-900">首页</a>
-                <a href="about.html?v=20251208" class="block px-3 py-2 text-gray-600 hover:text-gray-900">关于我们</a>
+                <a href="about.html" class="block px-3 py-2 text-gray-600 hover:text-gray-900">关于我们</a>
                 <a href="services.html" class="block px-3 py-2 text-gray-600 hover:text-gray-900">服务项目</a>
                 <a href="achievements.html" class="block px-3 py-2 text-gray-900 font-medium">最新资讯</a>
-                <a href="contact.html" class="block px-3 py-2 text-gray-600 hover:text-gray-900">联系我们</a>
+                <a href="/" class="block px-3 py-2 aike-link font-medium"><span class="aike-word">Aike</span><span class="ide-word">IDE</span></a>
             </div>
         </div>
     </nav>
@@ -146,7 +254,7 @@
             
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
                 <!-- News Card 1 -->
-                <div class="news-card bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                <a href="https://mp.weixin.qq.com/s/NSLoIW7LZI8obtuzQD0yVQ" target="_blank" rel="noopener noreferrer" class="news-card block bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
                     <div class="relative">
                         <img src="resources/Piy无人机.png" alt="Piy无人机" class="w-full h-48 object-cover">
                         <div class="absolute top-2 right-2 bg-blue-600 text-white px-2 py-1 rounded-full text-xs font-semibold">
@@ -158,15 +266,14 @@
                         <p class="text-gray-600 text-sm mb-4">
                             让每一个学员完成从"0"到"1"的蜕变，从电子工匠体验到3D建模定制防护圈，再到ESP32-S3 LED编程，亲手打造属于自己的无人机。
                         </p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-gray-500">2025年3月</span>
-                            <a href="https://mp.weixin.qq.com/s/NSLoIW7LZI8obtuzQD0yVQ" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</a>
+                        <div class="flex items-center">
+                            <span class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</span>
                         </div>
                     </div>
-                </div>
+                </a>
                 
                 <!-- News Card 2 -->
-                <div class="news-card bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                <a href="https://mp.weixin.qq.com/s/GzVz4jE_K86BfcdV-iw0cA" target="_blank" rel="noopener noreferrer" class="news-card block bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
                     <div class="relative">
                         <img src="resources/未来之城.JPG" alt="未来之城" class="w-full h-48 object-cover">
                         <div class="absolute top-2 right-2 bg-green-600 text-white px-2 py-1 rounded-full text-xs font-semibold">
@@ -178,15 +285,14 @@
                         <p class="text-gray-600 text-sm mb-4">
                             陆家嘴中心绿地探索之旅，"小林长"们运用5×5米样方调查法记录生态环境，采集标本，通过AI算法提出生态保护方案。
                         </p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-gray-500">2025年3月18日</span>
-                            <a href="https://mp.weixin.qq.com/s/GzVz4jE_K86BfcdV-iw0cA" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</a>
+                        <div class="flex items-center">
+                            <span class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</span>
                         </div>
                     </div>
-                </div>
+                </a>
                 
                 <!-- News Card 3 -->
-                <div class="news-card bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                <a href="https://mp.weixin.qq.com/s/VAYBvXuY9MJB6MHAOIbDGQ" target="_blank" rel="noopener noreferrer" class="news-card block bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
                     <div class="relative">
                         <img src="resources/科普画廊.JPG" alt="科普画廊" class="w-full h-48 object-cover">
                         <div class="absolute top-2 right-2 bg-purple-600 text-white px-2 py-1 rounded-full text-xs font-semibold">
@@ -198,15 +304,14 @@
                         <p class="text-gray-600 text-sm mb-4">
                             总长9.8公里的科普探索路线已落地塘桥社区公园，四大主题人文体验和16个交互场景打卡点，让科普融入城市生活。
                         </p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-gray-500">2025年10月</span>
-                            <a href="https://mp.weixin.qq.com/s/VAYBvXuY9MJB6MHAOIbDGQ" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</a>
+                        <div class="flex items-center">
+                            <span class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</span>
                         </div>
                     </div>
-                </div>
+                </a>
                 
                 <!-- News Card 4 -->
-                <div class="news-card bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                <a href="https://mp.weixin.qq.com/s/PA2ib79TyK7jnRaTUdS-oQ" target="_blank" rel="noopener noreferrer" class="news-card block bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
                     <div class="relative">
                         <img src="resources/3D打印建模.jpg" alt="3D打印机" class="w-full h-48 object-cover">
                         <div class="absolute top-2 right-2 bg-orange-600 text-white px-2 py-1 rounded-full text-xs font-semibold">
@@ -218,12 +323,11 @@
                         <p class="text-gray-600 text-sm mb-4">
                             从拓竹收纳盒到个性化冰箱贴，再到漂亮的台灯，学习3D建模、切片和打印，让创意变为现实，绽放属于自己的光彩。
                         </p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-gray-500">2025年暑期</span>
-                            <a href="https://mp.weixin.qq.com/s/PA2ib79TyK7jnRaTUdS-oQ" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</a>
+                        <div class="flex items-center">
+                            <span class="text-blue-600 hover:text-blue-800 text-sm font-medium">阅读全文 →</span>
                         </div>
                     </div>
-                </div>
+                </a>
             </div>
             
             <!-- WeChat Follow Section -->
@@ -355,50 +459,22 @@
         </div>
     </section>
 
-
-
-    <!-- Call to Action -->
-    <section class="bg-gradient-to-r from-blue-600 to-orange-600 py-20">
-        <div class="max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
-            <h2 class="text-3xl md:text-4xl font-bold text-white mb-6">
-                加入我们，共创科技创新未来
-            </h2>
-            <p class="text-xl text-white/90 mb-8">
-                让我们一起为社区科技教育事业贡献力量
-            </p>
-            <div class="flex flex-col sm:flex-row gap-4 justify-center">
-                <a href="contact.html" class="bg-white text-blue-600 px-8 py-3 rounded-full font-semibold transition-colors">
-                    联系我们
-                </a>
-                <a href="services.html" class="border-2 border-white text-white hover:bg-white hover:text-blue-600 px-8 py-3 rounded-full font-semibold transition-colors">
-                    了解服务
-                </a>
+    <section class="journey-footer pt-10 pb-10">
+        <div class="w-full px-6 md:px-12 lg:px-[100px] relative">
+            <div class="relative flex flex-col gap-4 border-t border-white/10 pt-8 md:flex-row md:items-center md:justify-between text-center md:text-left">
+                <div>
+                    <p class="text-white text-lg font-semibold">AikeIDE x 因未创新</p>
+                    <p class="text-slate-400 text-sm mt-1">社区科技教育、项目实践与教研共创平台</p>
+                </div>
+                <div class="flex flex-col items-center gap-2 md:items-end">
+                    <p class="text-slate-500 text-sm">© 2025 因未创新文化服务中心. 保留所有权利.</p>
+                    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:text-white">
+                        沪ICP备2025156825号
+                    </a>
+                </div>
             </div>
         </div>
     </section>
-
-    <!-- Footer -->
-    <footer class="bg-gray-900 text-white py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center">
-                <div class="flex items-center justify-center mb-4">
-                    <img src="resources/logo.png" alt="因未创新" class="h-8 w-auto mr-3">
-                    <span class="text-xl font-bold">因未创新</span>
-                </div>
-                <p class="text-gray-400 mb-4">
-                    上海浦东因未创新文化服务中心 - 让科技创新温暖每一个社区
-                </p>
-                <p class="text-gray-500 text-sm">
-                    © 2025 因未创新文化服务中心. 保留所有权利.
-                </p>
-                <p class="text-gray-500 text-sm mt-2">
-                    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="hover:text-gray-400 transition-colors">
-                        沪ICP备2025156825号
-                    </a>
-                </p>
-            </div>
-        </div>
-    </footer>
 
     <script src="main.js"></script>
 </body>

@@ -19,8 +19,37 @@ function initMobileMenu() {
     const mobileMenu = document.getElementById('mobile-menu');
     
     if (mobileMenuBtn && mobileMenu) {
-        mobileMenuBtn.addEventListener('click', function() {
-            mobileMenu.classList.toggle('hidden');
+        const closeMenu = () => {
+            mobileMenu.classList.add('hidden');
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+        };
+
+        mobileMenuBtn.addEventListener('click', function(event) {
+            event.stopPropagation();
+            const isOpen = mobileMenu.classList.toggle('hidden') === false;
+            mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
+        });
+
+        mobileMenu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', closeMenu);
+        });
+
+        document.addEventListener('click', function(event) {
+            if (!mobileMenu.classList.contains('hidden') && !mobileMenu.contains(event.target) && event.target !== mobileMenuBtn) {
+                closeMenu();
+            }
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeMenu();
+            }
+        });
+
+        window.addEventListener('resize', function() {
+            if (window.innerWidth >= 768) {
+                closeMenu();
+            }
         });
     }
 }
@@ -199,11 +228,11 @@ function getCourseData(courseId) {
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600">课程时长：</span>
-                                <span class="font-medium">8课时</span>
+                                <span class="font-medium">12课时</span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600">课程费用：</span>
-                                <span class="font-medium text-blue-600">3368元/人（12课时X199元/课时+980元材料费</span>
+                                <span class="font-medium text-blue-600">3368元/人（12课时×199元/课时 + 980元材料费）</span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600">难度等级：</span>
@@ -652,7 +681,7 @@ function getCourseData(courseId) {
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600">课程时长：</span>
-                                <span class="font-medium">12课时</span>
+                                <span class="font-medium">8课时</span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-gray-600">课程费用：</span>
