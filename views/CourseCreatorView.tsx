@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CourseDraftProvider, CourseType, useCourseDraft } from './course-creator/CourseDraftContext';
 import { CourseConfig } from '../types/course';
+import { LearningProgressStore, SubmissionsStore, User } from '../types';
 import '../future-campus-designer/index.css';
 import { COURSE_CREATOR_THEME } from './course-creator/courseCreatorTheme';
 
@@ -14,7 +15,7 @@ interface CourseCreatorLaunchState {
 
 // 导航上下文
 interface NavigationContextValue {
-  navigate: (path: string) => void;
+  navigate: (path: string, previewMode?: 'author' | 'published') => void;
   goBack: () => void;
 }
 
@@ -44,13 +45,22 @@ export const CourseCreatorView: React.FC<{
   onBack: () => void;
   userId: string;
   userName: string;
+  user: User;
+  progressStore: LearningProgressStore;
+  setProgressStore: React.Dispatch<React.SetStateAction<LearningProgressStore>>;
+  submissionsStore: SubmissionsStore;
+  setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
   launchState?: CourseCreatorLaunchState | null;
   onLaunchHandled?: () => void;
-}> = ({ onBack, userId, userName, launchState, onLaunchHandled }) => {
+}> = ({ onBack, userId, userName, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
   const [currentPath, setCurrentPath] = useState<string>('/course-dev');
+  const [previewMode, setPreviewMode] = useState<'author' | 'published'>('author');
 
-  const navigate = (path: string) => {
+  const navigate = (path: string, nextPreviewMode?: 'author' | 'published') => {
     setCurrentPath(path);
+    if (nextPreviewMode) {
+      setPreviewMode(nextPreviewMode);
+    }
   };
 
   const goBack = () => {
@@ -83,6 +93,13 @@ export const CourseCreatorView: React.FC<{
           currentPath={currentPath}
           navigate={navigate}
           onBack={onBack}
+          previewMode={previewMode}
+          setPreviewMode={setPreviewMode}
+          user={user}
+          progressStore={progressStore}
+          setProgressStore={setProgressStore}
+          submissionsStore={submissionsStore}
+          setSubmissionsStore={setSubmissionsStore}
           launchState={launchState}
           onLaunchHandled={onLaunchHandled}
         />
@@ -96,11 +113,18 @@ export const CourseCreatorView: React.FC<{
  */
 const CourseCreatorContent: React.FC<{
   currentPath: string;
-  navigate: (path: string) => void;
+  navigate: (path: string, previewMode?: 'author' | 'published') => void;
   onBack: () => void;
+  previewMode: 'author' | 'published';
+  setPreviewMode: React.Dispatch<React.SetStateAction<'author' | 'published'>>;
+  user: User;
+  progressStore: LearningProgressStore;
+  setProgressStore: React.Dispatch<React.SetStateAction<LearningProgressStore>>;
+  submissionsStore: SubmissionsStore;
+  setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
   launchState?: CourseCreatorLaunchState | null;
   onLaunchHandled?: () => void;
-}> = ({ currentPath, navigate, onBack, launchState, onLaunchHandled }) => {
+}> = ({ currentPath, navigate, onBack, previewMode, setPreviewMode, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
   const { openTopic, restorePublishedCourse } = useCourseDraft();
   // 动态导入页面组件
   const [TypeSelectorPage, setTypeSelectorPage] = useState<any>(null);
@@ -109,7 +133,6 @@ const CourseCreatorContent: React.FC<{
   const [QuickDesignPage, setQuickDesignPage] = useState<any>(null);
   const [PreviewPage, setPreviewPage] = useState<any>(null);
   const [appliedLaunchKey, setAppliedLaunchKey] = useState<string | null>(null);
-  const [previewMode, setPreviewMode] = useState<'author' | 'published'>('author');
 
   React.useEffect(() => {
     // 动态导入组件
@@ -167,7 +190,16 @@ const CourseCreatorContent: React.FC<{
   }
 
   if (currentPath === '/preview' && PreviewPage) {
-    return <PreviewPage displayMode={previewMode} />;
+    return (
+      <PreviewPage
+        displayMode={previewMode}
+        user={user}
+        progressStore={progressStore}
+        setProgressStore={setProgressStore}
+        submissionsStore={submissionsStore}
+        setSubmissionsStore={setSubmissionsStore}
+      />
+    );
   }
 
   // 加载中状态

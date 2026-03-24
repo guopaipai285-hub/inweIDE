@@ -1,5 +1,6 @@
 import { User, UserRole, UserPermissions } from '../types';
 import { CourseConfig, CourseVisibility } from '../types/course';
+import { getUserSchoolScope } from './userScope';
 
 function isCourseOwner(user: User, course: CourseConfig): boolean {
   if (course.authorId && course.authorId === user.id) {
@@ -55,7 +56,7 @@ export function canEditCourse(user: User, course: CourseConfig): boolean {
     return true;
   }
   if (userRole === UserRole.TEACHER || (typeof userRole === 'string' && userRole.includes('教师'))) {
-    return isCourseOwner(user, course);
+    return isCourseOwner(user, course) && course.status !== 'published';
   }
   return false;
 }
@@ -74,26 +75,37 @@ export function canDeleteCourse(user: User, course: CourseConfig): boolean {
 /**
  * 检查是否可以查看课程
  */
-export function canViewCourse(user: User, course: CourseConfig): boolean {
-  // 公开且已发布的课程所有人可见
-  if (course.visibility === CourseVisibility.PUBLIC && course.status === 'published') {
+export function canViewCourse(user: User | null | undefined, course: CourseConfig): boolean {
+  if (user?.role === UserRole.ADMIN) {
     return true;
   }
-  // 作者可以查看自己的所有课程
-  if (isCourseOwner(user, course)) {
+
+  if (course.status === 'published') {
+    if (course.visibility === CourseVisibility.PUBLIC) {
+      return true;
+    }
+    if (
+      course.visibility === CourseVisibility.SCHOOL &&
+      user &&
+      [UserRole.STUDENT, UserRole.TEACHER, UserRole.ADMIN].includes(user.role) &&
+      Boolean(course.schoolScope) &&
+      getUserSchoolScope(user) === course.schoolScope
+    ) {
+      return true;
+    }
+  }
+
+  if (user && isCourseOwner(user, course)) {
     return true;
   }
-  // 管理员可以查看所有课程
-  if (user.role === UserRole.ADMIN) {
-    return true;
-  }
+
   return false;
 }
 
 /**
  * 获取用户可见的课程列表
  */
-export function getVisibleCourses(user: User, allCourses: CourseConfig[]): CourseConfig[] {
+export function getVisibleCourses(user: User | null | undefined, allCourses: CourseConfig[]): CourseConfig[] {
   return allCourses.filter(course => canViewCourse(user, course));
 }
 

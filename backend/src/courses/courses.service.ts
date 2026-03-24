@@ -6,6 +6,71 @@ import { CourseStatus, CourseVisibility, UserRole } from '@prisma/client';
 export class CoursesService {
   constructor(private prisma: PrismaService) {}
 
+  private async resolveCategoryId(categoryId?: string, categoryName?: string) {
+    if (categoryId) {
+      const category = await this.prisma.category.findUnique({ where: { id: categoryId } });
+      if (category) return category.id;
+    }
+
+    if (categoryName?.trim()) {
+      const category = await this.prisma.category.findFirst({
+        where: { name: categoryName.trim() },
+      });
+      if (category) return category.id;
+    }
+
+    const fallback = await this.prisma.category.findFirst({
+      orderBy: { order: 'asc' },
+    });
+    if (!fallback) {
+      throw new NotFoundException('课程分类不存在');
+    }
+    return fallback.id;
+  }
+
+  private async sanitizeCourseInput(data: any, options?: { requireCategory?: boolean }) {
+    const nextData: Record<string, unknown> = {};
+    const requireCategory = options?.requireCategory ?? false;
+
+    if (typeof data?.title === 'string') nextData.title = data.title;
+    if (typeof data?.description === 'string') nextData.description = data.description;
+    if (typeof data?.image === 'string') nextData.image = data.image;
+    if (typeof data?.difficulty === 'string') nextData.difficulty = data.difficulty;
+    if (typeof data?.totalWeeks === 'number') nextData.totalWeeks = data.totalWeeks;
+    if (typeof data?.totalLessons === 'number') nextData.totalLessons = data.totalLessons;
+    if (typeof data?.estimatedHours === 'number') nextData.estimatedHours = data.estimatedHours;
+    if (Array.isArray(data?.weeks)) nextData.weeks = data.weeks;
+    if (typeof data?.authorName === 'string') nextData.authorName = data.authorName;
+    if (typeof data?.schoolScope === 'string' || data?.schoolScope === null) nextData.schoolScope = data.schoolScope;
+
+    if (typeof data?.visibility === 'string') {
+      const visibility = String(data.visibility).toUpperCase();
+      if (Object.values(CourseVisibility).includes(visibility as CourseVisibility)) {
+        nextData.visibility = visibility;
+      }
+    }
+
+    if (typeof data?.status === 'string') {
+      const status = String(data.status).toUpperCase();
+      if (Object.values(CourseStatus).includes(status as CourseStatus)) {
+        nextData.status = status;
+      }
+    }
+
+    if (data?.publishedAt) {
+      const publishedAt = new Date(data.publishedAt);
+      if (!Number.isNaN(publishedAt.getTime())) {
+        nextData.publishedAt = publishedAt;
+      }
+    }
+
+    if (requireCategory || data?.categoryId || data?.category) {
+      nextData.categoryId = await this.resolveCategoryId(data?.categoryId, data?.category);
+    }
+
+    return nextData;
+  }
+
   async findAll(filters?: {
     categoryId?: string;
     authorId?: string;
@@ -88,16 +153,22 @@ export class CoursesService {
       throw new ForbiddenException('只有教师和管理员可以创建课程');
     }
 
+    const courseData = await this.sanitizeCourseInput(data, { requireCategory: true });
+
     return this.prisma.course.create({
       data: {
-        title: data.title,
-        description: data.description || '',
-        image: data.image || '',
-        difficulty: data.difficulty || 'beginner',
-        categoryId: data.categoryId,
+        title: String(courseData.title ?? data.title ?? '未命名课程'),
+        description: String(courseData.description ?? data.description ?? ''),
+        image: String(courseData.image ?? data.image ?? ''),
+        difficulty: String(courseData.difficulty ?? data.difficulty ?? 'beginner'),
+        categoryId: String(courseData.categoryId),
         authorId: userId,
         authorName: user.name,
-        weeks: data.weeks || [],
+        schoolScope: typeof courseData.schoolScope === 'string' ? courseData.schoolScope : null,
+        totalWeeks: Number(courseData.totalWeeks ?? 0),
+        totalLessons: Number(courseData.totalLessons ?? 0),
+        estimatedHours: Number(courseData.estimatedHours ?? 0),
+        weeks: Array.isArray(courseData.weeks) ? courseData.weeks : (data.weeks || []),
         status: CourseStatus.DRAFT,
         visibility: CourseVisibility.PRIVATE,
       },
@@ -116,9 +187,15 @@ export class CoursesService {
       throw new ForbiddenException('无权编辑此课程');
     }
 
+    if (course.status === CourseStatus.PUBLISHED && userRole !== UserRole.ADMIN) {
+      throw new ForbiddenException('该课程已发布，不能直接覆盖修改；如需调整请先删除后重新发布');
+    }
+
+    const updateData = await this.sanitizeCourseInput(data);
+
     return this.prisma.course.update({
       where: { id },
-      data,
+      data: updateData,
       include: {
         author: true,
         category: true,
@@ -147,11 +224,18 @@ export class CoursesService {
       throw new ForbiddenException('无权发布此课程');
     }
 
+    if (course.status === CourseStatus.PUBLISHED && userRole !== UserRole.ADMIN) {
+      throw new ForbiddenException('该课程已发布，不能直接覆盖修改；如需调整请先删除后重新发布');
+    }
+
     return this.prisma.course.update({
       where: { id },
       data: {
         status: CourseStatus.PUBLISHED,
-        visibility: CourseVisibility.PUBLIC,
+        visibility:
+          course.visibility === CourseVisibility.DRAFT
+            ? CourseVisibility.PRIVATE
+            : course.visibility,
         publishedAt: new Date(),
       },
     });

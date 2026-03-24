@@ -71,6 +71,8 @@ export async function registerUser(data: {
   age?: number;
   avatar?: string;
   role: UserRole;
+  teacherProfile?: User['teacherProfile'];
+  studentProfile?: User['studentProfile'];
 }) {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
     method: 'POST',
@@ -187,6 +189,14 @@ export async function updateCourse(courseId: string, data: any) {
 export async function publishCourse(courseId: string) {
   const response = await fetch(`${getApiBaseUrl()}/api/courses/${courseId}/publish`, {
     method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  return handleResponse<any>(response);
+}
+
+export async function deleteCourse(courseId: string) {
+  const response = await fetch(`${getApiBaseUrl()}/api/courses/${courseId}`, {
+    method: 'DELETE',
     headers: getAuthHeaders(),
   });
   return handleResponse<any>(response);

@@ -5,6 +5,7 @@ import { CourseTypeCard } from './CourseTypeCard';
 import { useGoBack, useNavigate } from '../CourseCreatorView';
 import { CourseType, EntryDifficulty, useCourseDraft } from './CourseDraftContext';
 import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from './courseCreatorTheme';
+import { deleteCourse } from '../../api/courses';
 
 const modeByType: Record<CourseType, EntryDifficulty> = {
   pbl: 'normal',
@@ -30,7 +31,7 @@ const formatSavedAt = (value: string) => {
 export default function SelectTypePage() {
   const navigate = useNavigate();
   const goBack = useGoBack();
-  const { draft, topicsByType, activeTopicId, createTopic, openTopic, deleteTopic, updatePreferences } = useCourseDraft();
+  const { draft, topicsByType, activeTopicId, createTopic, openTopic, deleteTopic, getTopicDraft, revertPublishedTopic, updatePreferences } = useCourseDraft();
   const [selectedType, setSelectedType] = React.useState<CourseType>(draft.courseType);
 
   React.useEffect(() => {
@@ -45,12 +46,37 @@ export default function SelectTypePage() {
     navigate('/basic');
   };
 
-  const handleOpenTopic = (topicId: string) => {
+  const handleOpenTopic = (topicId: string, status: 'draft' | 'published') => {
     openTopic(selectedType, topicId);
-    navigate('/basic');
+    navigate(status === 'published' ? '/preview' : '/basic', status === 'published' ? 'published' : 'author');
   };
 
-  const handleDeleteTopic = (topicId: string) => {
+  const handleDeleteTopic = async (topicId: string, status: 'draft' | 'published') => {
+    const linkedDraft = getTopicDraft(selectedType, topicId);
+    const linkedCourseId = linkedDraft?.integration.projectId?.trim();
+
+    if (status === 'published' && linkedCourseId) {
+      const confirmed = window.confirm('删除后，这门课程会从课程库下架，当前教研课题会恢复为未发布草稿。如需再次上线，需要重新发布。确定继续吗？');
+      if (!confirmed) return;
+
+      try {
+        const deleted = await deleteCourse(linkedCourseId);
+        if (!deleted) {
+          window.alert('未找到对应的已发布课程，请稍后重试。');
+          return;
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '删除课程失败，请稍后重试';
+        window.alert(message);
+        return;
+      }
+    }
+
+    if (status === 'published') {
+      revertPublishedTopic(selectedType, topicId);
+      return;
+    }
+
     deleteTopic(selectedType, topicId);
   };
 
@@ -219,7 +245,7 @@ export default function SelectTypePage() {
                         <div className="flex items-start justify-between gap-3">
                           <button
                             type="button"
-                            onClick={() => handleOpenTopic(topic.id)}
+                            onClick={() => handleOpenTopic(topic.id, topic.status)}
                             className="flex-1 min-w-0 text-left"
                           >
                             <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +266,7 @@ export default function SelectTypePage() {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
-                              handleDeleteTopic(topic.id);
+                              void handleDeleteTopic(topic.id, topic.status);
                             }}
                             className={COURSE_CREATOR_THEME.ghostButton}
                           >

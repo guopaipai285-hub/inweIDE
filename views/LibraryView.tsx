@@ -4,9 +4,9 @@ import { PROJECTS } from '../constants';
 import { LearningProgressStore, User } from '../types';
 import { Category } from '../types/category';
 import { getAllCategories } from '../api/categories';
-import { CourseConfig, CourseVisibility } from '../types/course';
-import { fetchAllCourses } from '../api/courses';
-import { canEditCourse } from '../utils/permissions';
+import { CourseConfig, getCourseVisibilityIcon, getCourseVisibilityLabel } from '../types/course';
+import { deleteCourse, fetchAllCourses } from '../api/courses';
+import { canDeleteCourse, canEditCourse, canViewCourse } from '../utils/permissions';
 import { readJson } from '../storage';
 import { AikeGradientTitle } from '../components/AikeGradientTitle';
 
@@ -23,6 +23,7 @@ export const LibraryView: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [courses, setCourses] = useState<CourseConfig[]>([]);
+  const [deletingCourseId, setDeletingCourseId] = useState<string | null>(null);
 
   // 获取当前用户
   const user = readJson<User | null>('futureide_user_v2', null) || readJson<User | null>('futureide_user_v1', null);
@@ -92,7 +93,7 @@ export const LibraryView: React.FC<{
 
   const publishedCourses = useMemo(() => {
     const visibleCourses = courses.filter(
-      (course) => course.status === 'published' && course.visibility === CourseVisibility.PUBLIC,
+      (course) => course.status === 'published' && canViewCourse(user, course),
     );
 
     const categoryFiltered = activeFilter === ALL_FILTER
@@ -115,7 +116,27 @@ export const LibraryView: React.FC<{
 
       return searchableText.includes(normalizedSearchQuery);
     });
-  }, [activeFilter, courses, normalizedSearchQuery]);
+  }, [activeFilter, courses, normalizedSearchQuery, user]);
+
+  const handleDeleteCourse = async (course: CourseConfig) => {
+    if (!user || !canDeleteCourse(user, course)) return;
+
+    const confirmed = window.confirm(`确定删除已发布课程《${course.title}》吗？如需调整公开范围，删除后可重新发布。`);
+    if (!confirmed) return;
+
+    setDeletingCourseId(course.id);
+    try {
+      const deleted = await deleteCourse(course.id);
+      if (deleted) {
+        await loadCourses();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '删除失败，请稍后重试';
+      window.alert(message);
+    } finally {
+      setDeletingCourseId(null);
+    }
+  };
 
   const showExpandedFilters = isFilterExpanded || activeFilter !== ALL_FILTER;
 
@@ -333,9 +354,9 @@ export const LibraryView: React.FC<{
                       <span className="material-symbols-outlined relative z-[1] text-white text-6xl drop-shadow-lg">school</span>
                       <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-lg px-2.5 py-1 text-xs font-bold text-text-main flex items-center gap-1">
                         <span className="material-symbols-outlined text-[14px]">
-                          {course.visibility === CourseVisibility.PUBLIC ? 'public' : course.visibility === CourseVisibility.PRIVATE ? 'lock' : 'draft'}
+                          {getCourseVisibilityIcon(course.visibility)}
                         </span>
-                        {course.visibility === CourseVisibility.PUBLIC ? '公开' : course.visibility === CourseVisibility.PRIVATE ? '私有' : '草稿'}
+                        {getCourseVisibilityLabel(course.visibility)}
                       </div>
                       <div className={`absolute top-3 left-3 rounded-lg px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide ${
                         course.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
@@ -362,7 +383,7 @@ export const LibraryView: React.FC<{
                         <span>{course.author}</span>
                       </div>
 
-                      <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between">
+                      <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                         <div className="flex gap-3 text-xs text-text-sub">
                           <span className="flex items-center gap-1">
                             <span className="material-symbols-outlined text-[14px]">visibility</span>
@@ -373,18 +394,33 @@ export const LibraryView: React.FC<{
                             {course.enrolledCount || 0}
                           </span>
                         </div>
-                        {user && canEditCourse(user, course) && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEditCourse?.(course);
-                            }}
-                            className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
-                          >
-                            <span className="material-symbols-outlined text-[14px]">edit</span>
-                            编辑
-                          </button>
-                        )}
+                        <div className="flex items-center gap-3">
+                          {user && canDeleteCourse(user, course) && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDeleteCourse(course);
+                              }}
+                              disabled={deletingCourseId === course.id}
+                              className="flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">delete</span>
+                              {deletingCourseId === course.id ? '删除中' : '删除'}
+                            </button>
+                          )}
+                          {user && canEditCourse(user, course) && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditCourse?.(course);
+                              }}
+                              className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">edit</span>
+                              编辑
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </motion.div>

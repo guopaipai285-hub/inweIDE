@@ -1,15 +1,16 @@
 import React from 'react';
-import { requestIDETextChat } from '../../../api';
+import { fetchProjectProgress, fetchProjectSubmissions, requestIDETextChat, saveProjectProgress, saveProjectSubmissions } from '../../../api';
 import { Header } from '../Header';
 import { StepIndicator } from '../StepIndicator';
 import { CourseDraft, CourseType, useCourseDraft } from '../CourseDraftContext';
 import { COURSE_CREATOR_THEME } from '../courseCreatorTheme';
 import { convertDraftToCourseConfig } from '../../../utils/courseConverter';
 import { getCourseById, publishCourse } from '../../../api/courses';
-import { CourseVisibility } from '../../../types/course';
-import { readJson } from '../../../storage';
-import { User } from '../../../types';
+import { CourseVisibility, getCourseVisibilityLabel } from '../../../types/course';
+import { readJson, writeJson } from '../../../storage';
+import { LearningProgressStore, SubmissionsStore, User, UserRole } from '../../../types';
 import { InPageExternalViewer, useInPageExternalViewer } from '../../../components/course/InPageExternalViewer';
+import { getUserSchoolScope } from '../../../utils/userScope';
 import {
   buildCourseWaterfallTemplate,
   createEmptyTemplateOverrides,
@@ -67,6 +68,18 @@ type AiCourseSynthesisPayload = {
   }>;
 };
 
+type PublishedRuntimeState = {
+  worksheetDrafts: Record<string, string[]>;
+  homeworkDrafts: Record<string, string>;
+  homeworkPhotos: Record<string, string[]>;
+  annotationDrafts: Record<string, AnnotationDraft>;
+  practiceSaved: Record<string, boolean>;
+  submissionDrafts: Record<string, string>;
+  submittedSegments: Record<string, boolean>;
+  qaAnswers: Record<string, number>;
+  checklistState: Record<string, boolean[]>;
+};
+
 const moduleToneClass: Record<ModuleTone, string> = {
   teal: 'border-primary-teal/30 bg-primary-teal/5',
   emerald: 'border-emerald-300 bg-emerald-50',
@@ -106,6 +119,7 @@ const moduleImageSeed: Record<CourseType, string[]> = {
 
 const lessonImageSeed = ['lesson-river', 'lesson-forest', 'lesson-micro', 'lesson-ai', 'lesson-team', 'lesson-map'];
 const resourceImageSeed = ['resource-map', 'resource-scope', 'resource-data', 'resource-ai'];
+const PUBLISHED_RUNTIME_STORAGE_KEY = 'futureide_published_course_runtime_v1';
 
 const foodHeroImage = '/pbl-assets/food/hero-food-packaging.svg';
 const foodModuleImages = [
@@ -142,6 +156,18 @@ const activityResourceImages = [
   '/塘桥公园/提问河长.JPG',
   '/塘桥公园/试纸对比.JPG',
 ];
+
+const emptyPublishedRuntimeState = (): PublishedRuntimeState => ({
+  worksheetDrafts: {},
+  homeworkDrafts: {},
+  homeworkPhotos: {},
+  annotationDrafts: {},
+  practiceSaved: {},
+  submissionDrafts: {},
+  submittedSegments: {},
+  qaAnswers: {},
+  checklistState: {},
+});
 
 type KidVisualThemeId = 'food' | 'activity' | 'eco' | 'default';
 type KidVisualTheme = {
@@ -662,8 +688,18 @@ const toAiEnhancement = (payload: AiCourseSynthesisPayload | null): {
 
 export default function PreviewPage({
   displayMode = 'author',
+  user,
+  progressStore,
+  setProgressStore,
+  submissionsStore,
+  setSubmissionsStore,
 }: {
   displayMode?: 'author' | 'published';
+  user?: User;
+  progressStore?: LearningProgressStore;
+  setProgressStore?: React.Dispatch<React.SetStateAction<LearningProgressStore>>;
+  submissionsStore?: SubmissionsStore;
+  setSubmissionsStore?: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
 }) {
   const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const {
@@ -699,6 +735,26 @@ export default function PreviewPage({
   const [publishHint, setPublishHint] = React.useState('');
   const [isPublishing, setIsPublishing] = React.useState(false);
   const isPublishedView = displayMode === 'published';
+  const currentUser = user ?? (
+    readJson<User | null>('futureide_user_v2', null) ||
+    readJson<User | null>('futureide_user_v1', null)
+  );
+  const publishedCourseId = React.useMemo(
+    () => draft.integration.projectId.trim() || `course-topic-${activeTopicId}`,
+    [activeTopicId, draft.integration.projectId],
+  );
+  const existingPublishedCourse = React.useMemo(
+    () => getCourseById(publishedCourseId),
+    [publishedCourseId, publishHint],
+  );
+  const publishedRuntimeKey = React.useMemo(
+    () => `${PUBLISHED_RUNTIME_STORAGE_KEY}:${currentUser?.studentId || currentUser?.id || 'guest'}:${publishedCourseId}`,
+    [currentUser?.id, currentUser?.studentId, publishedCourseId],
+  );
+  const isVisibilityLocked = existingPublishedCourse?.status === 'published';
+  const canAdminOverridePublishedCourse = currentUser?.role === UserRole.ADMIN;
+  const isPublishedCourseImmutable = isVisibilityLocked && !canAdminOverridePublishedCourse;
+  const [publishVisibility, setPublishVisibility] = React.useState<CourseVisibility>(CourseVisibility.SCHOOL);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>([
     {
@@ -745,6 +801,30 @@ export default function PreviewPage({
     () => template.modules.flatMap((module) => module.lessons.map((lesson) => ({ module, lesson }))),
     [template],
   );
+  const publishedCourseConfig = React.useMemo(
+    () => (isPublishedView ? (existingPublishedCourse ?? getCourseById(publishedCourseId)) : null),
+    [existingPublishedCourse, isPublishedView, publishedCourseId],
+  );
+  const publishedLessonPositions = React.useMemo(() => {
+    if (!publishedCourseConfig?.weeks?.length) return new Map<string, { week: number; lesson: number }>();
+
+    const flatCourseLessons = publishedCourseConfig.weeks.flatMap((week) =>
+      week.lessons.map((lesson, lessonIndex) => ({
+        week: week.weekNumber,
+        lesson: lessonIndex + 1,
+        title: lesson.title,
+      })),
+    );
+
+    return new Map(
+      lessonFlow.map(({ lesson }, index) => [
+        lesson.id,
+        flatCourseLessons[index]
+          ? { week: flatCourseLessons[index].week, lesson: flatCourseLessons[index].lesson }
+          : { week: 1, lesson: index + 1 },
+      ]),
+    );
+  }, [lessonFlow, publishedCourseConfig]);
 
   React.useEffect(() => {
     if (!template.modules.length) return;
@@ -770,6 +850,115 @@ export default function PreviewPage({
   const isFoodTheme = visualTheme.id === 'food';
   const isActivityTheme = visualTheme.id === 'activity';
   const isPlayfulTheme = isFoodTheme || isActivityTheme;
+
+  React.useEffect(() => {
+    if (isVisibilityLocked && existingPublishedCourse) {
+      setPublishVisibility(existingPublishedCourse.visibility);
+      return;
+    }
+
+    if (existingPublishedCourse?.visibility && existingPublishedCourse.visibility !== CourseVisibility.DRAFT) {
+      setPublishVisibility(existingPublishedCourse.visibility);
+      return;
+    }
+
+    setPublishVisibility(CourseVisibility.SCHOOL);
+  }, [existingPublishedCourse, isVisibilityLocked]);
+
+  React.useEffect(() => {
+    if (!isPublishedView) return;
+
+    const runtimeState = readJson<PublishedRuntimeState>(publishedRuntimeKey, emptyPublishedRuntimeState());
+    const storedSubmissions = submissionsStore?.projects?.[publishedCourseId] ?? {};
+    const restoredWorksheetDrafts = { ...(runtimeState.worksheetDrafts ?? {}) };
+    const restoredHomeworkDrafts = { ...(runtimeState.homeworkDrafts ?? {}) };
+    const restoredAnnotationDrafts = { ...(runtimeState.annotationDrafts ?? {}) };
+    const restoredSubmissionDrafts = { ...(runtimeState.submissionDrafts ?? {}) };
+    const restoredSubmittedSegments = { ...(runtimeState.submittedSegments ?? {}) };
+
+    Object.entries(storedSubmissions).forEach(([key, value]) => {
+      const match = key.match(/^\d+\.\d+\.([^.]+)\.(worksheet|homework|annotate|submission)$/);
+      if (!match) return;
+      const segmentId = match[1];
+      const fieldType = match[2];
+      const textValue = String(value ?? '');
+
+      if (fieldType === 'worksheet') {
+        restoredWorksheetDrafts[segmentId] = textValue.split('\n');
+      } else if (fieldType === 'homework') {
+        restoredHomeworkDrafts[segmentId] = textValue;
+      } else if (fieldType === 'annotate') {
+        restoredAnnotationDrafts[segmentId] = {
+          imageName: restoredAnnotationDrafts[segmentId]?.imageName ?? '',
+          imageSrc: restoredAnnotationDrafts[segmentId]?.imageSrc ?? '',
+          note: textValue,
+          strokes: restoredAnnotationDrafts[segmentId]?.strokes ?? [],
+        };
+      } else if (fieldType === 'submission') {
+        restoredSubmissionDrafts[segmentId] = textValue;
+        restoredSubmittedSegments[segmentId] = true;
+      }
+    });
+
+    setWorksheetDrafts(restoredWorksheetDrafts);
+    setHomeworkDrafts(restoredHomeworkDrafts);
+    setHomeworkPhotos(runtimeState.homeworkPhotos ?? {});
+    setAnnotationDrafts(restoredAnnotationDrafts);
+    setPracticeSaved(runtimeState.practiceSaved ?? {});
+    setSubmissionDrafts(restoredSubmissionDrafts);
+    setSubmittedSegments(restoredSubmittedSegments);
+    setQaAnswers(runtimeState.qaAnswers ?? {});
+    setChecklistState(runtimeState.checklistState ?? {});
+  }, [isPublishedView, publishedCourseId, publishedRuntimeKey, submissionsStore]);
+
+  React.useEffect(() => {
+    if (!isPublishedView || !publishedCourseConfig || !currentUser) return;
+
+    let cancelled = false;
+    const userId = currentUser.studentId?.trim() || currentUser.id;
+
+    const hydratePublishedLearningData = async () => {
+      const [remoteProgressResult, remoteSubmissionsResult] = await Promise.allSettled([
+        fetchProjectProgress(userId, publishedCourseConfig.id),
+        fetchProjectSubmissions(userId, publishedCourseConfig.id),
+      ]);
+
+      if (!cancelled && remoteProgressResult.status === 'fulfilled' && setProgressStore) {
+        const remoteProgress = remoteProgressResult.value as LearningProgressStore['projects'][string];
+        if (Object.keys(remoteProgress?.weeks ?? {}).length > 0) {
+          setProgressStore((prev) => ({
+            ...prev,
+            projects: {
+              ...prev.projects,
+              [publishedCourseConfig.id]: remoteProgress,
+            },
+          }));
+        }
+      }
+
+      if (!cancelled && remoteSubmissionsResult.status === 'fulfilled' && setSubmissionsStore) {
+        const remoteSubmissions = remoteSubmissionsResult.value as Record<string, string>;
+        if (Object.keys(remoteSubmissions).length > 0) {
+          setSubmissionsStore((prev) => ({
+            ...prev,
+            projects: {
+              ...prev.projects,
+              [publishedCourseConfig.id]: {
+                ...(prev.projects[publishedCourseConfig.id] ?? {}),
+                ...remoteSubmissions,
+              },
+            },
+          }));
+        }
+      }
+    };
+
+    void hydratePublishedLearningData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, isPublishedView, publishedCourseConfig, setProgressStore, setSubmissionsStore]);
 
   React.useEffect(() => {
     if (!activeLessons.length) {
@@ -978,6 +1167,145 @@ export default function PreviewPage({
     return { total, submitted };
   }, [template, submittedSegments]);
 
+  React.useEffect(() => {
+    if (!isPublishedView) return;
+
+    writeJson(publishedRuntimeKey, {
+      worksheetDrafts,
+      homeworkDrafts,
+      homeworkPhotos,
+      annotationDrafts,
+      practiceSaved,
+      submissionDrafts,
+      submittedSegments,
+      qaAnswers,
+      checklistState,
+    } satisfies PublishedRuntimeState);
+  }, [
+    annotationDrafts,
+    checklistState,
+    homeworkDrafts,
+    homeworkPhotos,
+    isPublishedView,
+    practiceSaved,
+    publishedRuntimeKey,
+    qaAnswers,
+    submissionDrafts,
+    submittedSegments,
+    worksheetDrafts,
+  ]);
+
+  const publishedProgressSnapshot = React.useMemo(() => {
+    if (!isPublishedView || !publishedCourseConfig) return null;
+
+    const weeks: Record<string, { lessonsCompleted: number[] }> = {};
+    template.modules.forEach((module) => {
+      module.lessons.forEach((lesson) => {
+        const position = publishedLessonPositions.get(lesson.id);
+        if (!position) return;
+        const lessonProgress = getLessonProgress(lesson);
+        if (lessonProgress.ratio < 1) return;
+        const weekKey = String(position.week);
+        const current = weeks[weekKey]?.lessonsCompleted ?? [];
+        if (!current.includes(position.lesson)) {
+          weeks[weekKey] = {
+            lessonsCompleted: [...current, position.lesson].sort((a, b) => a - b),
+          };
+        }
+      });
+    });
+
+    return { weeks };
+  }, [getLessonProgress, isPublishedView, publishedCourseConfig, publishedLessonPositions, template.modules]);
+
+  const publishedSubmissionsSnapshot = React.useMemo(() => {
+    if (!isPublishedView || !publishedCourseConfig) return null;
+
+    const nextEntries: Record<string, string> = {};
+    template.modules.forEach((module) => {
+      module.lessons.forEach((lesson) => {
+        const position = publishedLessonPositions.get(lesson.id);
+        if (!position) return;
+
+        lesson.segments.forEach((segment) => {
+          const keyPrefix = `${position.week}.${position.lesson}.${segment.id}`;
+          const worksheetText = (worksheetDrafts[segment.id] ?? []).map((item) => item.trim()).filter(Boolean).join('\n');
+          const homeworkText = (homeworkDrafts[segment.id] ?? '').trim();
+          const annotateText = annotationDrafts[segment.id]?.note?.trim() ?? '';
+          const submissionText = (submissionDrafts[segment.id] ?? '').trim();
+
+          if (worksheetText) nextEntries[`${keyPrefix}.worksheet`] = worksheetText;
+          if (homeworkText) nextEntries[`${keyPrefix}.homework`] = homeworkText;
+          if (annotateText) nextEntries[`${keyPrefix}.annotate`] = annotateText;
+          if (submissionText) nextEntries[`${keyPrefix}.submission`] = submissionText;
+        });
+      });
+    });
+
+    return nextEntries;
+  }, [
+    annotationDrafts,
+    homeworkDrafts,
+    isPublishedView,
+    publishedCourseConfig,
+    publishedLessonPositions,
+    submissionDrafts,
+    template.modules,
+    worksheetDrafts,
+  ]);
+
+  React.useEffect(() => {
+    if (!isPublishedView || !publishedCourseConfig || !currentUser || !publishedProgressSnapshot || !setProgressStore) return;
+
+    setProgressStore((prev) => {
+      const prevProject = prev.projects[publishedCourseConfig.id];
+      const nextProject = publishedProgressSnapshot;
+      if (JSON.stringify(prevProject ?? { weeks: {} }) === JSON.stringify(nextProject)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        projects: {
+          ...prev.projects,
+          [publishedCourseConfig.id]: nextProject,
+        },
+      };
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      saveProjectProgress(currentUser.studentId?.trim() || currentUser.id, publishedCourseConfig.id, publishedProgressSnapshot).catch(() => undefined);
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [currentUser, isPublishedView, publishedCourseConfig, publishedProgressSnapshot, setProgressStore]);
+
+  React.useEffect(() => {
+    if (!isPublishedView || !publishedCourseConfig || !currentUser || !publishedSubmissionsSnapshot || !setSubmissionsStore) return;
+
+    setSubmissionsStore((prev) => {
+      const prevProject = prev.projects[publishedCourseConfig.id] ?? {};
+      const same = JSON.stringify(prevProject) === JSON.stringify(publishedSubmissionsSnapshot);
+      if (same) return prev;
+      return {
+        ...prev,
+        projects: {
+          ...prev.projects,
+          [publishedCourseConfig.id]: publishedSubmissionsSnapshot,
+        },
+      };
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      saveProjectSubmissions(
+        currentUser.studentId?.trim() || currentUser.id,
+        publishedCourseConfig.id,
+        publishedSubmissionsSnapshot,
+      ).catch(() => undefined);
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [currentUser, isPublishedView, publishedCourseConfig, publishedSubmissionsSnapshot, setSubmissionsStore]);
+
   const applyPatches = (patches: DraftPatches) => {
     if (patches.preferences) updatePreferences(patches.preferences);
     if (patches.basicInfo) updateBasicInfo(patches.basicInfo);
@@ -1180,11 +1508,15 @@ export default function PreviewPage({
 
   const handlePublishCourse = async () => {
     const courseTitle = draft.basicInfo.title.trim() || template.title;
-    const currentUser =
-      readJson<User | null>('futureide_user_v2', null) ||
-      readJson<User | null>('futureide_user_v1', null);
-    const publishedCourseId = draft.integration.projectId.trim() || `course-topic-${activeTopicId}`;
     const existingCourse = getCourseById(publishedCourseId);
+    if (existingCourse?.status === 'published' && currentUser?.role !== UserRole.ADMIN) {
+      setPublishHint('该课程已发布，不能直接覆盖修改；如需调整，请先删除后重新发布。');
+      return;
+    }
+    const nextVisibility =
+      existingCourse?.status === 'published'
+        ? existingCourse.visibility
+        : publishVisibility;
     const baseCourse = convertDraftToCourseConfig(
       {
         ...draft,
@@ -1201,7 +1533,7 @@ export default function PreviewPage({
     setIsPublishing(true);
 
     try {
-      await publishCourse({
+      const publishedCourse = await publishCourse({
         ...existingCourse,
         ...baseCourse,
         id: publishedCourseId,
@@ -1211,7 +1543,8 @@ export default function PreviewPage({
         author: currentUser?.name || existingCourse?.author || draft.integration.userName || '未命名教师',
         authorId: currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'anonymous-user',
         authorName: currentUser?.name || existingCourse?.authorName || draft.integration.userName || '未命名教师',
-        visibility: CourseVisibility.PUBLIC,
+        schoolScope: existingCourse?.schoolScope || getUserSchoolScope(currentUser),
+        visibility: nextVisibility,
         status: 'published',
         publishedAt: Date.now(),
         createdAt: existingCourse?.createdAt ?? Date.now(),
@@ -1223,11 +1556,11 @@ export default function PreviewPage({
         sourceViewPath: '/preview',
       });
 
-      markPublished();
+      markPublished({ projectId: publishedCourse.id, projectTitle: courseTitle });
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('futureide:courses-updated', {
-            detail: { courseId: publishedCourseId, title: courseTitle },
+            detail: { courseId: publishedCourse.id, title: courseTitle },
           }),
         );
       }
@@ -1235,13 +1568,13 @@ export default function PreviewPage({
         window.parent.postMessage({
           type: 'futureide:course-published',
           payload: {
-            projectId: publishedCourseId,
+            projectId: publishedCourse.id,
             projectTitle: draft.integration.projectTitle || courseTitle,
             courseTitle,
           },
         }, '*');
       }
-      setPublishHint(`${existingCourse ? '已更新发布到云端' : '已发布到云端'}：${courseTitle}`);
+      setPublishHint(`${existingCourse ? '已更新发布到云端' : '已发布到云端'}：${courseTitle} · ${getCourseVisibilityLabel(nextVisibility)}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '发布失败';
       setPublishHint(`发布未成功：${message}`);
@@ -2096,10 +2429,30 @@ export default function PreviewPage({
               {publishHint ? (
                 <span className={`text-xs font-semibold ${publishHint.startsWith('发布未成功') ? 'text-rose-600' : 'text-emerald-700'}`}>{publishHint}</span>
               ) : null}
+              <div className="min-w-[220px]">
+                <label className="mb-1 block text-[11px] font-semibold tracking-[0.12em] text-slate-500">公开范围</label>
+                <select
+                  value={publishVisibility}
+                  onChange={(event) => setPublishVisibility(event.target.value as CourseVisibility)}
+                  disabled={isPublishedCourseImmutable || isPublishing}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  <option value={CourseVisibility.PUBLIC}>完全公开</option>
+                  <option value={CourseVisibility.SCHOOL}>仅本校师生可见</option>
+                  <option value={CourseVisibility.PRIVATE}>仅发布者个人可见</option>
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {isPublishedCourseImmutable
+                    ? '该课程已发布，不可直接修改；如需调整请删除后重新发布。'
+                    : isVisibilityLocked
+                      ? '管理员可维护已发布课程，公开范围保持锁定。'
+                      : '首次发布时确定公开范围，之后会自动锁定。'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handlePublishCourse}
-                disabled={isPublishing}
+                disabled={isPublishing || isPublishedCourseImmutable}
                 className={`h-11 px-6 rounded-xl text-sm font-bold ${
                   isFoodTheme
                     ? 'kid-action-btn bg-[#ef476f] text-white hover:bg-[#dd3f65]'
@@ -2108,7 +2461,7 @@ export default function PreviewPage({
                       : 'bg-primary-teal text-white hover:bg-primary-teal/90'
                 } ${isPublishing ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                {isPublishing ? '正在发布...' : '发布课程'}
+                {isPublishedCourseImmutable ? '已发布不可修改' : isPublishing ? '正在发布...' : '发布课程'}
               </button>
             </div>
             )}

@@ -20,6 +20,8 @@ export class AuthService {
     age?: number;
     avatar?: string;
     role: UserRole;
+    teacherProfile?: Record<string, unknown>;
+    studentProfile?: Record<string, unknown>;
   }) {
     // 检查 studentId 是否已存在
     const existing = await this.prisma.user.findUnique({
@@ -40,6 +42,8 @@ export class AuthService {
         age: data.age || 0,
         avatar: data.avatar || '',
         role: data.role,
+        teacherProfile: data.role === UserRole.TEACHER ? (data.teacherProfile ?? null) : null,
+        studentProfile: data.role === UserRole.STUDENT ? (data.studentProfile ?? null) : null,
         lastLoginAt: new Date(),
       },
     });

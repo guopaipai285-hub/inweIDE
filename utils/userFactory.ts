@@ -24,6 +24,7 @@ export function createStudentUser(data: {
   grade: string;
   major: string;
   class?: string;
+  schoolName?: string;
 }): User {
   return {
     id: generateUserId(),
@@ -37,7 +38,8 @@ export function createStudentUser(data: {
     studentProfile: {
       grade: data.grade,
       major: data.major,
-      class: data.class || ''
+      class: data.class || '',
+      schoolName: data.schoolName?.trim() || ''
     },
     level: 1,
     points: 0,
@@ -61,6 +63,7 @@ export function createTeacherUser(data: {
   department: string;
   bio?: string;
   specialties?: string[];
+  schoolName?: string;
 }): User {
   return {
     id: generateUserId(),
@@ -74,6 +77,7 @@ export function createTeacherUser(data: {
     teacherProfile: {
       title: data.title,
       department: data.department,
+      schoolName: data.schoolName?.trim() || data.department.trim(),
       bio: data.bio || '',
       specialties: data.specialties || []
     },

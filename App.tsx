@@ -430,6 +430,11 @@ const App: React.FC = () => {
               onBack={() => setView('library')}
               userId={user.id}
               userName={user.name}
+              user={user}
+              progressStore={progressStore}
+              setProgressStore={setProgressStore}
+              submissionsStore={submissionsStore}
+              setSubmissionsStore={setSubmissionsStore}
               launchState={courseCreatorLaunch}
               onLaunchHandled={() => setCourseCreatorLaunch(null)}
             />

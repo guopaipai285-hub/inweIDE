@@ -2,41 +2,83 @@ import { CourseConfig, CourseVisibility } from '../types/course';
 import { readJson, writeJson } from '../storage';
 import {
   createCourse as createCourseOnServer,
+  deleteCourse as deleteCourseOnServer,
   fetchCourse as fetchCourseFromServer,
   fetchCourses as fetchCoursesFromServer,
   publishCourse as publishCourseOnServer,
   updateCourse as updateCourseOnServer,
 } from '../apiClient';
+import { normalizeCourseVisibility } from '../types/course';
+import { getUserSchoolScope } from '../utils/userScope';
 
 const COURSES_STORAGE_KEY = 'futureide_courses_v1';
+
+function normalizeCourseStatus(value: unknown): CourseConfig['status'] {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  if (normalized === 'published') return 'published';
+  if (normalized === 'archived') return 'archived';
+  return 'draft';
+}
+
+function normalizeTimestamp(value: unknown, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return fallback;
+}
 
 function normalizeCourse(raw: any): CourseConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id.trim()) return null;
 
+  const authorName =
+    typeof raw.authorName === 'string'
+      ? raw.authorName
+      : typeof raw.author === 'object' && raw.author?.name
+        ? String(raw.author.name)
+        : typeof raw.author === 'string'
+          ? raw.author
+          : '';
+  const authorId =
+    typeof raw.authorId === 'string'
+      ? raw.authorId
+      : typeof raw.author === 'object' && raw.author?.id
+        ? String(raw.author.id)
+        : '';
+  const categoryName =
+    typeof raw.category === 'object' && raw.category?.name
+      ? String(raw.category.name)
+      : String(raw.category ?? '未分类');
+  const createdAt = normalizeTimestamp(raw.createdAt, Date.now());
+  const updatedAt = normalizeTimestamp(raw.updatedAt, createdAt);
+  const publishedAt = raw.publishedAt ? normalizeTimestamp(raw.publishedAt, updatedAt) : undefined;
+
   return {
     id: raw.id,
     title: String(raw.title ?? '未命名课程'),
-    category: String(raw.category ?? '未分类'),
+    category: categoryName,
     description: String(raw.description ?? ''),
     image: String(raw.image ?? '/default-course-cover.png'),
     difficulty: (['初级', '中级', '高级', '挑战'].includes(raw.difficulty) ? raw.difficulty : '初级') as CourseConfig['difficulty'],
     totalWeeks: Number(raw.totalWeeks ?? raw.weeks?.length ?? 0) || 0,
     totalLessons: Number(raw.totalLessons ?? 0) || 0,
     estimatedHours: Number(raw.estimatedHours ?? 0) || 0,
-    author: String(raw.author ?? raw.authorName ?? ''),
-    authorId: String(raw.authorId ?? ''),
-    authorName: String(raw.authorName ?? raw.author ?? ''),
-    visibility: (Object.values(CourseVisibility) as string[]).includes(raw.visibility) ? raw.visibility : CourseVisibility.DRAFT,
+    author: authorName,
+    authorId,
+    authorName,
+    schoolScope: typeof raw.schoolScope === 'string' ? raw.schoolScope : undefined,
+    visibility: normalizeCourseVisibility(raw.visibility),
     enrolledCount: Number(raw.enrolledCount ?? 0) || 0,
     viewCount: Number(raw.viewCount ?? 0) || 0,
-    createdAt: Number(raw.createdAt ?? Date.now()),
-    updatedAt: Number(raw.updatedAt ?? Date.now()),
-    publishedAt: raw.publishedAt ? Number(raw.publishedAt) : undefined,
+    createdAt,
+    updatedAt,
+    publishedAt,
     sourceTopicId: typeof raw.sourceTopicId === 'string' ? raw.sourceTopicId : undefined,
     sourceCourseType: raw.sourceCourseType,
     sourceViewPath: raw.sourceViewPath,
-    status: (['draft', 'published', 'archived'].includes(raw.status) ? raw.status : 'draft') as CourseConfig['status'],
+    status: normalizeCourseStatus(raw.status),
     weeks: Array.isArray(raw.weeks) ? raw.weeks : [],
   };
 }
@@ -45,10 +87,55 @@ function persistMergedCourses(courses: CourseConfig[]) {
   writeJson(COURSES_STORAGE_KEY, courses);
 }
 
+function toServerCoursePayload(course: CourseConfig) {
+  return {
+    title: course.title,
+    description: course.description,
+    image: course.image,
+    difficulty: course.difficulty,
+    totalWeeks: course.totalWeeks,
+    totalLessons: course.totalLessons,
+    estimatedHours: course.estimatedHours,
+    weeks: course.weeks,
+    category: course.category,
+    authorName: course.authorName || course.author,
+    schoolScope: course.schoolScope,
+    visibility: course.visibility,
+    status: course.status,
+    publishedAt: course.publishedAt,
+  };
+}
+
 function mergeCourseLists(primary: CourseConfig[], secondary: CourseConfig[]) {
   const merged = new Map<string, CourseConfig>();
+
+  const mergeCoursePair = (incoming: CourseConfig, existing?: CourseConfig) => {
+    if (!existing) return incoming;
+
+    const preserveLocalVisibility =
+      existing.status === 'published' &&
+      [CourseVisibility.PRIVATE, CourseVisibility.SCHOOL].includes(existing.visibility);
+
+    const newer = (incoming.updatedAt || 0) > (existing.updatedAt || 0) ? incoming : existing;
+    const older = newer === incoming ? existing : incoming;
+
+    return {
+      ...older,
+      ...newer,
+      visibility: preserveLocalVisibility ? existing.visibility : newer.visibility,
+      sourceTopicId: newer.sourceTopicId ?? older.sourceTopicId,
+      sourceCourseType: newer.sourceCourseType ?? older.sourceCourseType,
+      sourceViewPath: newer.sourceViewPath ?? older.sourceViewPath,
+      schoolScope: newer.schoolScope ?? older.schoolScope,
+      publishedAt: newer.publishedAt ?? older.publishedAt,
+      weeks: newer.weeks?.length ? newer.weeks : older.weeks,
+    };
+  };
+
   secondary.forEach((course) => merged.set(course.id, course));
-  primary.forEach((course) => merged.set(course.id, course));
+  primary.forEach((course) => {
+    merged.set(course.id, mergeCoursePair(course, merged.get(course.id)));
+  });
   return Array.from(merged.values());
 }
 
@@ -123,15 +210,27 @@ export async function fetchCourseById(id: string): Promise<CourseConfig | null> 
 
 export async function publishCourse(course: CourseConfig): Promise<CourseConfig> {
   let serverCourseId = course.id;
+  const courseWithScope = {
+    ...course,
+    schoolScope: course.schoolScope || getUserSchoolScope(
+      readJson('futureide_user_v2', null) ?? readJson('futureide_user_v1', null),
+    ),
+  };
+  const serverCoursePayload = toServerCoursePayload({
+    ...courseWithScope,
+    status: 'published' as const,
+    publishedAt: courseWithScope.publishedAt ?? Date.now(),
+  });
 
   try {
     try {
       await fetchCourseFromServer(course.id);
-      await updateCourseOnServer(course.id, course);
+      await updateCourseOnServer(course.id, serverCoursePayload);
     } catch {
-      const created = await createCourseOnServer(course);
+      const created = await createCourseOnServer(serverCoursePayload);
       const normalizedCreated = normalizeCourse(created);
       serverCourseId = normalizedCreated?.id || course.id;
+      await updateCourseOnServer(serverCourseId, serverCoursePayload).catch(() => null);
     }
 
     await publishCourseOnServer(serverCourseId);
@@ -141,15 +240,18 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
     const savedCourse = normalizedRemote
       ? {
           ...normalizedRemote,
-          sourceTopicId: course.sourceTopicId,
-          sourceCourseType: course.sourceCourseType,
-          sourceViewPath: course.sourceViewPath,
+          visibility: courseWithScope.visibility,
+          status: 'published',
+          sourceTopicId: courseWithScope.sourceTopicId,
+          sourceCourseType: courseWithScope.sourceCourseType,
+          sourceViewPath: courseWithScope.sourceViewPath,
+          schoolScope: courseWithScope.schoolScope,
         }
       : {
-          ...course,
+          ...courseWithScope,
           id: serverCourseId,
           status: 'published',
-          visibility: CourseVisibility.PUBLIC,
+          visibility: normalizeCourseVisibility(courseWithScope.visibility),
         };
 
     saveCourse(savedCourse);
@@ -162,7 +264,19 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
 /**
  * 删除课程
  */
-export function deleteCourse(id: string): boolean {
+export async function deleteCourse(id: string): Promise<boolean> {
+  const existingCourse = getCourseById(id);
+
+  try {
+    await deleteCourseOnServer(id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (/无权|权限|403/.test(message)) {
+      throw error instanceof Error ? error : new Error('无权删除此课程');
+    }
+    throw error instanceof Error ? error : new Error('删除课程失败');
+  }
+
   const courses = getAllCourses();
   const filtered = courses.filter(c => c.id !== id);
 
@@ -171,6 +285,13 @@ export function deleteCourse(id: string): boolean {
   }
 
   writeJson(COURSES_STORAGE_KEY, filtered);
+  if (existingCourse && typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('futureide:courses-updated', {
+        detail: { courseId: id, action: 'deleted' },
+      }),
+    );
+  }
   return true;
 }
 

@@ -93,6 +93,13 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
         age: formData.age,
         avatar: formData.avatar,
         role: UserRole.TEACHER,
+        teacherProfile: {
+          title: formData.title,
+          department: formData.department.trim(),
+          schoolName: formData.department.trim(),
+          bio: formData.bio.trim(),
+          specialties: formData.specialties,
+        },
       });
       const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
       onSubmit(mergedUser);

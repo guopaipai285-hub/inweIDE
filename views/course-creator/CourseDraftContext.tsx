@@ -119,6 +119,7 @@ interface CourseDraftContextValue {
   activeTopicId: string;
   activeTopic: CourseTopicSummary | null;
   topicsByType: Record<CourseType, CourseTopicSummary[]>;
+  getTopicDraft: (courseType: CourseType, topicId: string) => CourseDraft | null;
   setCourseType: (courseType: CourseType) => void;
   createTopic: (courseType: CourseType) => void;
   openTopic: (courseType: CourseType, topicId: string) => void;
@@ -127,6 +128,7 @@ interface CourseDraftContextValue {
     options?: { preferredCourseType?: CourseType; preferredTopicId?: string },
   ) => { courseType: CourseType; topicId: string };
   deleteTopic: (courseType: CourseType, topicId: string) => void;
+  revertPublishedTopic: (courseType: CourseType, topicId: string) => void;
   updatePreferences: (patch: Partial<CourseDraft['preferences']>) => void;
   updateBasicInfo: (patch: Partial<CourseDraft['basicInfo']>) => void;
   updateCoreDesign: (patch: Partial<CourseDraft['coreDesign']>) => void;
@@ -138,7 +140,7 @@ interface CourseDraftContextValue {
   saveDraft: () => void;
   addResource: (item: Omit<ResourceItem, 'id'>) => void;
   removeResource: (id: string) => void;
-  markPublished: () => void;
+  markPublished: (payload?: { projectId?: string; projectTitle?: string }) => void;
 }
 
 const STORAGE_KEY = 'futureide_course_creator_workspace_v2';
@@ -727,6 +729,30 @@ const removeTopicFromStore = (
   };
 };
 
+const revertPublishedTopicInStore = (
+  store: CourseDraftStore,
+  courseType: CourseType,
+  topicId: string,
+): CourseDraftStore => {
+  const currentDraft = store.draftsByType[courseType][topicId];
+  if (!currentDraft) return store;
+
+  const nextDraft: CourseDraft = {
+    ...currentDraft,
+    integration: {
+      ...currentDraft.integration,
+      projectId: '',
+    },
+    meta: {
+      ...currentDraft.meta,
+      status: 'draft',
+      publishedAt: '',
+    },
+  };
+
+  return upsertDraftInStore(store, { courseType, topicId }, nextDraft);
+};
+
 const hasTopicMatching = (
   store: CourseDraftStore,
   courseType: CourseType,
@@ -892,6 +918,30 @@ export function CourseDraftProvider({
     });
   };
 
+  React.useEffect(() => {
+    const handleCoursesUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ courseId?: string; action?: string }>).detail;
+      if (!detail?.courseId || detail.action !== 'deleted') return;
+
+      updateStore((prevStore) => {
+        let nextStore = prevStore;
+        (Object.keys(prevStore.draftsByType) as CourseType[]).forEach((courseType) => {
+          Object.entries(prevStore.draftsByType[courseType]).forEach(([topicId, topicDraft]) => {
+            if (topicDraft.integration.projectId === detail.courseId) {
+              nextStore = revertPublishedTopicInStore(nextStore, courseType, topicId);
+            }
+          });
+        });
+        return nextStore;
+      });
+    };
+
+    window.addEventListener('futureide:courses-updated', handleCoursesUpdated as EventListener);
+    return () => {
+      window.removeEventListener('futureide:courses-updated', handleCoursesUpdated as EventListener);
+    };
+  }, []);
+
   const activePointer = store.active!;
   const activeDraft = store.draftsByType[activePointer.courseType][activePointer.topicId]!;
   const activeTopic = store.topicsByType[activePointer.courseType].find((item) => item.id === activePointer.topicId) ?? null;
@@ -916,6 +966,7 @@ export function CourseDraftProvider({
       activeTopicId: activePointer.topicId,
       activeTopic,
       topicsByType: store.topicsByType,
+      getTopicDraft: (courseType, topicId) => store.draftsByType[courseType][topicId] ?? null,
       setCourseType: (courseType) => {
         updateStore((prevStore) => {
           const latest = getLatestTopicPointerForType(prevStore, courseType);
@@ -951,6 +1002,9 @@ export function CourseDraftProvider({
       },
       deleteTopic: (courseType, topicId) => {
         updateStore((prevStore) => removeTopicFromStore(prevStore, courseType, topicId));
+      },
+      revertPublishedTopic: (courseType, topicId) => {
+        updateStore((prevStore) => revertPublishedTopicInStore(prevStore, courseType, topicId));
       },
       updatePreferences: (patch) => {
         updateActiveDraft((prevDraft) => ({
@@ -1019,9 +1073,14 @@ export function CourseDraftProvider({
           resources: prevDraft.resources.filter((resource) => resource.id !== id),
         }));
       },
-      markPublished: () => {
+      markPublished: (payload) => {
         updateActiveDraft((prevDraft) => ({
           ...prevDraft,
+          integration: {
+            ...prevDraft.integration,
+            projectId: payload?.projectId ?? prevDraft.integration.projectId,
+            projectTitle: payload?.projectTitle ?? prevDraft.integration.projectTitle,
+          },
           meta: {
             ...prevDraft.meta,
             status: 'published',
@@ -1030,7 +1089,7 @@ export function CourseDraftProvider({
         }));
       },
     };
-  }, [activeDraft, activePointer.topicId, activeTopic, runtimeContext.bridgePatch, store.topicsByType]);
+  }, [activeDraft, activePointer.topicId, activeTopic, runtimeContext.bridgePatch, store.draftsByType, store.topicsByType]);
 
   return (
     <CourseDraftContext.Provider value={value}>

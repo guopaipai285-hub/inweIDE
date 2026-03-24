@@ -49,6 +49,7 @@ export interface User {
   teacherProfile?: {
     title: string;
     department: string;
+    schoolName?: string;
     bio: string;
     specialties: string[];
     management?: {
@@ -63,6 +64,7 @@ export interface User {
     grade: string;
     major: string;
     class: string;
+    schoolName?: string;
   };
 
   // 统计字段

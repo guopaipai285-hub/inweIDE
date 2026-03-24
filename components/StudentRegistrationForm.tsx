@@ -22,6 +22,7 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
     age: 18,
     avatar: getAvatarUrl({ gender: '男', role: UserRole.STUDENT, seed: 'student-default' }),
     grade: '2024级',
+    schoolName: '',
     major: '',
     class: ''
   });
@@ -41,6 +42,7 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
     if (!formData.name.trim()) newErrors.name = '请输入姓名';
     if (!formData.studentId.trim()) newErrors.studentId = '请输入学号';
     if (formData.age < 6 || formData.age > 22) newErrors.age = '年龄应在 6-22 岁之间';
+    if (!formData.schoolName.trim()) newErrors.schoolName = '请输入学校或机构名称';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -58,6 +60,12 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
         age: formData.age,
         avatar: formData.avatar,
         role: UserRole.STUDENT,
+        studentProfile: {
+          grade: formData.grade,
+          major: formData.major,
+          class: formData.class,
+          schoolName: formData.schoolName.trim(),
+        },
       });
       const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
       onSubmit(mergedUser);
@@ -177,6 +185,20 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
                 <option key={grade} value={grade}>{grade}</option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              学校 / 机构 <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.schoolName}
+              onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="例如：XX学校、XX机构"
+            />
+            {errors.schoolName && <p className="text-red-500 text-sm mt-1">{errors.schoolName}</p>}
           </div>
 
           {/* 班级（可选） */}

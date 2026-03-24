@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CourseConfig, WeekConfig, LessonConfig, CourseVisibility } from '../types/course';
-import { LearningProgressStore, SubmissionsStore, User } from '../types';
+import { CourseConfig, WeekConfig, LessonConfig, CourseVisibility, getCourseVisibilityLabel } from '../types/course';
+import { LearningProgressStore, SubmissionsStore, User, UserRole } from '../types';
 import { fetchCourseById, publishCourse as publishCourseToCloud, saveCourse as saveCourseToStorage } from '../api/courses';
 import { LessonEditor } from '../components/course-editor/LessonEditor';
 import { AIAssistantPanel } from '../components/course-editor/AIAssistantPanel';
@@ -202,10 +202,17 @@ export const CourseEditorView: React.FC<{
       return;
     }
 
+    if (course.status === 'published' && user.role !== UserRole.ADMIN) {
+      alert('该课程已发布，不能直接覆盖修改；如需调整，请先删除后重新发布。');
+      return;
+    }
+
     const updated = {
       ...course,
       status: 'published' as const,
-      visibility: CourseVisibility.PUBLIC,
+      visibility: course.status === 'published'
+        ? course.visibility
+        : (course.visibility === CourseVisibility.DRAFT ? CourseVisibility.SCHOOL : course.visibility),
       publishedAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -385,17 +392,23 @@ export const CourseEditorView: React.FC<{
                   <select
                     value={course.visibility}
                     onChange={(e) => setCourse({ ...course, visibility: e.target.value as CourseVisibility })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    disabled={course.status === 'published'}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100 disabled:text-slate-400"
                   >
                     <option value={CourseVisibility.DRAFT}>草稿（仅自己可见）</option>
                     <option value={CourseVisibility.PRIVATE}>私有（仅自己可见）</option>
+                    <option value={CourseVisibility.SCHOOL}>校内（仅本校师生可见）</option>
                     <option value={CourseVisibility.PUBLIC}>公开（所有人可见）</option>
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
                     {course.visibility === CourseVisibility.PUBLIC && '公开课程将对所有教师和学生可见'}
+                    {course.visibility === CourseVisibility.SCHOOL && '校内课程仅本校师生与管理员可见'}
                     {course.visibility === CourseVisibility.PRIVATE && '私有课程只有你自己可以查看'}
                     {course.visibility === CourseVisibility.DRAFT && '草稿状态的课程只有你自己可以查看'}
                   </p>
+                  {course.status === 'published' ? (
+                    <p className="text-xs text-amber-600 mt-1">公开范围发布后不可修改，如需调整请删除后重新发布。</p>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -478,11 +491,7 @@ export const CourseEditorView: React.FC<{
               作者: <span className="font-medium">{course.authorName}</span>
             </span>
             <span className="text-sm text-gray-500">
-              可见性: <span className="font-medium">
-                {course.visibility === CourseVisibility.PUBLIC && '公开'}
-                {course.visibility === CourseVisibility.PRIVATE && '私有'}
-                {course.visibility === CourseVisibility.DRAFT && '草稿'}
-              </span>
+              可见性: <span className="font-medium">{getCourseVisibilityLabel(course.visibility)}</span>
             </span>
           </div>
           <div className="flex gap-2">
