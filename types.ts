@@ -1,4 +1,4 @@
-export type ViewState = 'landing' | 'dashboard' | 'library' | 'ide' | 'project_detail' | 'solo_theory' | 'campus_course' | 'course_editor' | 'course_creator' | 'category_management' | 'system_config';
+export type ViewState = 'landing' | 'dashboard' | 'library' | 'ide' | 'project_detail' | 'solo_theory' | 'campus_course' | 'course_editor' | 'course_creator' | 'published_course' | 'category_management' | 'system_config';
 
 // 用户角色枚举
 export enum UserRole {

@@ -2,10 +2,10 @@ import React from 'react';
 import { Header } from './Header';
 import { StepIndicator } from './StepIndicator';
 import { CourseTypeCard } from './CourseTypeCard';
-import { useGoBack, useNavigate } from '../CourseCreatorView';
+import { useNavigate } from '../CourseCreatorView';
 import { CourseType, EntryDifficulty, useCourseDraft } from './CourseDraftContext';
 import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from './courseCreatorTheme';
-import { deleteCourse } from '../../api/courses';
+import { deleteCourse, getCourseById } from '../../api/courses';
 
 const modeByType: Record<CourseType, EntryDifficulty> = {
   pbl: 'normal',
@@ -30,7 +30,6 @@ const formatSavedAt = (value: string) => {
 
 export default function SelectTypePage() {
   const navigate = useNavigate();
-  const goBack = useGoBack();
   const { draft, topicsByType, activeTopicId, createTopic, openTopic, deleteTopic, getTopicDraft, revertPublishedTopic, updatePreferences } = useCourseDraft();
   const [selectedType, setSelectedType] = React.useState<CourseType>(draft.courseType);
 
@@ -80,8 +79,8 @@ export default function SelectTypePage() {
     deleteTopic(selectedType, topicId);
   };
 
-  const handleExit = () => {
-    goBack();
+  const handleGoHome = () => {
+    window.dispatchEvent(new CustomEvent('futureide:course-creator-home-request'));
   };
 
   const courseTypes = [
@@ -161,7 +160,7 @@ export default function SelectTypePage() {
 
   return (
     <div className={COURSE_CREATOR_THEME.pageClass}>
-      <Header themeColor="teal" showActions={false} />
+      <Header themeColor="teal" onBack={handleGoHome} showActions={false} />
       <main className="flex-1 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto w-full" style={{ maxWidth: `${COURSE_CREATOR_WIDTHS.wide}px` }}>
           <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_400px] xl:items-stretch">
@@ -232,6 +231,14 @@ export default function SelectTypePage() {
                   </div>
                 ) : (
                   historyTopics.map((topic) => {
+                    const linkedDraft = getTopicDraft(selectedType, topic.id);
+                    const linkedCourseId = linkedDraft?.integration.projectId?.trim() || '';
+                    const linkedCourse = linkedCourseId ? getCourseById(linkedCourseId) : null;
+                    const effectiveStatus = linkedDraft?.meta.status === 'published' && linkedCourse?.status === 'published'
+                      ? 'published'
+                      : 'draft';
+                    const effectiveTitle = linkedDraft?.basicInfo.title?.trim() || topic.title;
+                    const effectiveSavedAt = linkedDraft?.meta.lastSavedAt || topic.lastSavedAt;
                     const isActive = draft.courseType === selectedType && activeTopicId === topic.id;
                     return (
                       <div
@@ -245,28 +252,28 @@ export default function SelectTypePage() {
                         <div className="flex items-start justify-between gap-3">
                           <button
                             type="button"
-                            onClick={() => handleOpenTopic(topic.id, topic.status)}
+                            onClick={() => handleOpenTopic(topic.id, effectiveStatus)}
                             className="flex-1 min-w-0 text-left"
                           >
                             <div className="flex flex-wrap items-center gap-2">
-                              <div className="truncate text-base font-black text-steam-dark">{topic.title}</div>
+                              <div className="truncate text-base font-black text-steam-dark">{effectiveTitle}</div>
                               <span
                                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${
-                                  topic.status === 'published'
+                                  effectiveStatus === 'published'
                                     ? 'bg-steam-green/15 text-steam-dark'
                                     : 'bg-steam-blue/10 text-steam-blue'
                                 }`}
                               >
-                                {topic.status === 'published' ? '已发布' : '草稿'}
+                                {effectiveStatus === 'published' ? '已发布' : '草稿'}
                               </span>
                             </div>
-                            <div className="mt-2 text-xs font-semibold text-gray-500">最近更新：{formatSavedAt(topic.lastSavedAt)}</div>
+                            <div className="mt-2 text-xs font-semibold text-gray-500">最近更新：{formatSavedAt(effectiveSavedAt)}</div>
                           </button>
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
-                              void handleDeleteTopic(topic.id, topic.status);
+                              void handleDeleteTopic(topic.id, effectiveStatus);
                             }}
                             className={COURSE_CREATOR_THEME.ghostButton}
                           >
@@ -282,7 +289,7 @@ export default function SelectTypePage() {
           </section>
 
           <div className="mt-10 flex flex-wrap items-center gap-3">
-            <button onClick={handleExit} className={COURSE_CREATOR_THEME.secondaryButton}>
+            <button onClick={handleGoHome} className={COURSE_CREATOR_THEME.secondaryButton}>
               <span className="material-icons-round text-[18px]">arrow_back</span>
               {draft.integration.returnTo ? '返回主平台' : '退出本页'}
             </button>

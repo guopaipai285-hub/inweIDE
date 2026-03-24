@@ -63,6 +63,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const activeView = currentView === 'published_course' ? 'library' : currentView;
 
   // 使用 useMemo 缓存计算结果
   const shouldAutoCollapse = useMemo(
@@ -76,6 +77,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
       currentView === 'category_management' ||
       currentView === 'course_editor' ||
       currentView === 'course_creator' ||
+      currentView === 'published_course' ||
       currentView === 'system_config',
     [currentView]
   );
@@ -200,7 +202,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
                       return false;
                     }
                   }).map((item) => {
-                    const isActive = currentView === item.id;
+                    const isActive = activeView === item.id;
                     return (
                       <button
                         key={`mobile-${item.id}`}
@@ -395,7 +397,7 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
                 return false;
               }
             }).map((item) => {
-              const isActive = currentView === item.id;
+              const isActive = activeView === item.id;
               return (
                 <button
                   key={item.id}

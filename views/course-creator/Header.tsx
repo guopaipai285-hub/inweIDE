@@ -48,7 +48,7 @@ export function Header({ themeColor = 'teal', onBack, showActions = true }: Head
 
         {showActions ? (
           <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-2 rounded-full border-2 border-steam-dark bg-white px-4 py-2 text-xs font-black text-steam-dark shadow-cartoon-sm">
+            <div className="hidden lg:flex items-center gap-2 px-1 py-1 text-xs font-black text-steam-dark">
               <span className="material-icons-round text-[16px] text-steam-blue">account_tree</span>
               教研课程开发流程
             </div>

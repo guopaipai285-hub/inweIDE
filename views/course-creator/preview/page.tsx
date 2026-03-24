@@ -702,6 +702,10 @@ export default function PreviewPage({
   setSubmissionsStore?: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
 }) {
   const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
+  const handleGoHome = () => {
+    window.dispatchEvent(new CustomEvent('futureide:course-creator-home-request'));
+  };
+
   const {
     draft,
     activeTopicId,
@@ -755,6 +759,8 @@ export default function PreviewPage({
   const canAdminOverridePublishedCourse = currentUser?.role === UserRole.ADMIN;
   const isPublishedCourseImmutable = isVisibilityLocked && !canAdminOverridePublishedCourse;
   const [publishVisibility, setPublishVisibility] = React.useState<CourseVisibility>(CourseVisibility.SCHOOL);
+  const [showVisibilityMenu, setShowVisibilityMenu] = React.useState(false);
+  const visibilityMenuRef = React.useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = React.useState<ChatMessage[]>([
     {
@@ -864,6 +870,21 @@ export default function PreviewPage({
 
     setPublishVisibility(CourseVisibility.SCHOOL);
   }, [existingPublishedCourse, isVisibilityLocked]);
+
+  React.useEffect(() => {
+    if (!showVisibilityMenu) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!visibilityMenuRef.current?.contains(event.target as Node)) {
+        setShowVisibilityMenu(false);
+      }
+    };
+
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [showVisibilityMenu]);
 
   React.useEffect(() => {
     if (!isPublishedView) return;
@@ -1513,10 +1534,7 @@ export default function PreviewPage({
       setPublishHint('该课程已发布，不能直接覆盖修改；如需调整，请先删除后重新发布。');
       return;
     }
-    const nextVisibility =
-      existingCourse?.status === 'published'
-        ? existingCourse.visibility
-        : publishVisibility;
+    const nextVisibility = publishVisibility;
     const baseCourse = convertDraftToCourseConfig(
       {
         ...draft,
@@ -1601,7 +1619,7 @@ export default function PreviewPage({
       className={`${COURSE_CREATOR_THEME.pageClass} ${visualTheme.pageBgClass} ${rootThemeClass}`}
       onClickCapture={handleExternalLinkCapture}
     >
-      {isPublishedView ? null : <Header themeColor="teal" />}
+      {isPublishedView ? null : <Header themeColor="teal" onBack={handleGoHome} />}
 
       <main className={`flex-1 px-4 md:px-8 mx-auto w-full ${isPublishedView ? 'py-6 max-w-[1320px]' : 'py-8 max-w-[1500px]'}`}>
         {isPublishedView ? null : <StepIndicator currentStep={4} />}
@@ -2427,27 +2445,55 @@ export default function PreviewPage({
             {isPublishedView ? null : (
             <div className="mt-6 pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
               {publishHint ? (
-                <span className={`text-xs font-semibold ${publishHint.startsWith('发布未成功') ? 'text-rose-600' : 'text-emerald-700'}`}>{publishHint}</span>
+                <span className={`max-w-[360px] text-xs font-semibold leading-6 ${publishHint.startsWith('发布未成功') ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  {publishHint.startsWith('已发布到云端') || publishHint.startsWith('已更新发布到云端')
+                    ? publishHint.replace('已发布到云端：', '').replace('已更新发布到云端：', '')
+                    : publishHint}
+                </span>
               ) : null}
-              <div className="min-w-[220px]">
-                <label className="mb-1 block text-[11px] font-semibold tracking-[0.12em] text-slate-500">公开范围</label>
-                <select
-                  value={publishVisibility}
-                  onChange={(event) => setPublishVisibility(event.target.value as CourseVisibility)}
+              <div className="relative" ref={visibilityMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPublishedCourseImmutable || isPublishing) return;
+                    setShowVisibilityMenu((value) => !value);
+                  }}
                   disabled={isPublishedCourseImmutable || isPublishing}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                  className="flex h-10 min-w-[132px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-primary/30 hover:text-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                 >
-                  <option value={CourseVisibility.PUBLIC}>完全公开</option>
-                  <option value={CourseVisibility.SCHOOL}>仅本校师生可见</option>
-                  <option value={CourseVisibility.PRIVATE}>仅发布者个人可见</option>
-                </select>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {isPublishedCourseImmutable
-                    ? '该课程已发布，不可直接修改；如需调整请删除后重新发布。'
-                    : isVisibilityLocked
-                      ? '管理员可维护已发布课程，公开范围保持锁定。'
-                      : '首次发布时确定公开范围，之后会自动锁定。'}
-                </p>
+                  <span>公开范围</span>
+                  <span className="material-symbols-outlined text-lg text-slate-400">
+                    {showVisibilityMenu ? 'expand_less' : 'expand_more'}
+                  </span>
+                </button>
+                {showVisibilityMenu ? (
+                  <div className="absolute bottom-[calc(100%+8px)] right-0 z-20 w-[196px] rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                    {[
+                      { value: CourseVisibility.PUBLIC, label: '完全公开' },
+                      { value: CourseVisibility.SCHOOL, label: '仅本校师生可见' },
+                      { value: CourseVisibility.PRIVATE, label: '仅发布者个人可见' },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => {
+                          setPublishVisibility(option.value);
+                          setShowVisibilityMenu(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12px] font-semibold transition-colors ${
+                          publishVisibility === option.value
+                            ? 'bg-primary/10 text-primary'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="truncate">{option.label}</span>
+                        {publishVisibility === option.value ? (
+                          <span className="material-symbols-outlined text-base">check</span>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -2461,7 +2507,7 @@ export default function PreviewPage({
                       : 'bg-primary-teal text-white hover:bg-primary-teal/90'
                 } ${isPublishing ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                {isPublishedCourseImmutable ? '已发布不可修改' : isPublishing ? '正在发布...' : '发布课程'}
+                {isPublishedCourseImmutable ? '已发布' : isPublishing ? '正在发布...' : '发布课程'}
               </button>
             </div>
             )}

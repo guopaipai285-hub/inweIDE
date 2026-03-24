@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { CourseConfig } from '../../types/course';
+import { getCourseById } from '../../api/courses';
 
 export type CourseType = 'pbl' | 'standard' | 'activity' | 'club';
 export type NonPblCourseType = Exclude<CourseType, 'pbl'>;
@@ -118,6 +119,7 @@ interface CourseDraftContextValue {
   draft: CourseDraft;
   activeTopicId: string;
   activeTopic: CourseTopicSummary | null;
+  hasUnsavedChanges: boolean;
   topicsByType: Record<CourseType, CourseTopicSummary[]>;
   getTopicDraft: (courseType: CourseType, topicId: string) => CourseDraft | null;
   setCourseType: (courseType: CourseType) => void;
@@ -256,6 +258,38 @@ const ensureEcoReferenceResource = (resources: ResourceItem[]): ResourceItem[] =
   ];
 };
 
+const normalizePublishedReferenceStatus = (draft: CourseDraft): CourseDraft => {
+  if (draft.meta.status !== 'published') return draft;
+
+  const linkedCourseId = draft.integration.projectId?.trim();
+  if (!linkedCourseId) {
+    return {
+      ...draft,
+      meta: {
+        ...draft.meta,
+        status: 'draft',
+        publishedAt: '',
+      },
+    };
+  }
+
+  const linkedCourse = getCourseById(linkedCourseId);
+  if (linkedCourse?.status === 'published') return draft;
+
+  return {
+    ...draft,
+    integration: {
+      ...draft.integration,
+      projectId: '',
+    },
+    meta: {
+      ...draft.meta,
+      status: 'draft',
+      publishedAt: '',
+    },
+  };
+};
+
 const mergeDraft = (draft: Partial<CourseDraft> | null): CourseDraft => {
   const courseType = isCourseType(draft?.courseType) ? draft.courseType : emptyDraft.courseType;
   return {
@@ -279,7 +313,7 @@ const mergeDraft = (draft: Partial<CourseDraft> | null): CourseDraft => {
 
 const normalizeDraftForType = (courseType: CourseType, draft: Partial<CourseDraft> | CourseDraft | null): CourseDraft => {
   const merged = mergeDraft(draft);
-  return {
+  const normalized = {
     ...merged,
     courseType,
     preferences: {
@@ -287,6 +321,7 @@ const normalizeDraftForType = (courseType: CourseType, draft: Partial<CourseDraf
       entryDifficulty: normalizeEntryDifficulty(courseType, merged.preferences.entryDifficulty),
     },
   };
+  return normalizePublishedReferenceStatus(normalized);
 };
 
 const mapCourseDifficultyToEntry = (difficulty: CourseConfig['difficulty']): EntryDifficulty => {
@@ -689,6 +724,39 @@ const activateExistingTopic = (
   return setActiveDraft(store, pointer, patched);
 };
 
+const findTopicPointerForPublishedCourse = (
+  store: CourseDraftStore,
+  course: CourseConfig,
+  preferredCourseType?: CourseType,
+  preferredTopicId?: string,
+): CourseDraftPointer | null => {
+  if (preferredCourseType && preferredTopicId && store.draftsByType[preferredCourseType][preferredTopicId]) {
+    return { courseType: preferredCourseType, topicId: preferredTopicId };
+  }
+
+  const candidateTypes = preferredCourseType ? [preferredCourseType] : COURSE_TYPES;
+
+  for (const courseType of candidateTypes) {
+    for (const [topicId, draft] of Object.entries(store.draftsByType[courseType])) {
+      if (draft.integration.projectId && draft.integration.projectId === course.id) {
+        return { courseType, topicId };
+      }
+    }
+  }
+
+  for (const courseType of candidateTypes) {
+    for (const [topicId, draft] of Object.entries(store.draftsByType[courseType])) {
+      const sameTitle = draft.basicInfo.title.trim() && draft.basicInfo.title.trim() === course.title.trim();
+      const sameAuthor = (draft.integration.userName || '').trim() === (course.authorName || course.author || '').trim();
+      if (sameTitle && sameAuthor) {
+        return { courseType, topicId };
+      }
+    }
+  }
+
+  return null;
+};
+
 const createDraftForNewTopic = (courseType: CourseType, runtime: RuntimeContext): CourseDraft => {
   let draft = normalizeDraftForType(courseType, { courseType });
   draft = withBridgePatch(draft, runtime.bridgePatch);
@@ -909,6 +977,7 @@ export function CourseDraftProvider({
     bridgePatch
   }), [preset, bridgePatch]);
   const [store, setStore] = useState<CourseDraftStore>(() => getInitialStore(runtimeContext));
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const updateStore = (updater: (prev: CourseDraftStore) => CourseDraftStore) => {
     setStore((prev) => {
@@ -942,6 +1011,14 @@ export function CourseDraftProvider({
     };
   }, []);
 
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('futureide:course-creator-dirty-changed', {
+        detail: { dirty: hasUnsavedChanges },
+      }),
+    );
+  }, [hasUnsavedChanges]);
+
   const activePointer = store.active!;
   const activeDraft = store.draftsByType[activePointer.courseType][activePointer.topicId]!;
   const activeTopic = store.topicsByType[activePointer.courseType].find((item) => item.id === activePointer.topicId) ?? null;
@@ -959,12 +1036,14 @@ export function CourseDraftProvider({
         );
         return setActiveDraft(prevStore, pointer, nextDraft);
       });
+      setHasUnsavedChanges(true);
     };
 
     return {
       draft: activeDraft,
       activeTopicId: activePointer.topicId,
       activeTopic,
+      hasUnsavedChanges,
       topicsByType: store.topicsByType,
       getTopicDraft: (courseType, topicId) => store.draftsByType[courseType][topicId] ?? null,
       setCourseType: (courseType) => {
@@ -973,9 +1052,11 @@ export function CourseDraftProvider({
           if (latest) return activateExistingTopic(prevStore, latest, runtimeContext);
           return createTopicAndActivate(prevStore, courseType, runtimeContext);
         });
+        setHasUnsavedChanges(false);
       },
       createTopic: (courseType) => {
         updateStore((prevStore) => createTopicAndActivate(prevStore, courseType, runtimeContext));
+        setHasUnsavedChanges(false);
       },
       openTopic: (courseType, topicId) => {
         updateStore((prevStore) => {
@@ -986,25 +1067,43 @@ export function CourseDraftProvider({
           if (latest) return activateExistingTopic(prevStore, latest, runtimeContext);
           return createTopicAndActivate(prevStore, courseType, runtimeContext);
         });
+        setHasUnsavedChanges(false);
       },
       restorePublishedCourse: (course, options) => {
         const courseType = options?.preferredCourseType ?? inferCourseTypeFromCourse(course);
-        const topicId = options?.preferredTopicId || course.sourceTopicId || createTopicId();
+        let resolvedPointer: CourseDraftPointer | null = null;
 
         updateStore((prevStore) => {
+          const matchedPointer = findTopicPointerForPublishedCourse(
+            prevStore,
+            course,
+            courseType,
+            options?.preferredTopicId || course.sourceTopicId,
+          );
+          const topicId = matchedPointer?.topicId || options?.preferredTopicId || course.sourceTopicId || createTopicId();
+          resolvedPointer = {
+            courseType: matchedPointer?.courseType || courseType,
+            topicId,
+          };
           const nextDraft = buildDraftFromPublishedCourse(course, runtimeContext, {
             preferredCourseType: courseType,
           });
-          return setActiveDraft(prevStore, { courseType, topicId }, nextDraft);
+          return setActiveDraft(prevStore, resolvedPointer, nextDraft);
         });
+        setHasUnsavedChanges(false);
 
-        return { courseType, topicId };
+        return resolvedPointer ?? {
+          courseType,
+          topicId: options?.preferredTopicId || course.sourceTopicId || createTopicId(),
+        };
       },
       deleteTopic: (courseType, topicId) => {
         updateStore((prevStore) => removeTopicFromStore(prevStore, courseType, topicId));
+        setHasUnsavedChanges(false);
       },
       revertPublishedTopic: (courseType, topicId) => {
         updateStore((prevStore) => revertPublishedTopicInStore(prevStore, courseType, topicId));
+        setHasUnsavedChanges(false);
       },
       updatePreferences: (patch) => {
         updateActiveDraft((prevDraft) => ({
@@ -1051,6 +1150,7 @@ export function CourseDraftProvider({
       },
       saveDraft: () => {
         updateActiveDraft((prevDraft) => ({ ...prevDraft }));
+        setHasUnsavedChanges(false);
       },
       updateCoreDesign: (patch) => {
         updateActiveDraft((prevDraft) => ({
@@ -1087,9 +1187,10 @@ export function CourseDraftProvider({
             publishedAt: new Date().toISOString(),
           },
         }));
+        setHasUnsavedChanges(false);
       },
     };
-  }, [activeDraft, activePointer.topicId, activeTopic, runtimeContext.bridgePatch, store.draftsByType, store.topicsByType]);
+  }, [activeDraft, activePointer.topicId, activeTopic, hasUnsavedChanges, runtimeContext.bridgePatch, store.draftsByType, store.topicsByType]);
 
   return (
     <CourseDraftContext.Provider value={value}>

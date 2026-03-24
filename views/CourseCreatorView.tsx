@@ -125,7 +125,7 @@ const CourseCreatorContent: React.FC<{
   launchState?: CourseCreatorLaunchState | null;
   onLaunchHandled?: () => void;
 }> = ({ currentPath, navigate, onBack, previewMode, setPreviewMode, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
-  const { openTopic, restorePublishedCourse } = useCourseDraft();
+  const { openTopic, restorePublishedCourse, saveDraft, hasUnsavedChanges } = useCourseDraft();
   // 动态导入页面组件
   const [TypeSelectorPage, setTypeSelectorPage] = useState<any>(null);
   const [BasicInfoPage, setBasicInfoPage] = useState<any>(null);
@@ -171,6 +171,39 @@ const CourseCreatorContent: React.FC<{
     setAppliedLaunchKey(nextLaunchKey);
     onLaunchHandled?.();
   }, [appliedLaunchKey, launchState, navigate, onLaunchHandled, openTopic, restorePublishedCourse]);
+
+  React.useEffect(() => {
+    const handleSaveRequest = () => {
+      saveDraft();
+    };
+
+    window.addEventListener('futureide:course-creator-save-draft', handleSaveRequest as EventListener);
+    return () => {
+      window.removeEventListener('futureide:course-creator-save-draft', handleSaveRequest as EventListener);
+    };
+  }, [saveDraft]);
+
+  React.useEffect(() => {
+    const handleHomeRequest = () => {
+      if (currentPath === '/course-dev') {
+        setPreviewMode('author');
+        return;
+      }
+
+      if (hasUnsavedChanges) {
+        const confirmed = window.confirm('是否保存当前教研内容并返回课程类型首页？点击“确定”保存并返回，点击“取消”继续编辑。');
+        if (!confirmed) return;
+        saveDraft();
+      }
+
+      navigate('/course-dev', 'author');
+    };
+
+    window.addEventListener('futureide:course-creator-home-request', handleHomeRequest as EventListener);
+    return () => {
+      window.removeEventListener('futureide:course-creator-home-request', handleHomeRequest as EventListener);
+    };
+  }, [currentPath, hasUnsavedChanges, navigate, saveDraft, setPreviewMode]);
 
   // 根据路径渲染对应的页面
   if (currentPath === '/course-dev' && TypeSelectorPage) {

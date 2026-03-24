@@ -1,4 +1,5 @@
 import { CourseConfig, CourseVisibility } from '../types/course';
+import { User } from '../types';
 import { readJson, writeJson } from '../storage';
 import {
   createCourse as createCourseOnServer,
@@ -12,6 +13,7 @@ import { normalizeCourseVisibility } from '../types/course';
 import { getUserSchoolScope } from '../utils/userScope';
 
 const COURSES_STORAGE_KEY = 'futureide_courses_v1';
+const COURSE_CREATOR_WORKSPACE_KEY = 'futureide_course_creator_workspace_v2';
 
 function normalizeCourseStatus(value: unknown): CourseConfig['status'] {
   const normalized = String(value ?? '').trim().toLowerCase();
@@ -85,6 +87,107 @@ function normalizeCourse(raw: any): CourseConfig | null {
 
 function persistMergedCourses(courses: CourseConfig[]) {
   writeJson(COURSES_STORAGE_KEY, courses);
+}
+
+function getCurrentUser() {
+  return readJson<User | null>('futureide_user_v2', null) ?? readJson<User | null>('futureide_user_v1', null);
+}
+
+function isCourseOwner(user: User | null | undefined, course: CourseConfig): boolean {
+  if (!user) return false;
+  if (course.authorId && course.authorId === user.id) return true;
+  const normalizedUserName = user.name?.trim();
+  const normalizedAuthorName = (course.authorName || course.author || '').trim();
+  return Boolean(normalizedUserName && normalizedAuthorName && normalizedUserName === normalizedAuthorName);
+}
+
+function removeLocalCourse(id: string): boolean {
+  const courses = getAllCourses();
+  const filtered = courses.filter((course) => course.id !== id);
+
+  if (filtered.length === courses.length) {
+    return false;
+  }
+
+  writeJson(COURSES_STORAGE_KEY, filtered);
+  revertPublishedDraftsInWorkspace(id);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('futureide:courses-updated', {
+        detail: { courseId: id, action: 'deleted' },
+      }),
+    );
+  }
+  return true;
+}
+
+function buildLocalPublishedCourse(course: CourseConfig): CourseConfig {
+  return {
+    ...course,
+    status: 'published',
+    visibility: normalizeCourseVisibility(course.visibility),
+    schoolScope: course.schoolScope,
+    publishedAt: course.publishedAt ?? Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+function revertPublishedDraftsInWorkspace(courseId: string) {
+  if (typeof localStorage === 'undefined') return;
+
+  const raw = localStorage.getItem(COURSE_CREATOR_WORKSPACE_KEY);
+  if (!raw) return;
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      version?: number;
+      topicsByType?: Record<string, Array<{ id: string; status?: string }>>;
+      draftsByType?: Record<string, Record<string, {
+        integration?: { projectId?: string };
+        meta?: { status?: string; publishedAt?: string };
+      }>>;
+    };
+
+    if (parsed.version !== 2 || !parsed.topicsByType || !parsed.draftsByType) return;
+
+    let changed = false;
+
+    Object.keys(parsed.draftsByType).forEach((courseType) => {
+      const draftMap = parsed.draftsByType?.[courseType];
+      const topicList = parsed.topicsByType?.[courseType];
+      if (!draftMap || !topicList) return;
+
+      Object.entries(draftMap).forEach(([topicId, draft]) => {
+        if (draft?.integration?.projectId !== courseId) return;
+
+        draftMap[topicId] = {
+          ...draft,
+          integration: {
+            ...draft.integration,
+            projectId: '',
+          },
+          meta: {
+            ...draft.meta,
+            status: 'draft',
+            publishedAt: '',
+          },
+        };
+
+        parsed.topicsByType![courseType] = topicList.map((topic) =>
+          topic.id === topicId
+            ? { ...topic, status: 'draft' }
+            : topic,
+        );
+        changed = true;
+      });
+    });
+
+    if (changed) {
+      localStorage.setItem(COURSE_CREATOR_WORKSPACE_KEY, JSON.stringify(parsed));
+    }
+  } catch {
+    // Ignore malformed local workspace cache.
+  }
 }
 
 function toServerCoursePayload(course: CourseConfig) {
@@ -257,6 +360,18 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
     saveCourse(savedCourse);
     return savedCourse;
   } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (
+      /请求失败|Failed to fetch|NetworkError|404|找不到|Couldn't connect/i.test(message) || !message
+    ) {
+      const localPublishedCourse = buildLocalPublishedCourse({
+        ...courseWithScope,
+        id: serverCourseId,
+        publishedAt: courseWithScope.publishedAt ?? Date.now(),
+      });
+      saveCourse(localPublishedCourse);
+      return localPublishedCourse;
+    }
     throw error instanceof Error ? error : new Error('发布课程失败');
   }
 }
@@ -274,25 +389,17 @@ export async function deleteCourse(id: string): Promise<boolean> {
     if (/无权|权限|403/.test(message)) {
       throw error instanceof Error ? error : new Error('无权删除此课程');
     }
+    if (
+      existingCourse &&
+      isCourseOwner(getCurrentUser(), existingCourse) &&
+      (/请求失败|Failed to fetch|NetworkError|课程不存在|404|找不到|Couldn't connect/i.test(message) || !message)
+    ) {
+      return removeLocalCourse(id);
+    }
     throw error instanceof Error ? error : new Error('删除课程失败');
   }
 
-  const courses = getAllCourses();
-  const filtered = courses.filter(c => c.id !== id);
-
-  if (filtered.length === courses.length) {
-    return false; // 课程不存在
-  }
-
-  writeJson(COURSES_STORAGE_KEY, filtered);
-  if (existingCourse && typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent('futureide:courses-updated', {
-        detail: { courseId: id, action: 'deleted' },
-      }),
-    );
-  }
-  return true;
+  return removeLocalCourse(id);
 }
 
 /**

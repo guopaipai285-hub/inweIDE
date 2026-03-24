@@ -14,6 +14,7 @@ const CampusCourseView = lazy(() => import('./views/CampusCourseView').then(m =>
 const CourseEditorView = lazy(() => import('./views/CourseEditorView').then(m => ({ default: m.CourseEditorView })));
 const CategoryManagementView = lazy(() => import('./views/CategoryManagementView').then(m => ({ default: m.CategoryManagementView })));
 const CourseCreatorView = lazy(() => import('./views/CourseCreatorView').then(m => ({ default: m.CourseCreatorView })));
+const PublishedCourseView = lazy(() => import('./views/PublishedCourseView').then(m => ({ default: m.PublishedCourseView })));
 const SystemConfigView = lazy(() => import('./views/SystemConfigView'));
 
 import { IDEProgressStore, LearningProgressStore, SubmissionsStore, User, ViewState, WeekNumber } from './types';
@@ -53,9 +54,21 @@ const App: React.FC = () => {
   const [courseEditorMode, setCourseEditorMode] = useState<CourseEditorMode>('study');
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [courseCreatorLaunch, setCourseCreatorLaunch] = useState<CourseCreatorLaunchState | null>(null);
+  const [courseCreatorHasUnsavedChanges, setCourseCreatorHasUnsavedChanges] = useState(false);
 
   // 包装 setView：切换视图时推送浏览器历史记录
   const setView = (newView: ViewState) => {
+    if (view === 'course_creator' && newView === 'course_creator') {
+      window.dispatchEvent(new CustomEvent('futureide:course-creator-home-request'));
+      return;
+    }
+
+    if (view === 'course_creator' && newView !== 'course_creator' && courseCreatorHasUnsavedChanges) {
+      const confirmed = window.confirm('是否保存当前教研内容并返回？点击“确定”保存并离开，点击“取消”继续编辑。');
+      if (!confirmed) return;
+      window.dispatchEvent(new CustomEvent('futureide:course-creator-save-draft'));
+    }
+
     setViewRaw(newView);
     window.history.pushState({ view: newView }, '', `#${newView}`);
   };
@@ -73,6 +86,16 @@ const App: React.FC = () => {
     window.history.replaceState({ view: 'landing' }, '', `#landing`);
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const handleDirtyChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ dirty?: boolean }>).detail;
+      setCourseCreatorHasUnsavedChanges(Boolean(detail?.dirty));
+    };
+
+    window.addEventListener('futureide:course-creator-dirty-changed', handleDirtyChanged as EventListener);
+    return () => window.removeEventListener('futureide:course-creator-dirty-changed', handleDirtyChanged as EventListener);
   }, []);
 
   // 使用动态存储键，优先使用 v2
@@ -291,7 +314,7 @@ const App: React.FC = () => {
       initialCourse: course,
       previewMode: 'published',
     });
-    setView('course_creator');
+    setView('published_course');
   };
 
   const handleEditCourse = (course: CourseConfig) => {
@@ -375,7 +398,7 @@ const App: React.FC = () => {
 
       <main
         className={`flex-1 h-full relative ${
-          view === 'course_creator'
+          view === 'course_creator' || view === 'published_course'
             ? 'overflow-y-auto overflow-x-hidden'
             : 'overflow-hidden'
         }`}
@@ -430,6 +453,18 @@ const App: React.FC = () => {
               onBack={() => setView('library')}
               userId={user.id}
               userName={user.name}
+              user={user}
+              progressStore={progressStore}
+              setProgressStore={setProgressStore}
+              submissionsStore={submissionsStore}
+              setSubmissionsStore={setSubmissionsStore}
+              launchState={courseCreatorLaunch}
+              onLaunchHandled={() => setCourseCreatorLaunch(null)}
+            />
+          )}
+          {view === 'published_course' && user && (
+            <PublishedCourseView
+              onBack={() => setView('library')}
               user={user}
               progressStore={progressStore}
               setProgressStore={setProgressStore}
