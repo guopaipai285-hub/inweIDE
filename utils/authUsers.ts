@@ -1,5 +1,6 @@
 import { readJson, writeJson } from '../storage';
 import { User, UserRole } from '../types';
+import { markManagedStudentAccountActivated } from './classAccountRegistry';
 import { createUserPermissions, generateUserId } from './userFactory';
 
 const REGISTERED_USERS_KEY = 'futureide_registered_users_v1';
@@ -67,6 +68,9 @@ export function saveRegisteredUser(user: User): User {
   };
   users[user.studentId] = normalizedUser;
   writeJson(REGISTERED_USERS_KEY, users);
+  if (normalizedUser.role === UserRole.STUDENT) {
+    markManagedStudentAccountActivated(normalizedUser.name, normalizedUser.studentId);
+  }
   return normalizedUser;
 }
 

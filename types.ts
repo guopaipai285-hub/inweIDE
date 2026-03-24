@@ -131,6 +131,19 @@ export interface TeacherManagedClass {
   capacity: number;
   accountPrefix: string;
   schedule: string;
+  createdAt?: number;
+  schoolName?: string;
+  studentAccounts?: TeacherManagedStudentAccount[];
+}
+
+export interface TeacherManagedStudentAccount {
+  id: string;
+  name: string;
+  studentId: string;
+  serialNumber: number;
+  status: 'pending' | 'activated';
+  createdAt: number;
+  activatedAt?: number;
 }
 
 export interface TeacherAccountRequest {
@@ -169,6 +182,7 @@ export interface TeacherDashboardClass extends TeacherManagedClass {
   activeStudents: number;
   alerts: number;
   pendingAccounts: number;
+  activatedCount?: number;
 }
 
 export interface TeacherDashboardSummary {

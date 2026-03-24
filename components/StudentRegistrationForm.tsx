@@ -4,6 +4,7 @@ import { createStudentUser } from '../utils/userFactory';
 import { User, UserRole } from '../types';
 import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
 import { normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
+import { findManagedStudentAccount, generateFreeStudentId } from '../utils/classAccountRegistry';
 
 interface StudentRegistrationFormProps {
   onSubmit: (user: User) => void;
@@ -29,42 +30,62 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
+  const [submitHint, setSubmitHint] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [offlineCandidate, setOfflineCandidate] = useState<User | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setSubmitHint('');
     setOfflineCandidate(null);
 
     // 验证
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = '请输入姓名';
-    if (!formData.studentId.trim()) newErrors.studentId = '请输入学号';
     if (formData.age < 6 || formData.age > 22) newErrors.age = '年龄应在 6-22 岁之间';
-    if (!formData.schoolName.trim()) newErrors.schoolName = '请输入学校或机构名称';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
-    const localUser = createStudentUser(formData);
+    const trimmedName = formData.name.trim();
+    const trimmedStudentId = formData.studentId.trim();
+    const managedMatch = trimmedStudentId ? findManagedStudentAccount(trimmedName, trimmedStudentId) : null;
+    const resolvedStudentId = managedMatch ? managedMatch.account.studentId : generateFreeStudentId();
+    const resolvedSchoolName = managedMatch?.classItem.schoolName?.trim() || formData.schoolName.trim();
+    const resolvedGrade = managedMatch?.classItem.grade?.trim() || formData.grade;
+    const resolvedClassName = managedMatch?.classItem.name?.trim() || formData.class.trim();
+
+    if (trimmedStudentId && !managedMatch) {
+      setSubmitHint('未匹配到班级账号，本次将按自由注册生成系统登录ID，并且不会进入班级管理。');
+    }
+
+    const localUser = createStudentUser({
+      ...formData,
+      name: trimmedName,
+      studentId: managedMatch ? resolvedStudentId : resolvedStudentId,
+      schoolName: resolvedSchoolName,
+      grade: resolvedGrade,
+      class: resolvedClassName,
+      major: formData.major.trim(),
+    });
     setIsSubmitting(true);
 
     try {
       const result = await registerUser({
-        name: formData.name,
-        studentId: formData.studentId,
+        name: trimmedName,
+        studentId: resolvedStudentId,
         gender: formData.gender,
         age: formData.age,
         avatar: formData.avatar,
         role: UserRole.STUDENT,
         studentProfile: {
-          grade: formData.grade,
-          major: formData.major,
-          class: formData.class,
-          schoolName: formData.schoolName.trim(),
+          grade: resolvedGrade,
+          major: formData.major.trim(),
+          class: resolvedClassName,
+          schoolName: resolvedSchoolName,
         },
       });
       const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
@@ -119,16 +140,17 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
           {/* 学号 */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              学号 <span className="text-red-500">*</span>
+              登录ID
             </label>
             <input
               type="text"
               value={formData.studentId}
               onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="请输入学号"
+              placeholder="老师发放的登录ID；自由注册可留空"
             />
             {errors.studentId && <p className="text-red-500 text-sm mt-1">{errors.studentId}</p>}
+            <p className="mt-1 text-xs text-slate-500">如果填写了老师发放的“姓名 + 登录ID”，系统会自动匹配到对应班级。</p>
           </div>
 
           {/* 性别和年龄 */}
@@ -189,14 +211,14 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              学校 / 机构 <span className="text-red-500">*</span>
+              学校 / 机构
             </label>
             <input
               type="text"
               value={formData.schoolName}
               onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="例如：XX学校、XX机构"
+              placeholder="自由注册可填写；班级匹配成功会自动补全"
             />
             {errors.schoolName && <p className="text-red-500 text-sm mt-1">{errors.schoolName}</p>}
           </div>
@@ -242,6 +264,12 @@ export default function StudentRegistrationForm({ onSubmit, onBack }: StudentReg
           {submitError && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
               {submitError}
+            </div>
+          )}
+
+          {submitHint && !submitError && (
+            <div className="rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-800">
+              {submitHint}
             </div>
           )}
 

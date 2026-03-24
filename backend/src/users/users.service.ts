@@ -64,14 +64,27 @@ export class UsersService {
   }
 
   private normalizeManagedClass(raw: any, index: number) {
+    const accountPrefix = String(raw?.accountPrefix || `AIKE${index + 1}`).replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const gradeDigits = String(raw?.grade || '').match(/\d+/g)?.join('') || '';
     return {
       id: String(raw?.id || `class-${index + 1}`),
       name: String(raw?.name || '').trim(),
-      grade: String(raw?.grade || '未设置'),
+      grade: gradeDigits ? String(Number(gradeDigits)).padStart(2, '0') : '00',
       focus: String(raw?.focus || '未设置课程'),
       capacity: Math.max(0, Number(raw?.capacity || 0)),
-      accountPrefix: String(raw?.accountPrefix || `AIKE-${index + 1}`).trim(),
+      accountPrefix,
       schedule: String(raw?.schedule || '待安排'),
+      createdAt: Number(raw?.createdAt || Date.now()),
+      schoolName: String(raw?.schoolName || '').trim(),
+      studentAccounts: this.asArray(raw?.studentAccounts).map((student: any, studentIndex: number) => ({
+        id: String(student?.id || `student-account-${index + 1}-${studentIndex + 1}`),
+        name: String(student?.name || '').trim(),
+        studentId: String(student?.studentId || '').trim(),
+        serialNumber: Math.max(1, Number(student?.serialNumber || studentIndex + 1)),
+        status: student?.status === 'activated' ? 'activated' : 'pending',
+        createdAt: Number(student?.createdAt || Date.now()),
+        activatedAt: student?.activatedAt ? Number(student.activatedAt) : undefined,
+      })).filter((student: any) => student.name && student.studentId),
     };
   }
 
@@ -302,10 +315,13 @@ export class UsersService {
 
     const classes = Array.from(classMap.values()).map((classItem) => {
       const classStudents = students.filter((student: any) => student.className === classItem.name);
-      const studentCount = classStudents.length;
-      const avgLessonProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.lessonProgress, 0) / Math.max(1, studentCount));
-      const avgIdeProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.ideProgress, 0) / Math.max(1, studentCount));
-      const avgOverallProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.overallProgress, 0) / Math.max(1, studentCount));
+      const roster = this.asArray(classItem.studentAccounts);
+      const activatedCount = roster.filter((student: any) => student.status === 'activated').length;
+      const studentCount = Math.max(classStudents.length, roster.length);
+      const activeCount = Math.max(1, classStudents.length);
+      const avgLessonProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.lessonProgress, 0) / activeCount);
+      const avgIdeProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.ideProgress, 0) / activeCount);
+      const avgOverallProgress = this.clampPercent(classStudents.reduce((sum: number, student: any) => sum + student.overallProgress, 0) / activeCount);
       const activeStudents = classStudents.filter((student: any) => student.isActiveToday).length;
       const alerts = classStudents.filter((student: any) => student.status !== '稳定推进').length;
 
@@ -317,7 +333,8 @@ export class UsersService {
         avgOverallProgress,
         activeStudents,
         alerts,
-        pendingAccounts: Math.max(0, Number(classItem.capacity || 0) - studentCount),
+        pendingAccounts: Math.max(0, Number(classItem.capacity || 0) - roster.length),
+        activatedCount,
       };
     });
 
