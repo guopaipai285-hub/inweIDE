@@ -214,7 +214,7 @@ const emptyDraft: CourseDraft = {
 };
 
 const ECO_ACTIVITY_DOC_URL = '/activity-assets/生态文明实践系列赛方案整合.docx';
-const ECO_REFERENCE_TITLE = '蓝脉绿网：数字双长生态文明实践系列赛';
+const ECO_REFERENCE_TITLE = '国家水网 世纪画卷：数字河长科创实践系列赛';
 
 const CourseDraftContext = createContext<CourseDraftContextValue | null>(null);
 
@@ -253,7 +253,7 @@ const ensureEcoReferenceResource = (resources: ResourceItem[]): ResourceItem[] =
       type: '文档',
       stage: '课前',
       url: ECO_ACTIVITY_DOC_URL,
-      notes: '自动载入：塘桥街道“蓝脉绿网”生态文明实践方案。',
+      notes: '塘桥街道活动资料',
     },
   ];
 };
@@ -548,31 +548,37 @@ const createEcoActivityReferenceDraft = (runtime: RuntimeContext): CourseDraft =
     basicInfo: {
       title: ECO_REFERENCE_TITLE,
       subject: '综合实践',
-      grade: '小学高段',
-      classHours: '3课时',
-      summary: '基于“蓝脉绿网”方案，围绕河长制与林长制双轨协同，开展巡检、显微探究与AI创想实践。',
+      grade: '小学1-3年级',
+      classHours: '3次活动',
+      summary: '孩子们会来到张家浜边，看看鸟、测测水、认认树，再用 AI 画出 10 年后的绿水青山，最后用显微镜（xiǎn wēi jìng）看看一滴河水里的小秘密。',
       objectives: [
-        '识别并记录湿地水林场景中的关键生态线索',
-        '完成样本采集、微观观察与证据化表达',
-        '形成面向校园与社区的生态文明行动倡议',
+        '会用望远镜（wàng yuǎn jìng）、试纸（shì zhǐ）和 AI 认识张家浜。',
+        '会用显微镜（xiǎn wēi jìng）观察羽毛（yǔ máo）、叶子和水滴。',
+        '能画出“未来张家浜”，说出自己的护水小行动。',
       ].join('\n'),
     },
+    coreDesign: {
+      drivingQuestion: '如果一滴河水被放大 1000 倍，里面会藏着怎样的宇宙？如果在张家浜的岸边，用 AI 画出 10 年后的绿水青山，会有多惊艳？',
+      scenario: '2026 年 3 月 22 日起，孩子们化身“数字小河长”，在张家浜完成看、测、画、观察三次活动挑战。',
+      finalProduct: '水质观察记录 + 未来张家浜动态海报 + 水生态健康报告',
+      milestones: '3 月 22 日 水网探护者\n3 月 28 日 世纪水网画卷\n3 月 29 日 微观水滴纪元',
+    },
     quickDesign: {
-      coreTask: '围绕“蓝脉绿网”完成水林共治观察、微观证据分析与生态倡议创作。',
-      expectedOutcome: '学生可提交巡检记录、显微证据与未来生态倡议海报，形成可展示学习成果。',
-      activityFlow: '主题一：双长巡检员（90分钟）\n主题二：显微探秘家（90分钟）\n主题三：AI创想水岸（90分钟）',
-      assessment: '过程观察 + 学习单 + 闯关问答 + 成果发布',
+      coreTask: '做一名“数字小河长”，完成巡河、测水、认植物、画未来、看显微世界三次挑战。',
+      expectedOutcome: '完成一张水质观察记录、一张未来张家浜动态海报和一份《水生态健康报告》。',
+      activityFlow: '3 月 22 日 水网探护者（13:30-15:30）\n3 月 28 日 世纪水网画卷（13:30-15:30）\n3 月 29 日 微观水滴纪元（13:30-15:30）',
+      assessment: '看得认真、记录清楚、敢说想法、能完成作品',
       supportPlan: '',
       extension: '',
     },
     typedQuickDesign: {
       ...emptyDraft.typedQuickDesign,
       activity: {
-        experienceTheme: '蓝脉绿网生态文明实践系列赛',
-        warmup: '基于塘桥湿地航拍图与本地动植物线索卡完成热身观察。',
-        challengeTask: '双长巡检员：水林生态数据巡检与问题定义\n显微探秘家：羽毛/叶片/水样微观证据分析\nAI创想水岸：仿生飞行与未来动画海报',
-        safetyNotice: '户外活动遵守分组行动与教师口令，样本采集遵循规范流程。',
-        reflectionPrompt: '今天最关键的生态证据是什么？它支持了你们的哪条保护建议？',
+        experienceTheme: '国家水网 世纪画卷 · 数字小河长',
+        warmup: '想一想：如果一滴河水被放大 1000 倍，里面会藏着怎样的宇宙？',
+        challengeTask: '水网探护者：张家浜“小河长”宏观水质与生态科考\n世纪水网画卷：AI 创想与动态海报\n微观水滴纪元：水生标本采集与显微科学实验',
+        safetyNotice: '排队走、听口令、不下水、不追跑；采样和实验都跟着老师一步一步做。',
+        reflectionPrompt: '今天你最想保护张家浜的什么？你准备怎么做？',
       },
     },
   });
@@ -827,20 +833,42 @@ const hasTopicMatching = (
   checker: (draft: CourseDraft) => boolean,
 ) => Object.values(store.draftsByType[courseType]).some((draft) => checker(draft));
 
+const isEcoReferenceDraft = (draft: CourseDraft) => draft.basicInfo.title.includes('生态文明实践系列赛')
+  || draft.basicInfo.title.includes('蓝脉绿网')
+  || draft.basicInfo.title.includes('国家水网')
+  || draft.basicInfo.title.includes('数字河长')
+  || draft.resources.some((item) => item.url === ECO_ACTIVITY_DOC_URL);
+
 const ensureReferenceTopics = (store: CourseDraftStore, runtime: RuntimeContext): CourseDraftStore => {
   let next = store;
+  const ecoTopicIds = Object.entries(next.draftsByType.activity)
+    .filter(([, draft]) => isEcoReferenceDraft(draft))
+    .map(([topicId]) => topicId);
 
-  const hasEcoReference = hasTopicMatching(
-    next,
-    'activity',
-    (draft) => draft.basicInfo.title.includes('生态文明实践系列赛')
-      || draft.basicInfo.title.includes('蓝脉绿网')
-      || draft.resources.some((item) => item.url === ECO_ACTIVITY_DOC_URL),
-  );
-  if (!hasEcoReference) {
+  if (!ecoTopicIds.length) {
     const pointer = { courseType: 'activity' as const, topicId: createTopicId() };
     next = upsertDraftInStore(next, pointer, createEcoActivityReferenceDraft(runtime));
+    return next;
   }
+
+  const latestEcoDraft = createEcoActivityReferenceDraft(runtime);
+  ecoTopicIds.forEach((topicId) => {
+    const previous = next.draftsByType.activity[topicId];
+    if (!previous) return;
+    next = upsertDraftInStore(next, { courseType: 'activity', topicId }, {
+      ...latestEcoDraft,
+      integration: {
+        ...latestEcoDraft.integration,
+        ...previous.integration,
+      },
+      meta: {
+        ...latestEcoDraft.meta,
+        status: previous.meta.status,
+        publishedAt: previous.meta.publishedAt,
+        lastSavedAt: previous.meta.lastSavedAt || latestEcoDraft.meta.lastSavedAt,
+      },
+    });
+  });
 
   return next;
 };

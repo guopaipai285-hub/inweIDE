@@ -129,15 +129,15 @@ export const LessonTimelineNav: React.FC<{
   if (!lessons.length) return null;
 
   return (
-    <div className="lesson-timeline-nav-shell relative hidden w-[104px] shrink-0 self-stretch items-start justify-center md:flex">
-      <div className="lesson-timeline-nav sticky top-[104px] z-30 flex h-fit w-[52px] flex-col items-center self-start">
+    <div className="lesson-timeline-nav-shell relative hidden w-[88px] shrink-0 self-stretch items-start justify-center lg:flex xl:w-[104px]">
+      <div className="lesson-timeline-nav sticky top-[104px] z-30 flex h-fit w-[48px] flex-col items-center self-start xl:w-[52px]">
         <div className={`w-12 h-12 rounded-full border-4 bg-white flex items-center justify-center font-black text-sm shadow-lg z-10 ${styles.badge}`}>
           {weekLabel}
         </div>
-        <div className="relative mt-1 flex w-[52px] justify-center pb-2">
+        <div className="relative mt-1 flex w-[48px] justify-center pb-2 xl:w-[52px]">
           <div className={`absolute left-1/2 top-0 h-[calc(100vh-10rem)] w-1 -translate-x-1/2 rounded-full ${styles.rail}`}></div>
-          <div className="relative z-10 flex w-[52px] flex-col items-center pt-7">
-            <div className="flex w-[52px] flex-col items-center gap-5">
+          <div className="relative z-10 flex w-[48px] flex-col items-center pt-7 xl:w-[52px]">
+            <div className="flex w-[48px] flex-col items-center gap-5 xl:w-[52px]">
               {lessons.map((lesson, index) => {
                 const active = lesson.id === activeId;
                 return (

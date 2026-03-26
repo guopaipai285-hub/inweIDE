@@ -163,14 +163,14 @@ export default function SelectTypePage() {
       <Header themeColor="teal" onBack={handleGoHome} showActions={false} />
       <main className="flex-1 px-4 py-8 md:px-8 md:py-10">
         <div className="mx-auto w-full" style={{ maxWidth: `${COURSE_CREATOR_WIDTHS.wide}px` }}>
-          <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_400px] xl:items-stretch">
+          <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,400px)] xl:items-stretch">
             <div className={`${COURSE_CREATOR_THEME.heroCard} p-6 md:p-8`}>
               <div className="mx-auto w-full max-w-[600px] space-y-5 text-center">
                 <h1 className="font-display text-3xl font-black text-steam-dark md:text-5xl">
                   <span className="block">从课程类型开始</span>
                   <span className="mt-4 block text-steam-blue md:mt-5">搭建你的教研新课</span>
                 </h1>
-                <p className="mx-auto w-full max-w-[820px] px-4 text-[15px] font-semibold leading-8 text-steam-dark/70 xl:whitespace-nowrap">
+                <p className="mx-auto w-full max-w-[820px] px-4 text-[15px] font-semibold leading-8 text-steam-dark/70">
                   选择课程类型后，可以直接新建课题，或继续编辑这个类型下的历史课题。
                 </p>
               </div>
@@ -180,7 +180,7 @@ export default function SelectTypePage() {
               <img
                 src="/hero-bg.png"
                 alt="教研课程开发工作台示意图"
-                className="h-[380px] w-full object-cover xl:h-full"
+                className="h-[260px] w-full object-cover sm:h-[320px] xl:h-full"
               />
             </div>
           </section>

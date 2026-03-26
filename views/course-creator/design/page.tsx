@@ -358,7 +358,7 @@ export default function CoreDesignPage() {
 
             {isAssistantOpen ? (
               <aside className="xl:sticky xl:top-8">
-                <section className={`${COURSE_CREATOR_THEME.panelCard} flex h-[760px] flex-col p-5 md:p-6`}>
+                <section className={`${COURSE_CREATOR_THEME.panelCard} flex min-h-[560px] flex-col p-5 md:min-h-[640px] md:p-6 xl:h-[760px]`}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="inline-flex items-center gap-2 rounded-full bg-steam-blue/10 px-3 py-1 text-xs font-black text-steam-blue">
