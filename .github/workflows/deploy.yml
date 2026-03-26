@@ -38,6 +38,8 @@ jobs:
       - name: 部署到服务器
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
         with:
           host: ${{ secrets.TENGXUNCLOUD_IP }}
           username: ${{ secrets.TENGXUNCLOUD_USER }}
@@ -50,7 +52,7 @@ jobs:
 
             # 通过 GitHub API 下载代码包（中国服务器无法直连 github.com:443，但 api.github.com 可通）
             echo "📥 下载最新代码..."
-            curl -sL -H "Authorization: token ${{ secrets.GH_PAT }}" \
+            curl -sL -H "Authorization: token ${GH_PAT}" \
               "https://api.github.com/repos/HeiBangLaoDa/AikeIDE/tarball/main" \
               -o /tmp/repo.tar.gz
 
