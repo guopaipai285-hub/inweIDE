@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 拉取代码（仅用于检查提交时间）
+      - name: 拉取代码
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
@@ -35,42 +35,57 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: 部署到服务器
+      # 在 runner 上打包（排除大文件，只打包源码）
+      - name: 打包源码
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          tar -czf /tmp/deploy.tar.gz \
+            --exclude='node_modules' \
+            --exclude='dist' \
+            --exclude='backend/node_modules' \
+            --exclude='backend/dist' \
+            --exclude='.git' \
+            --exclude='.playwright-mcp' \
+            .
+          echo "📦 包大小: $(du -h /tmp/deploy.tar.gz | cut -f1)"
+
+      # SCP 传到服务器（图片压缩后只有约 17MB，几分钟内完成）
+      - name: 上传到服务器
+        if: steps.check.outputs.skip != 'true'
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.TENGXUNCLOUD_IP }}
+          username: ${{ secrets.TENGXUNCLOUD_USER }}
+          key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
+          port: ${{ secrets.TENGXUNCLOUD_PORT }}
+          source: "/tmp/deploy.tar.gz"
+          target: "/tmp/"
+          strip_components: 1
+
+      # SSH 解压 + Docker 重建
+      - name: 部署并重启
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
         with:
           host: ${{ secrets.TENGXUNCLOUD_IP }}
           username: ${{ secrets.TENGXUNCLOUD_USER }}
           key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
           command_timeout: 15m
-          envs: GH_PAT
           script: |
             cd /var/www
 
-            # 通过 GitHub API 下载代码包（中国服务器无法直连 github.com:443，但 api.github.com 可通）
-            echo "📥 下载最新代码..."
-            curl -sL -H "Authorization: token ${GH_PAT}" \
-              "https://api.github.com/repos/HeiBangLaoDa/AikeIDE/tarball/main" \
-              -o /tmp/repo.tar.gz
-
-            if [ ! -s /tmp/repo.tar.gz ]; then
-              echo "❌ 下载失败"
-              exit 1
-            fi
-            echo "📦 包大小: $(du -h /tmp/repo.tar.gz | cut -f1)"
-
             # 解压到临时目录
+            echo "📂 解压代码..."
             rm -rf futureide-docker-new
             mkdir futureide-docker-new
-            tar -xzf /tmp/repo.tar.gz -C futureide-docker-new --strip-components=1
-            rm -f /tmp/repo.tar.gz
+            tar -xzf /tmp/deploy.tar.gz -C futureide-docker-new
+            rm -f /tmp/deploy.tar.gz
 
             # 保留运行时配置
             cp futureide-docker/.env futureide-docker-new/.env 2>/dev/null || true
             cp futureide-docker/nginx-docker.conf futureide-docker-new/nginx-docker.conf 2>/dev/null || true
+            cp futureide-docker/docker-compose.yml futureide-docker-new/docker-compose.yml 2>/dev/null || true
 
             # 原子切换
             rm -rf futureide-docker-old
@@ -83,6 +98,7 @@ jobs:
             docker compose up -d --build 2>&1
 
             # 检查构建是否成功
+            sleep 15
             BACKEND_STATUS=$(docker inspect futureide-backend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
             FRONTEND_STATUS=$(docker inspect futureide-frontend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
 
@@ -93,13 +109,10 @@ jobs:
               exit 1
             fi
 
-            echo "⏳ 等待服务启动..."
-            sleep 10
-
             echo "🔍 容器状态："
             docker ps --format 'table {{.Names}}\t{{.Status}}'
 
-            # 验证前端
+            # 验证
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80 2>/dev/null || echo "000")
             if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "301" ]; then
               echo "✅ 前端部署成功 (HTTP $HTTP_CODE)"
@@ -107,8 +120,7 @@ jobs:
               echo "⚠️ 前端 HTTP $HTTP_CODE"
             fi
 
-            # 验证后端健康检查
-            BACKEND=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health 2>/dev/null || echo "000")
+            BACKEND=$(docker exec futureide-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health 2>/dev/null || echo "000")
             if [ "$BACKEND" = "200" ]; then
               echo "✅ 后端健康检查通过"
             else
@@ -116,6 +128,6 @@ jobs:
               docker logs futureide-backend --tail 10
             fi
 
-            # 清理旧版本
+            # 清理
             rm -rf /var/www/futureide-docker-old
             echo "🎉 部署完成！"
