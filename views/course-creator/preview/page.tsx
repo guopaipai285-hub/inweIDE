@@ -957,6 +957,7 @@ export default function PreviewPage({
   const [submissionDrafts, setSubmissionDrafts] = React.useState<Record<string, string>>({});
   const [submissionUploads, setSubmissionUploads] = React.useState<Record<string, string[]>>({});
   const [submittedSegments, setSubmittedSegments] = React.useState<Record<string, boolean>>({});
+  const [selectedKnowledgeImage, setSelectedKnowledgeImage] = React.useState<{ src: string; title: string } | null>(null);
   const [publishHint, setPublishHint] = React.useState('');
   const [isPublishing, setIsPublishing] = React.useState(false);
   const isPublishedView = displayMode === 'published';
@@ -1106,6 +1107,19 @@ export default function PreviewPage({
       window.removeEventListener('mousedown', handlePointerDown);
     };
   }, [showVisibilityMenu]);
+
+  React.useEffect(() => {
+    if (!selectedKnowledgeImage) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedKnowledgeImage(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedKnowledgeImage]);
 
   React.useEffect(() => {
     if (!isPublishedView) return;
@@ -2301,25 +2315,37 @@ export default function PreviewPage({
                                         </button>
                                       ) : null}
                                       {knowledgeCard.media?.length ? (
-                                        <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                                        <div className="mt-2 space-y-2">
                                           {knowledgeCard.media.map((media, mediaIndex) => {
                                             const cover = media.type === 'video'
                                               ? (media.thumbnail || seedImage(`knowledge-video-${segment.id}-${mediaIndex}`, 420, 240))
                                               : media.url;
-                                            return (
+                                            return media.type === 'image' ? (
+                                              <button
+                                                key={`${segment.id}-knowledge-media-${media.title}-${mediaIndex}`}
+                                                type="button"
+                                                onClick={() => setSelectedKnowledgeImage({ src: cover, title: media.title })}
+                                                className={`block w-full overflow-hidden rounded-[20px] border border-sky-200 bg-white text-left transition hover:border-primary-teal/50 ${isPlayfulTheme ? 'kid-card' : ''}`}
+                                              >
+                                                <div className="relative h-48">
+                                                  <img src={cover} alt={media.title} className="absolute inset-0 h-full w-full object-cover" />
+                                                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/20 to-transparent" />
+                                                </div>
+                                              </button>
+                                            ) : (
                                               <a
                                                 key={`${segment.id}-knowledge-media-${media.title}-${mediaIndex}`}
                                                 href={media.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className={`min-w-[180px] max-w-[200px] rounded-lg border border-sky-200 bg-white overflow-hidden hover:border-primary-teal/40 ${isPlayfulTheme ? 'kid-card' : ''}`}
+                                                className={`block w-full rounded-[20px] border border-sky-200 bg-white overflow-hidden hover:border-primary-teal/40 ${isPlayfulTheme ? 'kid-card' : ''}`}
                                               >
-                                                <div className="relative h-20">
-                                                  <img src={cover} alt={media.title} className="absolute inset-0 w-full h-full object-cover" />
+                                                <div className="relative h-40">
+                                                  <img src={cover} alt={media.title} className="absolute inset-0 h-full w-full object-cover" />
                                                 </div>
-                                                <div className="px-2 pt-1.5 text-[11px] font-semibold text-slate-800 line-clamp-1">{media.title}</div>
+                                                <div className="px-3 pt-2 text-[13px] font-semibold text-slate-800">{media.title}</div>
                                                 {media.note ? (
-                                                  <div className="px-2 py-1.5 text-[11px] text-slate-600 line-clamp-2">{media.note}</div>
+                                                  <div className="px-3 py-2 text-[12px] leading-6 text-slate-600">{media.note}</div>
                                                 ) : null}
                                               </a>
                                             );
@@ -3064,6 +3090,31 @@ export default function PreviewPage({
 
       </main>
     </div>
+    {selectedKnowledgeImage ? (
+      <div
+        className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/72 px-4 py-8"
+        onClick={() => setSelectedKnowledgeImage(null)}
+      >
+        <div
+          className="relative w-full max-w-5xl overflow-hidden rounded-[28px] bg-white shadow-2xl"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedKnowledgeImage(null)}
+            className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/92 text-slate-700 shadow-sm transition hover:bg-white"
+            aria-label="关闭图片预览"
+          >
+            <span className="material-symbols-outlined text-[22px]">close</span>
+          </button>
+          <img
+            src={selectedKnowledgeImage.src}
+            alt={selectedKnowledgeImage.title}
+            className="block max-h-[85vh] w-full object-contain bg-slate-100"
+          />
+        </div>
+      </div>
+    ) : null}
     <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
     </>
   );

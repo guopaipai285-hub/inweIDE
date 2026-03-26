@@ -1366,6 +1366,36 @@ const buildModuleCardImage = (profile: CourseContentProfile, title: string, phas
 const buildLessonCardImage = (profile: CourseContentProfile, title: string, duration: string) =>
   makeKnowledgeDiagramUrl(profile.visualThemeId, title, duration);
 
+const makeTangqiaoParkImageUrl = (filename: string) => encodeURI(`/塘桥公园/${filename}`);
+
+const TANGQIAO_PARK_ACTIVITY_IMAGES: Record<string, string[]> = {
+  A1: [
+    '6张家浜河.png',
+    '观鸟.JPG',
+    '巡河.JPG',
+    '试纸对比.JPG',
+    '水质监测.JPG',
+    '水质观察.JPG',
+    '填写学习单.JPG',
+  ],
+  A2: [
+    '仿生蝴蝶1.jpg',
+    '俯瞰塘桥公园全景.JPG',
+    '张家浜河故事.JPG',
+    '科普画廊.JPG',
+    '填写学习单.JPG',
+  ],
+  A3: [
+    '仿生蝴蝶1.jpg',
+    '提问河长.JPG',
+    '张家浜河故事.JPG',
+    '科普画廊.JPG',
+    '填写学习单.JPG',
+    '1.塘桥公园全景.jpg',
+    '填写学习单.JPG',
+  ],
+};
+
 const ACTIVITY_MEDIA_TOPICS: Record<string, Array<{ visual: string; videoTitle: string; bvid: string }>> = {
   A1: [
     { visual: '河道治理观察卡', videoTitle: '通州湾观鸟——水鸟篇（3）', bvid: 'BV1bN4y1y7KX' },
@@ -1581,12 +1611,12 @@ const buildActivityKnowledgeMedia = (
 ): SegmentKnowledgeMedia[] => {
   const topic = ACTIVITY_MEDIA_TOPICS[themeId]?.[slotIndex];
   if (!topic) return [];
+  const localImage = TANGQIAO_PARK_ACTIVITY_IMAGES[themeId]?.[slotIndex];
   return [
     {
       type: 'image',
       title: topic.visual,
-      url: makeKnowledgeDiagramUrl(themeId, topic.visual, slotTitle),
-      note: `打开图卡，先看“${slotTitle}”里的重点。`,
+      url: localImage ? makeTangqiaoParkImageUrl(localImage) : makeKnowledgeDiagramUrl(themeId, topic.visual, slotTitle),
     },
     {
       type: 'video',
