@@ -1910,13 +1910,13 @@ export default function PreviewPage({
     >
       {isPublishedView ? null : <Header themeColor="teal" onBack={handleGoHome} />}
 
-      <main className={`flex-1 px-4 md:px-8 mx-auto w-full ${isPublishedView ? 'py-6 max-w-[1320px]' : 'py-8 max-w-[1500px]'}`}>
+      <main className={`mx-auto w-full flex-1 px-4 md:px-8 ${isPublishedView ? 'max-w-[1320px] py-6' : 'max-w-[1500px] py-8'}`}>
         {isPublishedView ? null : <StepIndicator currentStep={4} />}
 
-        <div className={`grid grid-cols-1 gap-6 ${isPublishedView ? '' : 'xl:grid-cols-[360px_minmax(0,1fr)] xl:items-start'}`}>
+        <div className={`grid grid-cols-1 gap-6 ${isPublishedView ? '' : 'xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] xl:items-start'}`}>
           {isPublishedView ? null : (
           <aside className="xl:sticky xl:top-24 xl:self-start">
-            <section className={`bg-white rounded-[2rem] border-4 border-steam-dark p-5 flex flex-col min-h-[720px] shadow-cartoon xl:h-[calc(100vh-7.5rem)] xl:min-h-[calc(100vh-7.5rem)] xl:max-h-[calc(100vh-7.5rem)] xl:overflow-hidden ${isPlayfulTheme ? 'kid-panel' : ''}`}>
+            <section className={`flex min-h-[560px] flex-col rounded-[2rem] border-4 border-steam-dark bg-white p-5 shadow-cartoon lg:min-h-[640px] xl:h-[calc(100vh-7.5rem)] xl:min-h-[calc(100vh-7.5rem)] xl:max-h-[calc(100vh-7.5rem)] xl:overflow-hidden ${isPlayfulTheme ? 'kid-panel' : ''}`}>
             <div className="mb-4">
               <h2 className={`text-xl font-black text-steam-dark flex items-center gap-2 ${isPlayfulTheme ? 'kid-section-title' : ''}`}>
                 <span className="material-symbols-outlined text-[22px] text-steam-blue">chat</span>
@@ -2065,7 +2065,7 @@ export default function PreviewPage({
                       key={module.id}
                       type="button"
                       onClick={() => setActiveModuleId(module.id)}
-                      className={`min-w-[250px] rounded-2xl border text-left transition-all duration-300 overflow-hidden ${
+                      className={`w-[220px] shrink-0 rounded-2xl border overflow-hidden text-left transition-all duration-300 sm:w-[250px] ${
                         isPlayfulTheme
                           ? `kid-module-card ${selected ? 'kid-module-card-active' : 'kid-module-card-idle'} ${index % 2 === 0 ? 'kid-tilt-left' : 'kid-tilt-right'}`
                           : ''
@@ -2106,7 +2106,7 @@ export default function PreviewPage({
 
             {activeModule ? (
               <div className={`mt-5 rounded-2xl border p-4 ${moduleToneClass[activeModule.tone]} ${isPlayfulTheme ? 'kid-card' : ''}`}>
-                <div className="grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-4">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(180px,230px)_1fr]">
                   <div className="relative h-36 lg:h-full min-h-[140px] rounded-xl overflow-hidden">
                     <img
                       src={isFoodTheme

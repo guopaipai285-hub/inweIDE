@@ -177,7 +177,7 @@ const PublishedCourseContent: React.FC<{
   if (!isReady) {
     return (
       <div className={`${COURSE_CREATOR_THEME.pageClass} items-center justify-center px-4`}>
-        <div className="min-w-[280px] rounded-[2rem] border-4 border-steam-dark bg-white p-8 text-center shadow-cartoon">
+        <div className="w-full max-w-sm rounded-[2rem] border-4 border-steam-dark bg-white p-8 text-center shadow-cartoon">
           <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-steam-blue border-t-transparent" />
           <p className="mt-4 font-bold text-steam-dark">正在打开课程学习页...</p>
         </div>
@@ -239,7 +239,7 @@ const PublishedCourseContent: React.FC<{
           <button
             type="button"
             onClick={handleCompleteCourse}
-            className={`inline-flex h-12 min-w-[180px] items-center justify-center rounded-2xl px-7 text-sm font-black transition-all ${
+            className={`inline-flex h-12 w-full max-w-[220px] items-center justify-center rounded-2xl px-7 text-sm font-black transition-all ${
               courseCompleted
                 ? 'bg-slate-300 text-slate-700'
                 : 'bg-gradient-to-r from-[#15bfb7] via-primary-teal to-accent-green text-white shadow-lg shadow-primary/25 hover:scale-[1.01]'

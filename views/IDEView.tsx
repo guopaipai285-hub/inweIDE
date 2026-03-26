@@ -1831,8 +1831,8 @@ export const classroomLightingPresets = presets;
         </div>
       </div>
     ) : (
-    <div className="h-full flex flex-col gap-6 xl:flex-row">
-      <div className="w-full xl:w-[clamp(320px,30vw,390px)] xl:min-w-[320px] bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
+    <div className="flex h-full flex-col gap-6 xl:flex-row">
+      <div className="flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm xl:w-[clamp(320px,30vw,390px)] xl:min-w-[320px]">
         <div className="p-4 border-b border-slate-100 bg-yellow-50/30">
           <div className="mb-2 flex items-center gap-2 text-yellow-600">
             <span className="material-symbols-outlined filled-icon">lightbulb</span>
@@ -1920,7 +1920,7 @@ export const classroomLightingPresets = presets;
               }))
             }
             style={{ x: boardLayout.goal.x, y: boardLayout.goal.y }}
-            className="absolute top-[9%] left-[9%] bg-[#FFF9C4] p-6 rounded-xl shadow-lg cursor-move w-80 border border-[#FFF59D] group z-10"
+            className="absolute left-3 right-3 top-3 z-10 cursor-move rounded-xl border border-[#FFF59D] bg-[#FFF9C4] p-5 shadow-lg group sm:left-[9%] sm:right-auto sm:top-[9%] sm:w-80 sm:p-6"
           >
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-3 bg-yellow-200/50 rounded-sm" />
             <p className="font-bold text-gray-800 text-lg leading-snug">{blueprint.physicalTarget}</p>
@@ -1941,7 +1941,7 @@ export const classroomLightingPresets = presets;
               }))
             }
             style={{ x: boardLayout.reference.x, y: boardLayout.reference.y }}
-            className="absolute top-[14%] right-[8%] w-[340px] rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg z-20"
+            className="absolute left-3 right-3 top-[150px] z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg sm:left-auto sm:right-[8%] sm:top-[14%] sm:w-[340px]"
           >
             <div className="flex p-1 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
               <button
@@ -1961,7 +1961,7 @@ export const classroomLightingPresets = presets;
                 深化功能
               </button>
             </div>
-            <div className="mt-4 max-h-[430px] overflow-y-auto space-y-3 pr-1">
+            <div className="mt-4 max-h-[320px] space-y-3 overflow-y-auto pr-1 sm:max-h-[430px]">
               {brainstormTab === 'looks' ? (
                 <>
                   {blueprint.inspirations.map((item) => (
@@ -2016,7 +2016,7 @@ export const classroomLightingPresets = presets;
               }))
             }
             style={{ x: boardLayout.evidence.x, y: boardLayout.evidence.y }}
-            className="absolute bottom-[28%] left-[12%] w-72 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur p-4 shadow-lg"
+            className="absolute bottom-4 left-3 right-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur sm:bottom-[28%] sm:left-[12%] sm:right-auto sm:w-72"
           >
             <div className="text-xs font-black text-slate-400">学习小结</div>
             <div className="mt-3 space-y-2">
@@ -2038,8 +2038,8 @@ export const classroomLightingPresets = presets;
   );
 
   const renderModeling = () => (
-    <div className="h-full flex flex-col gap-4 xl:flex-row">
-      <div className="w-full xl:w-[clamp(300px,28vw,336px)] xl:min-w-[300px] bg-white rounded-3xl border border-[#eadcf9] flex flex-col overflow-hidden shadow-sm shadow-fuchsia-100/40">
+    <div className="flex h-full flex-col gap-4 xl:flex-row">
+      <div className="flex w-full flex-col overflow-hidden rounded-3xl border border-[#eadcf9] bg-white shadow-sm shadow-fuchsia-100/40 xl:w-[clamp(300px,28vw,336px)] xl:min-w-[300px]">
         <div className="p-4 border-b border-[#f1e6fb] bg-[linear-gradient(180deg,rgba(250,245,255,0.98),rgba(255,247,252,0.92))]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-[linear-gradient(135deg,#f3e8ff,#fde7f3)] flex items-center justify-center text-fuchsia-600 shadow-sm">

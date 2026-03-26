@@ -149,7 +149,7 @@ const HexapodOverviewLanding: React.FC<{
       <section className="relative overflow-hidden rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm md:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(56,189,248,0.16),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(14,165,233,0.10),_transparent_35%)]" />
         <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center">
-          <div className="flex h-[500px] flex-col justify-center">
+          <div className="flex min-h-[320px] flex-col justify-center md:min-h-[420px] lg:h-[500px]">
             <div className="space-y-8">
               <div className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-sky-50 px-4 py-2 text-sm font-black text-sky-700">
                 <span className="material-symbols-outlined text-[18px]">smart_toy</span>
@@ -212,9 +212,9 @@ const HexapodOverviewLanding: React.FC<{
             </div>
           </div>
 
-          <div className="relative flex h-[460px] items-stretch self-center">
+          <div className="relative flex min-h-[280px] items-stretch self-center md:min-h-[360px] lg:h-[460px]">
             <div className="w-full overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 p-3 shadow-[0_20px_50px_rgba(15,23,42,0.18)]">
-              <div className="relative h-[436px] overflow-hidden rounded-[1.5rem]">
+              <div className="relative h-full min-h-[256px] overflow-hidden rounded-[1.5rem] lg:h-[436px]">
                 <img src={hexapodCaseImage} alt={`${projectTitle} 总览视觉`} className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
                 <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-slate-900">
