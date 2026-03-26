@@ -23,7 +23,7 @@ async function bootstrap() {
   // 健康检查端点（供 Docker HEALTHCHECK 使用）
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.status(200).json({ status: 'ok' });
   });
 
   const port = process.env.PORT || 8000;

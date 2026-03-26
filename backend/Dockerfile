@@ -27,6 +27,9 @@ RUN npm run build
 # 移除 devDependencies，减小镜像体积
 RUN npm prune --production
 
+# 使用非 root 用户运行
+USER node
+
 # 暴露端口
 EXPOSE 8000
 

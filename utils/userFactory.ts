@@ -95,7 +95,6 @@ export function createTeacherUser(data: {
  */
 export function createAdminUser(
   name: string,
-  passwordHash: string
 ): User {
   return {
     id: generateUserId(),
@@ -107,7 +106,6 @@ export function createAdminUser(
     avatar: getAvatarUrl({ gender: '其他', role: UserRole.ADMIN, seed: `${name}-admin` }),
     role: UserRole.ADMIN,
     permissions: createUserPermissions(UserRole.ADMIN),
-    passwordHash,
     level: 10,
     points: 0,
     projectsCompleted: 0,

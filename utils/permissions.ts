@@ -6,11 +6,7 @@ function isCourseOwner(user: User, course: CourseConfig): boolean {
   if (course.authorId && course.authorId === user.id) {
     return true;
   }
-
-  const normalizedUserName = user.name?.trim();
-  const normalizedAuthorName = (course.authorName || course.author || '').trim();
-
-  return Boolean(normalizedUserName && normalizedAuthorName && normalizedUserName === normalizedAuthorName);
+  return false;
 }
 
 /**
@@ -49,13 +45,10 @@ export function createUserPermissions(role: UserRole): UserPermissions {
  * 检查是否可以编辑课程
  */
 export function canEditCourse(user: User, course: CourseConfig): boolean {
-  // 兼容旧数据：如果没有 role 枚举，尝试从字符串判断
-  const userRole = user.role || (user.role as any);
-
-  if (userRole === UserRole.ADMIN || (typeof userRole === 'string' && userRole.includes('管理员'))) {
+  if (user.role === UserRole.ADMIN) {
     return true;
   }
-  if (userRole === UserRole.TEACHER || (typeof userRole === 'string' && userRole.includes('教师'))) {
+  if (user.role === UserRole.TEACHER) {
     return isCourseOwner(user, course) && course.status !== 'published';
   }
   return false;

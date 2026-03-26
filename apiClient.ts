@@ -188,7 +188,7 @@ export async function deleteCourse(courseId: string) {
 // ============================================
 
 export async function enrollCourse(courseId: string) {
-  const response = await fetch(`${getApiBaseUrl()}/api/enrollments?courseId=${courseId}`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/enrollments?courseId=${encodeURIComponent(courseId)}`, {
     method: 'POST',
     headers: getAuthHeaders(),
   });
