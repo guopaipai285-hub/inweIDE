@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { loginUser } from '../apiClient';
 import { User, UserRole } from '../types';
 import { getRegisteredUserByStudentId, getRegisteredUsersByRole, normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
+import { setAuthSessionMode } from '../utils/authSession';
 
 interface UserLoginFormProps {
   role: UserRole.STUDENT | UserRole.TEACHER;
@@ -139,7 +140,10 @@ export default function UserLoginForm({ role, onSubmit, onBack }: UserLoginFormP
           {offlineCandidate && (
             <button
               type="button"
-              onClick={() => onSubmit(saveRegisteredUser(offlineCandidate))}
+              onClick={() => {
+                setAuthSessionMode('offline');
+                onSubmit(saveRegisteredUser(offlineCandidate));
+              }}
               className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
             >
               继续本机离线体验

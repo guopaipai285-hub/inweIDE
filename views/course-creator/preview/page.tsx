@@ -1881,7 +1881,8 @@ export default function PreviewPage({
           },
         }, '*');
       }
-      setPublishHint(`${existingCourse ? '已更新发布到云端' : '已发布到云端'}：${courseTitle} · ${getCourseVisibilityLabel(nextVisibility)}`);
+      const publishPrefix = publishedCourse.publishMode === 'local' ? '已保存到本机课程库' : '已发布到云端';
+      setPublishHint(`${publishPrefix}：${courseTitle} · ${getCourseVisibilityLabel(nextVisibility)}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '发布失败';
       setPublishHint(`发布未成功：${message}`);

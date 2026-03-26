@@ -11,9 +11,14 @@ import {
 } from '../apiClient';
 import { normalizeCourseVisibility } from '../types/course';
 import { getUserSchoolScope } from '../utils/userScope';
+import { canUseLocalCourseFallback, hasCloudAuthSession } from '../utils/authSession';
 
 const COURSES_STORAGE_KEY = 'futureide_courses_v1';
 const COURSE_CREATOR_WORKSPACE_KEY = 'futureide_course_creator_workspace_v2';
+
+export type PublishCourseResult = CourseConfig & {
+  publishMode: 'cloud' | 'local';
+};
 
 function normalizeCourseStatus(value: unknown): CourseConfig['status'] {
   const normalized = String(value ?? '').trim().toLowerCase();
@@ -104,12 +109,12 @@ function isCourseOwner(user: User | null | undefined, course: CourseConfig): boo
 function removeLocalCourse(id: string): boolean {
   const courses = getAllCourses();
   const filtered = courses.filter((course) => course.id !== id);
+  const changed = filtered.length !== courses.length;
 
-  if (filtered.length === courses.length) {
-    return false;
+  if (changed) {
+    writeJson(COURSES_STORAGE_KEY, filtered);
   }
 
-  writeJson(COURSES_STORAGE_KEY, filtered);
   revertPublishedDraftsInWorkspace(id);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
@@ -118,7 +123,7 @@ function removeLocalCourse(id: string): boolean {
       }),
     );
   }
-  return true;
+  return changed;
 }
 
 function buildLocalPublishedCourse(course: CourseConfig): CourseConfig {
@@ -311,7 +316,7 @@ export async function fetchCourseById(id: string): Promise<CourseConfig | null> 
   return localCourse;
 }
 
-export async function publishCourse(course: CourseConfig): Promise<CourseConfig> {
+export async function publishCourse(course: CourseConfig): Promise<PublishCourseResult> {
   let serverCourseId = course.id;
   const courseWithScope = {
     ...course,
@@ -324,6 +329,23 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
     status: 'published' as const,
     publishedAt: courseWithScope.publishedAt ?? Date.now(),
   });
+
+  if (!hasCloudAuthSession() && canUseLocalCourseFallback()) {
+    const localPublishedCourse = buildLocalPublishedCourse({
+      ...courseWithScope,
+      id: serverCourseId,
+      publishedAt: courseWithScope.publishedAt ?? Date.now(),
+    });
+    saveCourse(localPublishedCourse);
+    return {
+      ...localPublishedCourse,
+      publishMode: 'local',
+    };
+  }
+
+  if (!hasCloudAuthSession()) {
+    throw new Error('云端登录已失效，请退出后重新登录，再发布课程。');
+  }
 
   try {
     try {
@@ -358,11 +380,18 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
         };
 
     saveCourse(savedCourse);
-    return savedCourse;
+    return {
+      ...savedCourse,
+      publishMode: 'cloud',
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (/401|unauthorized|未授权|jwt|token/i.test(message)) {
+      throw new Error('云端登录已失效，请退出后重新登录，再发布课程。');
+    }
     if (
-      /请求失败|Failed to fetch|NetworkError|404|找不到|Couldn't connect/i.test(message) || !message
+      canUseLocalCourseFallback() &&
+      (/请求失败|Failed to fetch|NetworkError|404|找不到|Couldn't connect/i.test(message) || !message)
     ) {
       const localPublishedCourse = buildLocalPublishedCourse({
         ...courseWithScope,
@@ -370,7 +399,10 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
         publishedAt: courseWithScope.publishedAt ?? Date.now(),
       });
       saveCourse(localPublishedCourse);
-      return localPublishedCourse;
+      return {
+        ...localPublishedCourse,
+        publishMode: 'local',
+      };
     }
     throw error instanceof Error ? error : new Error('发布课程失败');
   }
@@ -382,10 +414,21 @@ export async function publishCourse(course: CourseConfig): Promise<CourseConfig>
 export async function deleteCourse(id: string): Promise<boolean> {
   const existingCourse = getCourseById(id);
 
+  if (!hasCloudAuthSession() && canUseLocalCourseFallback()) {
+    return removeLocalCourse(id);
+  }
+
+  if (!hasCloudAuthSession()) {
+    throw new Error('云端登录已失效，请退出后重新登录，再删除课程。');
+  }
+
   try {
     await deleteCourseOnServer(id);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
+    if (/401|unauthorized|未授权|jwt|token/i.test(message)) {
+      throw new Error('云端登录已失效，请退出后重新登录，再删除课程。');
+    }
     if (/无权|权限|403/.test(message)) {
       throw error instanceof Error ? error : new Error('无权删除此课程');
     }
@@ -399,7 +442,8 @@ export async function deleteCourse(id: string): Promise<boolean> {
     throw error instanceof Error ? error : new Error('删除课程失败');
   }
 
-  return removeLocalCourse(id);
+  removeLocalCourse(id);
+  return true;
 }
 
 /**

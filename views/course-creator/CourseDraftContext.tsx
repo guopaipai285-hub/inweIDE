@@ -736,8 +736,16 @@ const findTopicPointerForPublishedCourse = (
   preferredCourseType?: CourseType,
   preferredTopicId?: string,
 ): CourseDraftPointer | null => {
-  if (preferredCourseType && preferredTopicId && store.draftsByType[preferredCourseType][preferredTopicId]) {
-    return { courseType: preferredCourseType, topicId: preferredTopicId };
+  if (preferredTopicId) {
+    if (preferredCourseType && store.draftsByType[preferredCourseType][preferredTopicId]) {
+      return { courseType: preferredCourseType, topicId: preferredTopicId };
+    }
+
+    for (const courseType of COURSE_TYPES) {
+      if (store.draftsByType[courseType][preferredTopicId]) {
+        return { courseType, topicId: preferredTopicId };
+      }
+    }
   }
 
   const candidateTypes = preferredCourseType ? [preferredCourseType] : COURSE_TYPES;
@@ -750,14 +758,20 @@ const findTopicPointerForPublishedCourse = (
     }
   }
 
+  const titleAuthorMatches: CourseDraftPointer[] = [];
+
   for (const courseType of candidateTypes) {
     for (const [topicId, draft] of Object.entries(store.draftsByType[courseType])) {
       const sameTitle = draft.basicInfo.title.trim() && draft.basicInfo.title.trim() === course.title.trim();
       const sameAuthor = (draft.integration.userName || '').trim() === (course.authorName || course.author || '').trim();
       if (sameTitle && sameAuthor) {
-        return { courseType, topicId };
+        titleAuthorMatches.push({ courseType, topicId });
       }
     }
+  }
+
+  if (titleAuthorMatches.length === 1) {
+    return titleAuthorMatches[0];
   }
 
   return null;

@@ -28,7 +28,7 @@ export const WastelandLandingView: React.FC<WastelandLandingViewProps> = ({ setV
   };
 
   const handleHomeClick = () => {
-    window.location.assign('official-site/index.html');
+    window.location.assign('/official-site/index.html');
   };
 
   const handleRegistered = (u: User) => {

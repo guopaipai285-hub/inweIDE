@@ -29,10 +29,11 @@ import { migrateUserData, migrateCourseData, getUserStorageKey } from './utils/m
 import { initLearningEventService, destroyLearningEventService, trackEvent } from './services/learningEventService';
 import { flushAllDirty as flushAiConversations } from './services/aiConversationService';
 import { normalizeUserAvatar } from './utils/avatars';
-import { logout } from './apiClient';
-import { saveRegisteredUser } from './utils/authUsers';
+import { getCurrentUser as fetchCurrentUser, logout } from './apiClient';
+import { normalizeAuthUser, saveRegisteredUser } from './utils/authUsers';
 import { CourseConfig } from './types/course';
 import type { CourseType } from './views/course-creator/CourseDraftContext';
+import { getAuthSessionMode, setAuthSessionMode } from './utils/authSession';
 
 type CourseCreatorLaunchState = {
   initialPath?: string;
@@ -121,6 +122,33 @@ const App: React.FC = () => {
     if (!user) return;
     saveRegisteredUser(user);
   }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    if (getAuthSessionMode() !== 'cloud') return;
+
+    let cancelled = false;
+
+    fetchCurrentUser()
+      .then((remoteUser) => {
+        if (cancelled) return;
+        const mergedUser = saveRegisteredUser(normalizeAuthUser(remoteUser, user));
+        setUser((prev) => prev ? { ...prev, ...mergedUser } : mergedUser);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : '';
+        if (/401|unauthorized|未授权|jwt|token/i.test(message)) {
+          setAuthSessionMode(null);
+          logout();
+          setUser(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [setUser, user?.id]);
 
   useEffect(() => {
     if (!user) return;

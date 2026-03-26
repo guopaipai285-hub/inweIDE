@@ -13,6 +13,7 @@ import {
 } from './api';
 
 import { setAuthToken, getAuthToken, getAuthHeaders } from './utils/authToken';
+import { setAuthSessionMode } from './utils/authSession';
 export { setAuthToken, getAuthToken, getAuthHeaders };
 
 // ============================================
@@ -57,6 +58,7 @@ export async function registerUser(data: {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -68,6 +70,7 @@ export async function loginUser(studentId: string) {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -79,6 +82,7 @@ export async function adminLogin(username: string, password: string) {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -91,6 +95,7 @@ export async function getCurrentUser() {
 
 export function logout() {
   setAuthToken(null);
+  setAuthSessionMode(null);
 }
 
 export async function fetchTeacherDashboard() {

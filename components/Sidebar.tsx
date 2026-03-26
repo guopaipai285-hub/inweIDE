@@ -85,9 +85,20 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
   const isCollapsed = shouldAutoCollapse && !isHovered;
 
   // 使用 useCallback 缓存回调函数
+  const openOfficialHome = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.location.assign('/official-site/index.html');
+  }, []);
+
   const handleViewChange = useCallback(
-    (view: ViewState) => () => setView(view),
-    [setView]
+    (view: ViewState) => () => {
+      if (view === 'landing') {
+        openOfficialHome();
+        return;
+      }
+      setView(view);
+    },
+    [openOfficialHome, setView]
   );
 
   const closeAccountMenu = useCallback(() => {
@@ -207,7 +218,11 @@ export const Sidebar = React.memo<SidebarProps>(({ currentView, setView, user, o
                       <button
                         key={`mobile-${item.id}`}
                         onClick={() => {
-                          setView(item.id);
+                          if (item.id === 'landing') {
+                            openOfficialHome();
+                          } else {
+                            setView(item.id);
+                          }
                           closeMobileMenu();
                         }}
                         className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${

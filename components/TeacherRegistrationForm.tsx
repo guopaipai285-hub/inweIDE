@@ -4,6 +4,7 @@ import { createTeacherUser } from '../utils/userFactory';
 import { User, UserRole } from '../types';
 import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
 import { normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
+import { setAuthSessionMode } from '../utils/authSession';
 
 interface TeacherRegistrationFormProps {
   onSubmit: (user: User) => void;
@@ -305,7 +306,10 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
           {offlineCandidate && (
             <button
               type="button"
-              onClick={() => onSubmit(saveRegisteredUser(offlineCandidate))}
+              onClick={() => {
+                setAuthSessionMode('offline');
+                onSubmit(saveRegisteredUser(offlineCandidate));
+              }}
               className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
             >
               继续本机离线体验
