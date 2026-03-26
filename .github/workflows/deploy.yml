@@ -35,34 +35,35 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
-      # 在 runner 上打包（排除大文件，只打包源码）
-      - name: 打包源码
+      # 配置 SSH 密钥（rsync 需要）
+      - name: 配置 SSH
         if: steps.check.outputs.skip != 'true'
         run: |
-          tar -czf /tmp/deploy.tar.gz \
+          mkdir -p ~/.ssh
+          echo "${{ secrets.TENGXUNCLOUD_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.TENGXUNCLOUD_PORT }} ${{ secrets.TENGXUNCLOUD_IP }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      # rsync 增量同步（首次全量约5分钟，之后只传差异文件，几秒完成）
+      - name: 同步代码到服务器
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          rsync -avz --delete \
             --exclude='node_modules' \
             --exclude='dist' \
             --exclude='backend/node_modules' \
             --exclude='backend/dist' \
             --exclude='.git' \
             --exclude='.playwright-mcp' \
-            .
-          echo "📦 包大小: $(du -h /tmp/deploy.tar.gz | cut -f1)"
+            --exclude='plan' \
+            --exclude='.claude' \
+            --exclude='.env' \
+            --exclude='nginx-docker.conf' \
+            -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.TENGXUNCLOUD_PORT }} -o StrictHostKeyChecking=no" \
+            ./ ${{ secrets.TENGXUNCLOUD_USER }}@${{ secrets.TENGXUNCLOUD_IP }}:/var/www/futureide-docker/
+          echo "✅ 代码同步完成"
 
-      # SCP 传到服务器（图片压缩后只有约 17MB，几分钟内完成）
-      - name: 上传到服务器
-        if: steps.check.outputs.skip != 'true'
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.TENGXUNCLOUD_IP }}
-          username: ${{ secrets.TENGXUNCLOUD_USER }}
-          key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
-          port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          source: "/tmp/deploy.tar.gz"
-          target: "/tmp/"
-          strip_components: 1
-
-      # SSH 解压 + Docker 重建
+      # Docker 重建
       - name: 部署并重启
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
@@ -73,27 +74,9 @@ jobs:
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
           command_timeout: 15m
           script: |
-            cd /var/www
-
-            # 解压到临时目录
-            echo "📂 解压代码..."
-            rm -rf futureide-docker-new
-            mkdir futureide-docker-new
-            tar -xzf /tmp/deploy.tar.gz -C futureide-docker-new
-            rm -f /tmp/deploy.tar.gz
-
-            # 保留运行时配置
-            cp futureide-docker/.env futureide-docker-new/.env 2>/dev/null || true
-            cp futureide-docker/nginx-docker.conf futureide-docker-new/nginx-docker.conf 2>/dev/null || true
-            cp futureide-docker/docker-compose.yml futureide-docker-new/docker-compose.yml 2>/dev/null || true
-
-            # 原子切换
-            rm -rf futureide-docker-old
-            mv futureide-docker futureide-docker-old
-            mv futureide-docker-new futureide-docker
+            cd /var/www/futureide-docker
 
             # Docker 构建并重启
-            cd futureide-docker
             echo "🔨 Docker 构建并重启..."
             docker compose up -d --build 2>&1
 
@@ -128,6 +111,4 @@ jobs:
               docker logs futureide-backend --tail 10
             fi
 
-            # 清理
-            rm -rf /var/www/futureide-docker-old
             echo "🎉 部署完成！"
