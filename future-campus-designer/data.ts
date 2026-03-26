@@ -5,8 +5,8 @@ const STYLE_CAROUSEL_IMAGES = {
   wangjingLandscape: new URL('./photo/望京soho1.jpeg', import.meta.url).href,
   dongtanAerial: new URL('./photo/崇明东滩湿地科研宣教中心1.jpg', import.meta.url).href,
   dongtanWaterscape: new URL('./photo/崇明东滩湿地科研宣教中心2.jpg', import.meta.url).href,
-  bambooInterior: new URL('./photo/竹藤馆1.png', import.meta.url).href,
-  bambooExterior: new URL('./photo/竹藤馆2.png', import.meta.url).href,
+  bambooInterior: new URL('./photo/竹藤馆1.jpg', import.meta.url).href,
+  bambooExterior: new URL('./photo/竹藤馆2.jpg', import.meta.url).href,
 };
 
 export const CURRICULUM_MODULES: Module[] = [

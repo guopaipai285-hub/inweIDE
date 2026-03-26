@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 拉取代码
+      - name: 拉取代码（仅用于检查提交时间）
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
@@ -35,35 +35,7 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
-      # 打包源码（排除 node_modules/.git/dist 等大文件）
-      - name: 打包源码
-        if: steps.check.outputs.skip != 'true'
-        run: |
-          tar -czf /tmp/deploy.tar.gz \
-            --exclude='node_modules' \
-            --exclude='dist' \
-            --exclude='backend/node_modules' \
-            --exclude='backend/dist' \
-            --exclude='.git' \
-            --exclude='.playwright-mcp' \
-            .
-          echo "📦 包大小: $(du -h /tmp/deploy.tar.gz | cut -f1)"
-
-      # 上传压缩包到服务器
-      - name: 上传到服务器
-        if: steps.check.outputs.skip != 'true'
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.TENGXUNCLOUD_IP }}
-          username: ${{ secrets.TENGXUNCLOUD_USER }}
-          key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
-          port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          source: "/tmp/deploy.tar.gz"
-          target: "/tmp/"
-          strip_components: 1
-
-      # SSH 解压 + Docker 重建
-      - name: 部署并重启
+      - name: 部署到服务器
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
         with:
@@ -71,16 +43,30 @@ jobs:
           username: ${{ secrets.TENGXUNCLOUD_USER }}
           key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          command_timeout: 10m
+          command_timeout: 15m
           script: |
-            echo "📂 解压代码..."
-            mkdir -p /var/www/futureide-docker
             cd /var/www/futureide-docker
-            tar -xzf /tmp/deploy.tar.gz
-            rm -f /tmp/deploy.tar.gz
 
+            # 拉取最新代码（git pull 只传增量，几秒完成）
+            echo "📥 拉取最新代码..."
+            git fetch origin main 2>&1
+            git reset --hard origin/main 2>&1
+            echo "✅ 代码更新到: $(git log -1 --oneline)"
+
+            # Docker 构建并重启
             echo "📦 Docker 构建并重启..."
             docker compose up -d --build 2>&1
+
+            # 检查构建是否成功
+            BACKEND_STATUS=$(docker inspect futureide-backend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
+            FRONTEND_STATUS=$(docker inspect futureide-frontend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
+
+            if [ "$BACKEND_STATUS" != "running" ] || [ "$FRONTEND_STATUS" != "running" ]; then
+              echo "❌ 容器未正常启动！"
+              echo "后端: $BACKEND_STATUS, 前端: $FRONTEND_STATUS"
+              docker logs futureide-backend --tail 20 2>&1
+              exit 1
+            fi
 
             echo "⏳ 等待服务启动..."
             sleep 10
@@ -88,17 +74,19 @@ jobs:
             echo "🔍 容器状态："
             docker ps --format 'table {{.Names}}\t{{.Status}}'
 
+            # 验证前端
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80 2>/dev/null || echo "000")
             if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "301" ]; then
-              echo "✅ 部署成功！(HTTP $HTTP_CODE)"
+              echo "✅ 前端部署成功 (HTTP $HTTP_CODE)"
             else
               echo "⚠️ 前端 HTTP $HTTP_CODE"
             fi
 
-            BACKEND=$(docker exec futureide-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/api 2>/dev/null || echo "000")
-            if [ "$BACKEND" = "404" ] || [ "$BACKEND" = "200" ]; then
-              echo "✅ 后端 API 正常 (HTTP $BACKEND)"
+            # 验证后端健康检查
+            BACKEND=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health 2>/dev/null || echo "000")
+            if [ "$BACKEND" = "200" ]; then
+              echo "✅ 后端健康检查通过"
             else
-              echo "⚠️ 后端 HTTP $BACKEND"
+              echo "⚠️ 后端健康检查 HTTP $BACKEND"
               docker logs futureide-backend --tail 10
             fi
