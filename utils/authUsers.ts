@@ -7,6 +7,15 @@ const REGISTERED_USERS_KEY = 'futureide_registered_users_v1';
 
 type RegisteredUsersMap = Record<string, User>;
 
+function toTimestamp(value: unknown): number {
+  if (typeof value === 'number' && !isNaN(value)) return value;
+  if (typeof value === 'string') {
+    const ms = new Date(value).getTime();
+    if (!isNaN(ms)) return ms;
+  }
+  return Date.now();
+}
+
 function getLocalVisitDay(timestamp: number): string {
   const date = new Date(timestamp);
   const year = date.getFullYear();
@@ -89,8 +98,8 @@ export function normalizeAuthUser(rawUser: Partial<User> | null | undefined, exi
     role,
     permissions: existingUser?.permissions ?? createUserPermissions(role),
     passwordHash: rawUser?.passwordHash ?? existingUser?.passwordHash,
-    teacherProfile: role === UserRole.TEACHER ? (existingUser?.teacherProfile ?? rawUser?.teacherProfile) : undefined,
-    studentProfile: role === UserRole.STUDENT ? (existingUser?.studentProfile ?? rawUser?.studentProfile) : undefined,
+    teacherProfile: role === UserRole.TEACHER ? (rawUser?.teacherProfile ?? existingUser?.teacherProfile) : undefined,
+    studentProfile: role === UserRole.STUDENT ? (rawUser?.studentProfile ?? existingUser?.studentProfile) : undefined,
     level: Number(rawUser?.level ?? existingUser?.level ?? 1),
     points: Number(rawUser?.points ?? existingUser?.points ?? 0),
     projectsCompleted: Number(rawUser?.projectsCompleted ?? existingUser?.projectsCompleted ?? 0),
@@ -100,9 +109,9 @@ export function normalizeAuthUser(rawUser: Partial<User> | null | undefined, exi
     coursesEnrolled: role === UserRole.STUDENT
       ? Number(rawUser?.coursesEnrolled ?? existingUser?.coursesEnrolled ?? 0)
       : undefined,
-    createdAt: Number(rawUser?.createdAt ?? existingUser?.createdAt ?? now),
-    updatedAt: Number(rawUser?.updatedAt ?? now),
-    lastLoginAt: Number(rawUser?.lastLoginAt ?? existingUser?.lastLoginAt ?? now),
+    createdAt: toTimestamp(rawUser?.createdAt ?? existingUser?.createdAt ?? now),
+    updatedAt: toTimestamp(rawUser?.updatedAt ?? now),
+    lastLoginAt: toTimestamp(rawUser?.lastLoginAt ?? existingUser?.lastLoginAt ?? now),
     visitDays: mergeVisitDays(existingUser?.visitDays, rawUser?.visitDays, now),
   };
 }

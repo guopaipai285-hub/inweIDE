@@ -12,6 +12,9 @@ import {
   saveIdeProgress as saveIdeProgressCore,
 } from './api';
 
+import { setAuthToken, getAuthToken, getAuthHeaders } from './utils/authToken';
+export { setAuthToken, getAuthToken, getAuthHeaders };
+
 // ============================================
 // 配置
 // ============================================
@@ -22,33 +25,6 @@ function getApiBaseUrl() {
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
   if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
   return DEFAULT_API_BASE_URL;
-}
-
-// JWT Token 管理
-let authToken: string | null = null;
-
-export function setAuthToken(token: string | null) {
-  authToken = token;
-  if (token) {
-    localStorage.setItem('futureide_auth_token', token);
-  } else {
-    localStorage.removeItem('futureide_auth_token');
-  }
-}
-
-export function getAuthToken(): string | null {
-  if (!authToken) {
-    authToken = localStorage.getItem('futureide_auth_token');
-  }
-  return authToken;
-}
-
-export function getAuthHeaders(): HeadersInit {
-  const token = getAuthToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
@@ -466,7 +442,7 @@ export async function requestIDETextChat(options: {
   }
 
   const data = await response.json();
-  const text = data?.output?.choices?.[0]?.message?.content;
+  const text = data?.choices?.[0]?.message?.content;
 
   if (!text || typeof text !== 'string') {
     throw new Error('AI 响应格式异常');

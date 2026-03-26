@@ -17,8 +17,14 @@ async function bootstrap() {
     transform: true,
   }));
 
-  // 设置全局前缀
-  app.setGlobalPrefix('api');
+  // 设置全局前缀（排除健康检查端点）
+  app.setGlobalPrefix('api', { exclude: ['health'] });
+
+  // 健康检查端点（供 Docker HEALTHCHECK 使用）
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
 
   const port = process.env.PORT || 8000;
   await app.listen(port);
