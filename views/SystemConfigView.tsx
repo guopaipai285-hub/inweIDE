@@ -32,6 +32,13 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
   const [doubaoSaving, setDoubaoSaving] = useState(false);
   const [doubaoSaveSuccess, setDoubaoSaveSuccess] = useState(false);
 
+  // 修改密码
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdChanging, setPwdChanging] = useState(false);
+  const [pwdResult, setPwdResult] = useState<{ success: boolean; message: string } | null>(null);
+
   // 生图额度配置
   const [quotaStudent, setQuotaStudent] = useState(3);
   const [quotaTeacher, setQuotaTeacher] = useState(10);
@@ -455,6 +462,102 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
             className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {quotaSaving ? '保存中...' : '保存额度配置'}
+          </button>
+        </div>
+
+        {/* ─── 修改管理员密码 ─── */}
+        <div className="mt-8 bg-white rounded-2xl shadow-xl p-8 space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-gray-200">
+            <div className="text-4xl">🔒</div>
+            <div>
+              <h2 className="text-2xl font-bold text-gray-800">修改管理员密码</h2>
+              <p className="text-sm text-gray-600">修改当前管理员账号的登录密码</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">原密码</label>
+              <input
+                type="password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="输入当前密码"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">新密码</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="至少 6 位"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">确认新密码</label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                placeholder="再次输入新密码"
+              />
+            </div>
+          </div>
+
+          {pwdResult && (
+            <div className={`p-4 rounded-lg ${pwdResult.success ? 'bg-green-50 border border-green-200 text-green-700' : 'bg-red-50 border border-red-200 text-red-700'}`}>
+              {pwdResult.message}
+            </div>
+          )}
+
+          <button
+            onClick={async () => {
+              if (!oldPassword || !newPassword || !confirmPassword) {
+                setPwdResult({ success: false, message: '请填写所有密码字段' });
+                return;
+              }
+              if (newPassword !== confirmPassword) {
+                setPwdResult({ success: false, message: '两次输入的新密码不一致' });
+                return;
+              }
+              if (newPassword.length < 6) {
+                setPwdResult({ success: false, message: '新密码至少 6 位' });
+                return;
+              }
+              setPwdChanging(true);
+              setPwdResult(null);
+              try {
+                const base = getApiBase();
+                const token = localStorage.getItem('futureide_auth_token');
+                const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const r = await fetch(`${base}/api/auth/change-password`, {
+                  method: 'POST', headers,
+                  body: JSON.stringify({ oldPassword, newPassword }),
+                });
+                const data = await r.json();
+                if (r.ok && data.success) {
+                  setPwdResult({ success: true, message: '密码修改成功' });
+                  setOldPassword('');
+                  setNewPassword('');
+                  setConfirmPassword('');
+                } else {
+                  setPwdResult({ success: false, message: data.message || '密码修改失败' });
+                }
+              } catch {
+                setPwdResult({ success: false, message: '网络错误，请重试' });
+              } finally {
+                setPwdChanging(false);
+              }
+            }}
+            disabled={pwdChanging}
+            className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg hover:from-orange-700 hover:to-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {pwdChanging ? '修改中...' : '修改密码'}
           </button>
         </div>
       </div>
