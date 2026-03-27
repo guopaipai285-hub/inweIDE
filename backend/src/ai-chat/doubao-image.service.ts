@@ -61,7 +61,10 @@ export class DoubaoImageService {
   /** 检查用户是否还有额度 */
   async checkQuota(userId: string, role: string): Promise<{ allowed: boolean; used: number; limit: number }> {
     const quota = await this.getQuotaConfig();
-    const limit = (quota as any)[role] ?? DEFAULT_QUOTA.student;
+    // 只允许已知角色，防止非法角色绕过限制
+    const VALID_ROLES = ['student', 'teacher', 'admin'] as const;
+    const safeRole = VALID_ROLES.includes(role as any) ? role : 'student';
+    const limit = quota[safeRole as keyof ImageQuotaConfig] ?? DEFAULT_QUOTA.student;
 
     // -1 表示不限
     if (limit === -1) return { allowed: true, used: 0, limit: -1 };

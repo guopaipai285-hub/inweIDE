@@ -75,7 +75,11 @@ export class AiChatController {
         result.pipeTextStreamToResponse(res);
       } catch (error: any) {
         console.error('AI Chat Stream Error:', error.message);
-        res.status(500).json({ error: '系统服务错误，请稍后重试' });
+        if (!res.headersSent) {
+          res.status(500).json({ error: '系统服务错误，请稍后重试' });
+        } else {
+          res.end();
+        }
       }
     } else {
       try {

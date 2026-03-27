@@ -234,9 +234,14 @@ export function useAIChat(options: UseAIChatOptions = {}): UseAIChatReturn {
         userRole,
       });
 
-      // 检测 AI 回复中是否包含生图结果（图片 URL）
-      const hasImage = aiContent.includes('imageUrl') || aiContent.includes('.jpeg') || aiContent.includes('.png');
-      if (hasImage && enableTools) {
+      // 检测 AI 回复中是否包含生图结果
+      // 豆包返回的图片 URL 固定包含 volcengine 域名的签名 URL
+      if (canGenerateImage && (
+        aiContent.includes('volces.com') ||
+        aiContent.includes('volcengineapi.com') ||
+        aiContent.includes('"success":true') ||
+        aiContent.includes('"imageUrl"')
+      )) {
         setImageRoundsUsed(prev => prev + 1);
       }
 

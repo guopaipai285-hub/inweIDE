@@ -1,8 +1,20 @@
 // FutureIDE V1.7 - 前端 API 调用
 // 连接到 NestJS 后端
 
-import { IDEChatMessage, IDEStage, User, UserRole } from './types';
+import { IDEChatMessage, IDEStage, TeacherDashboardData, TeacherManagedClass, TeacherAccountRequest, User, UserRole } from './types';
 import { getSystemConfig } from './services/configService';
+import {
+  fetchProjectProgress as fetchProjectProgressCore,
+  saveProjectProgress as saveProjectProgressCore,
+  fetchProjectSubmissions as fetchProjectSubmissionsCore,
+  saveProjectSubmissions as saveProjectSubmissionsCore,
+  fetchIdeProgress as fetchIdeProgressCore,
+  saveIdeProgress as saveIdeProgressCore,
+} from './api';
+
+import { setAuthToken, getAuthToken, getAuthHeaders } from './utils/authToken';
+import { setAuthSessionMode } from './utils/authSession';
+export { setAuthToken, getAuthToken, getAuthHeaders };
 
 // ============================================
 // 配置
@@ -11,34 +23,9 @@ import { getSystemConfig } from './services/configService';
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
 function getApiBaseUrl() {
-  return (import.meta.env.VITE_API_URL as string | undefined) ?? DEFAULT_API_BASE_URL;
-}
-
-// JWT Token 管理
-let authToken: string | null = null;
-
-export function setAuthToken(token: string | null) {
-  authToken = token;
-  if (token) {
-    localStorage.setItem('futureide_auth_token', token);
-  } else {
-    localStorage.removeItem('futureide_auth_token');
-  }
-}
-
-export function getAuthToken(): string | null {
-  if (!authToken) {
-    authToken = localStorage.getItem('futureide_auth_token');
-  }
-  return authToken;
-}
-
-export function getAuthHeaders(): HeadersInit {
-  const token = getAuthToken();
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+  if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
+  return DEFAULT_API_BASE_URL;
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
@@ -61,6 +48,8 @@ export async function registerUser(data: {
   age?: number;
   avatar?: string;
   role: UserRole;
+  teacherProfile?: User['teacherProfile'];
+  studentProfile?: User['studentProfile'];
 }) {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
     method: 'POST',
@@ -69,6 +58,7 @@ export async function registerUser(data: {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -80,6 +70,7 @@ export async function loginUser(studentId: string) {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -91,6 +82,7 @@ export async function adminLogin(username: string, password: string) {
   });
   const result = await handleResponse<{ user: User; token: string }>(response);
   setAuthToken(result.token);
+  setAuthSessionMode('cloud');
   return result;
 }
 
@@ -103,6 +95,26 @@ export async function getCurrentUser() {
 
 export function logout() {
   setAuthToken(null);
+  setAuthSessionMode(null);
+}
+
+export async function fetchTeacherDashboard() {
+  const response = await fetch(`${getApiBaseUrl()}/api/users/teacher-dashboard`, {
+    headers: getAuthHeaders(),
+  });
+  return handleResponse<TeacherDashboardData>(response);
+}
+
+export async function updateTeacherDashboard(data: {
+  classes: TeacherManagedClass[];
+  accountRequests: TeacherAccountRequest[];
+}) {
+  const response = await fetch(`${getApiBaseUrl()}/api/users/teacher-dashboard`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  return handleResponse<TeacherDashboardData>(response);
 }
 
 // ============================================
@@ -163,12 +175,20 @@ export async function publishCourse(courseId: string) {
   return handleResponse<any>(response);
 }
 
+export async function deleteCourse(courseId: string) {
+  const response = await fetch(`${getApiBaseUrl()}/api/courses/${courseId}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  return handleResponse<any>(response);
+}
+
 // ============================================
 // 选课 API
 // ============================================
 
 export async function enrollCourse(courseId: string) {
-  const response = await fetch(`${getApiBaseUrl()}/api/enrollments?courseId=${courseId}`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/enrollments?courseId=${encodeURIComponent(courseId)}`, {
     method: 'POST',
     headers: getAuthHeaders(),
   });
@@ -197,21 +217,11 @@ export async function fetchMyCourses(status?: string) {
 // ============================================
 
 export async function fetchProjectProgress(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/progress/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const result = await handleResponse<{ data: any }>(response);
-  return result.data || { weeks: {} };
+  return fetchProjectProgressCore(userId, courseId);
 }
 
 export async function saveProjectProgress(userId: string, courseId: string, data: any) {
-  const response = await fetch(`${getApiBaseUrl()}/api/progress/${courseId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ data }),
-  });
-  return handleResponse<any>(response);
+  return saveProjectProgressCore(userId, courseId, data);
 }
 
 export async function markLessonComplete(courseId: string, week: number, lesson: number) {
@@ -228,20 +238,7 @@ export async function markLessonComplete(courseId: string, week: number, lesson:
 // ============================================
 
 export async function fetchProjectSubmissions(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/submissions/course/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const submissions = await handleResponse<any[]>(response);
-
-  // 转换为 key-value 格式
-  const map: Record<string, string> = {};
-  submissions.forEach(item => {
-    const key = `${item.week}.${item.lesson}.${item.fieldId}`;
-    map[key] = item.value;
-  });
-
-  return map;
+  return fetchProjectSubmissionsCore(userId, courseId);
 }
 
 export async function saveProjectSubmissions(
@@ -249,25 +246,7 @@ export async function saveProjectSubmissions(
   courseId: string,
   submissionsByKey: Record<string, string>
 ) {
-  // 转换为数组格式并逐个提交
-  const promises = Object.entries(submissionsByKey).map(([key, value]) => {
-    const match = key.match(/^(\d+)\.(\d+)\.(.+)$/);
-    if (!match) return Promise.resolve();
-
-    return fetch(`${getApiBaseUrl()}/api/submissions`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        courseId,
-        week: Number(match[1]),
-        lesson: Number(match[2]),
-        fieldId: match[3],
-        value,
-      }),
-    });
-  });
-
-  await Promise.all(promises);
+  return saveProjectSubmissionsCore(userId, courseId, submissionsByKey);
 }
 
 // ============================================
@@ -285,21 +264,11 @@ export type IDETelemetryPayload = {
 };
 
 export async function fetchIdeProgress(userId: string, courseId: string) {
-  const response = await fetch(
-    `${getApiBaseUrl()}/api/ide-progress/${courseId}`,
-    { headers: getAuthHeaders() }
-  );
-  const result = await handleResponse<{ data: any }>(response);
-  return result.data as IDETelemetryPayload | null;
+  return fetchIdeProgressCore(userId, courseId);
 }
 
 export async function saveIdeProgress(userId: string, courseId: string, data: IDETelemetryPayload) {
-  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${courseId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(),
-    body: JSON.stringify({ data }),
-  });
-  return handleResponse<any>(response);
+  return saveIdeProgressCore(userId, courseId, data);
 }
 
 // ============================================
@@ -478,7 +447,7 @@ export async function requestIDETextChat(options: {
   }
 
   const data = await response.json();
-  const text = data?.output?.choices?.[0]?.message?.content;
+  const text = data?.choices?.[0]?.message?.content;
 
   if (!text || typeof text !== 'string') {
     throw new Error('AI 响应格式异常');

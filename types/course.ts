@@ -1,8 +1,53 @@
 // 课程可见性枚举
 export enum CourseVisibility {
   PRIVATE = 'private',   // 私有(仅作者可见)
+  SCHOOL = 'school',     // 校内可见(仅本校师生可见)
   PUBLIC = 'public',     // 公开(所有人可见)
   DRAFT = 'draft'        // 草稿(仅作者可见)
+}
+
+export function normalizeCourseVisibility(value: unknown): CourseVisibility {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  switch (normalized) {
+    case CourseVisibility.PRIVATE:
+      return CourseVisibility.PRIVATE;
+    case CourseVisibility.SCHOOL:
+      return CourseVisibility.SCHOOL;
+    case CourseVisibility.PUBLIC:
+      return CourseVisibility.PUBLIC;
+    case CourseVisibility.DRAFT:
+      return CourseVisibility.DRAFT;
+    default:
+      return CourseVisibility.DRAFT;
+  }
+}
+
+export function getCourseVisibilityLabel(visibility: CourseVisibility): string {
+  switch (visibility) {
+    case CourseVisibility.PUBLIC:
+      return '完全公开';
+    case CourseVisibility.SCHOOL:
+      return '仅本校师生可见';
+    case CourseVisibility.PRIVATE:
+      return '仅发布者个人可见';
+    case CourseVisibility.DRAFT:
+    default:
+      return '草稿';
+  }
+}
+
+export function getCourseVisibilityIcon(visibility: CourseVisibility): string {
+  switch (visibility) {
+    case CourseVisibility.PUBLIC:
+      return 'public';
+    case CourseVisibility.SCHOOL:
+      return 'school';
+    case CourseVisibility.PRIVATE:
+      return 'lock';
+    case CourseVisibility.DRAFT:
+    default:
+      return 'draft';
+  }
 }
 
 // 课程内容块类型
@@ -69,6 +114,7 @@ export interface CourseConfig {
   author: string; // 课程作者（保留用于向后兼容）
   authorId: string; // 作者用户ID
   authorName: string; // 作者姓名
+  schoolScope?: string; // 发布者所属学校/机构作用域
 
   // 可见性和统计
   visibility: CourseVisibility; // 可见性
@@ -79,6 +125,11 @@ export interface CourseConfig {
   createdAt: number; // 创建时间戳
   updatedAt: number; // 更新时间戳
   publishedAt?: number; // 发布时间
+
+  // 发布来源信息
+  sourceTopicId?: string; // 对应教研课题 ID
+  sourceCourseType?: 'pbl' | 'standard' | 'activity' | 'club'; // 对应教研课程类型
+  sourceViewPath?: '/preview'; // 回到教研中心时默认打开的页面
 
   status: 'draft' | 'published' | 'archived'; // 课程状态
   weeks: WeekConfig[]; // 4 周课程内容

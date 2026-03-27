@@ -66,10 +66,11 @@ export default defineConfig(({ command, mode }) => {
       port: 3000,
       host: '0.0.0.0',
       proxy: {
-        // AI 聊天、课程助手等所有 /api/* 请求转发到后端（除 bing-images 外）
-        '/api': {
+        // /api/* 请求转发到后端（排除 bing-images，由 bingImageProxyPlugin 处理）
+        '^/api/(?!bing-images)': {
           target: 'http://localhost:8000',
           changeOrigin: true,
+          rewrite: (path: string) => path,
         },
       },
     },
