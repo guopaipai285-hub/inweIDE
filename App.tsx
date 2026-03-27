@@ -426,7 +426,7 @@ const App: React.FC = () => {
 
       <main
         className={`flex-1 h-full relative ${
-          view === 'course_creator' || view === 'published_course'
+          view === 'course_creator' || view === 'published_course' || view === 'system_config'
             ? 'overflow-y-auto overflow-x-hidden'
             : 'overflow-hidden'
         }`}
