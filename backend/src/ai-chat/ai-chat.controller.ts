@@ -131,7 +131,8 @@ export class AiChatController {
         res.write('data: [DONE]\n\n');
         res.end();
       } catch (error: any) {
-        res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+        console.error('AI Chat Stream Error:', error.message);
+        res.write(`data: ${JSON.stringify({ error: '系统服务错误，请稍后重试' })}\n\n`);
         res.end();
       }
     } else {
@@ -142,7 +143,8 @@ export class AiChatController {
           choices: [{ message: { role: 'assistant', content: result.text } }],
         });
       } catch (error: any) {
-        res.status(error.status || 500).json({ error: error.message || '调用失败' });
+        console.error('AI Chat Error:', error.message);
+        res.status(500).json({ error: '系统服务错误，请稍后重试' });
       }
     }
   }

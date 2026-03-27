@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { LessonConfig } from '../../types/course';
 import { ContentBlockRenderer } from './ContentBlockRenderer';
+import { InPageExternalViewer, useInPageExternalViewer } from './InPageExternalViewer';
 
 interface LessonRendererProps {
   lesson: LessonConfig;
@@ -26,6 +27,8 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   getSubmission,
   submitText
 }) => {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
+
   if (locked) {
     return (
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
@@ -40,7 +43,11 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const [from, to] = lesson.gradientColors || ['from-blue-500', 'to-blue-600'];
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+    <>
+    <div
+      className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden"
+      onClickCapture={handleExternalLinkCapture}
+    >
       {/* 课时标题 */}
       <div className={`bg-gradient-to-r ${from} ${to} p-3 text-white`}>
         <div className="flex items-center justify-between gap-3">
@@ -122,5 +129,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
         )}
       </div>
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 };

@@ -124,6 +124,12 @@ function generateAIReply(moduleId: string, userText: string, ability: number): s
   return `很好，继续推进。下一问：把你的想法改写成一句可执行任务（谁在什么地点做什么），并说出一个完成标准。`;
 }
 
+function getMetaCardWeight(items: string[] | undefined, baseWeight: number, itemWeight: number, charWeight: number) {
+  const safeItems = items ?? [];
+  const totalChars = safeItems.reduce((sum, item) => sum + item.length, 0);
+  return baseWeight + safeItems.length * itemWeight + Math.min(14, Math.ceil(totalChars / 16)) * charWeight;
+}
+
 export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) => {
   const chatStorageKey = `fc-ai-chat-${module.id}`;
   const abilityStorageKey = `fc-ai-ability-${module.id}`;
@@ -143,6 +149,20 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
   const [aiContext, setAiContext] = useState(defaultContext);
   const courseHostBridge = useCourseHostBridge();
   const { getItem, setItem } = useCoursePersistence();
+  const metaCardWeights = useMemo(() => {
+    const objectivesWeight = getMetaCardWeight(module.objectives, 20, 5, 1.4);
+    const toolsWeight = getMetaCardWeight(module.tools, 12, 3, 0.8);
+    const deliverablesWeight = module.deliverables ? getMetaCardWeight(module.deliverables, 15, 4, 1.1) : 0;
+    const rulesWeight = getMetaCardWeight(ENGINEERING_ACTION_RULES, 18, 4, 1.2);
+    const totalWeight = objectivesWeight + toolsWeight + deliverablesWeight + rulesWeight;
+
+    return {
+      objectives: `${(objectivesWeight / totalWeight) * 100}%`,
+      tools: `${(toolsWeight / totalWeight) * 100}%`,
+      deliverables: deliverablesWeight ? `${(deliverablesWeight / totalWeight) * 100}%` : undefined,
+      rules: `${(rulesWeight / totalWeight) * 100}%`,
+    };
+  }, [module.deliverables, module.objectives, module.tools]);
 
   useEffect(() => {
     const rawMessages = getItem(chatStorageKey);
@@ -301,31 +321,12 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
         </div>
       )}
 
-      <div className={`max-w-6xl mx-auto px-4 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 ${module.id === 'P4' ? '' : 'mt-16'}`}>
-        {/* Main Content: Waterfall Lessons */}
-        <div className="lg:col-span-9 space-y-12">
-          {module.lessons.map((lesson, index) => (
-            <section
-              key={lesson.id}
-              id={`lesson-${lesson.id}`}
-              className="min-h-[calc(100vh-240px)] scroll-mt-24"
-            >
-              <LessonCard
-                moduleId={module.id}
-                lesson={lesson}
-                index={index}
-                totalLessons={module.lessons.length}
-                aiAbility={aiAbility}
-                onAskAI={handleAskAI}
-              />
-            </section>
-          ))}
-        </div>
-
-        {/* Sidebar: Meta Info */}
-        <div className="lg:col-span-3 space-y-4">
-          {/* Objectives Card */}
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+      <div className={`max-w-6xl mx-auto px-4 md:px-8 ${module.id === 'P4' ? '' : 'mt-16'}`}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:flex xl:items-stretch">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[220px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.objectives, flexGrow: 1.2 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-red text-[20px]">track_changes</span>
               核心目标
@@ -342,8 +343,10 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             </ul>
           </div>
 
-          {/* Tools Card */}
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[190px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.tools, flexGrow: 0.9 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-blue text-[20px]">construction</span>
               关键工具
@@ -357,26 +360,31 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             </div>
           </div>
 
-          {/* Deliverables Card */}
-          {module.deliverables && (
-            <div className="bg-steam-yellow rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 relative overflow-hidden">
-               <span className="material-icons-round absolute -right-4 -bottom-4 text-7xl text-black/10 rotate-12">emoji_events</span>
-               <h3 className="font-display font-bold text-base text-steam-dark mb-3 relative z-10 flex items-center gap-2">
+          {module.deliverables ? (
+            <div
+              className="bg-steam-yellow rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 relative overflow-hidden xl:min-w-[220px] xl:max-w-none"
+              style={{ flexBasis: metaCardWeights.deliverables, flexGrow: 1 }}
+            >
+              <span className="material-icons-round absolute -right-4 -bottom-4 text-7xl text-black/10 rotate-12">emoji_events</span>
+              <h3 className="font-display font-bold text-base text-steam-dark mb-3 relative z-10 flex items-center gap-2">
                 <span className="material-icons-round text-[20px]">star</span>
                 本章成果
               </h3>
               <ul className="space-y-2 relative z-10">
                 {module.deliverables.map((item, i) => (
-                   <li key={i} className="flex items-center gap-2 font-bold text-steam-dark text-xs">
-                      <span className="material-icons-round text-[16px]">check_box</span>
-                      {item}
-                   </li>
+                  <li key={i} className="flex items-center gap-2 font-bold text-steam-dark text-xs">
+                    <span className="material-icons-round text-[16px]">check_box</span>
+                    {item}
+                  </li>
                 ))}
               </ul>
             </div>
-          )}
+          ) : null}
 
-          <div className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4">
+          <div
+            className="bg-white rounded-3xl border-2 border-steam-dark/30 shadow-cartoon-sm p-4 xl:min-w-[230px] xl:max-w-none"
+            style={{ flexBasis: metaCardWeights.rules, flexGrow: 1.15 }}
+          >
             <h3 className="font-display font-bold text-base text-steam-dark mb-3 flex items-center gap-2">
               <span className="material-icons-round text-steam-green text-[20px]">rule</span>
               工程行动准则
@@ -394,6 +402,24 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
           </div>
         </div>
 
+        <div className="mt-10 space-y-12">
+          {module.lessons.map((lesson, index) => (
+            <section
+              key={lesson.id}
+              id={`lesson-${lesson.id}`}
+              className="min-h-[calc(100vh-240px)] scroll-mt-24"
+            >
+              <LessonCard
+                moduleId={module.id}
+                lesson={lesson}
+                index={index}
+                totalLessons={module.lessons.length}
+                aiAbility={aiAbility}
+                onAskAI={handleAskAI}
+              />
+            </section>
+          ))}
+        </div>
       </div>
       {import.meta.env.DEV && courseHostBridge.onExportLocalData && (
         <div className="max-w-6xl mx-auto px-4 md:px-8 mt-8 flex justify-center">
@@ -401,7 +427,7 @@ export const ModuleDetail: React.FC<ModuleDetailProps> = ({ module, onBack }) =>
             type="button"
             onClick={courseHostBridge.onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>
@@ -515,7 +541,7 @@ const LessonCard: React.FC<{
             <div>
               <div className="font-bold text-steam-dark text-sm">完成本课后，点击按钮即可标记完成</div>
               <div className="text-xs text-gray-500 font-medium mt-0.5">
-                {isComplete ? '已标记本课完成（本地保存）' : '完成后点击“完成本课”即可'}
+                {isComplete ? '已标记本课完成' : '完成后点击“完成本课”即可'}
               </div>
             </div>
           </div>
@@ -752,7 +778,7 @@ const SegmentQuiz: React.FC<{
   }, [selected, submitted, storageKey, setItem]);
 
   const isCorrect = selected === qa.answerIndex;
-  const submitDisabled = selected === null;
+  const submitDisabled = selected === null || submitted;
 
   const askAIDirectly = () => {
     onAskAI({
@@ -790,7 +816,10 @@ const SegmentQuiz: React.FC<{
           <button
             key={idx}
             type="button"
-            onClick={() => setSelected(idx)}
+            onClick={() => {
+              setSelected(idx);
+              setSubmitted(false);
+            }}
             className={`text-left px-3 py-2 rounded-lg border text-sm font-semibold transition-colors ${
               selected === idx
                 ? 'border-steam-blue bg-steam-blue/10 text-steam-dark'
@@ -805,11 +834,15 @@ const SegmentQuiz: React.FC<{
         type="button"
         disabled={submitDisabled}
         onClick={handleSubmit}
-        className={`w-full mt-1 text-sm font-black text-white rounded-lg py-2.5 transition-opacity ${
-          submitDisabled ? 'bg-gray-300 cursor-not-allowed' : 'bg-steam-blue'
+        className={`w-full mt-1 text-sm font-black rounded-lg py-2.5 transition-colors ${
+          submitted
+            ? 'bg-gray-300 text-gray-700'
+            : submitDisabled
+              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+              : 'bg-steam-blue text-white'
         }`}
       >
-        提交答案
+        {submitted ? '已提交' : '提交答案'}
       </button>
       {submitted && (
         <div className={`text-sm font-semibold ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
@@ -851,6 +884,7 @@ const SegmentGame: React.FC<{
   }, [selected, checked, storageKey, setItem]);
 
   const toggleOption = (idx: number) => {
+    setChecked(false);
     setSelected((prev) =>
       prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx]
     );
@@ -911,9 +945,16 @@ const SegmentGame: React.FC<{
       <button
         type="button"
         onClick={handleCheck}
-        className="w-full mt-1 text-sm font-black text-white bg-steam-green rounded-lg py-2.5"
+        disabled={selected.length === 0 || checked}
+        className={`w-full mt-1 text-sm font-black rounded-lg py-2.5 transition-colors ${
+          checked
+            ? 'bg-gray-300 text-gray-700'
+            : selected.length === 0
+              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+              : 'bg-steam-green text-white'
+        }`}
       >
-        检查结果
+        {checked ? '已提交' : '检查结果'}
       </button>
       {checked && (
         <div className={`text-sm font-semibold ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
@@ -936,6 +977,7 @@ const SegmentSubmission: React.FC<{
 }> = ({ lessonId, segmentId, segmentTitle, lessonTitle, submission, aiAbility, onAskAI }) => {
   const storageKey = `fc-submission-${lessonId}-${segmentId}`;
   const [text, setText] = useState('');
+  const [savedText, setSavedText] = useState('');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [soloResult, setSoloResult] = useState<SoloLevelResult | null>(null);
   const [overallSolo, setOverallSolo] = useState<ReturnType<typeof evaluateOverallSolo> | null>(null);
@@ -946,7 +988,10 @@ const SegmentSubmission: React.FC<{
     if (!saved) return;
     try {
       const parsed = JSON.parse(saved);
-      if (typeof parsed?.text === 'string') setText(parsed.text);
+      if (typeof parsed?.text === 'string') {
+        setText(parsed.text);
+        setSavedText(parsed.text);
+      }
       if (typeof parsed?.savedAt === 'string') setSavedAt(parsed.savedAt);
       if (parsed?.soloResult && typeof parsed.soloResult?.label === 'string') {
         setSoloResult(parsed.soloResult as SoloLevelResult);
@@ -964,6 +1009,7 @@ const SegmentSubmission: React.FC<{
     const nextSoloResult = evaluateSoloLevel(text);
     setSoloResult(nextSoloResult);
     setSavedAt(timestamp);
+    setSavedText(text);
 
     let progress: SoloProgress = getDefaultSoloProgress();
     const rawProgress = getItem(SOLO_PROGRESS_KEY);
@@ -1037,6 +1083,10 @@ const SegmentSubmission: React.FC<{
     ];
   }, [segmentId, aiAbility]);
 
+  const isSynced = savedText.trim().length > 0 && text === savedText;
+  const canSave = text.trim().length > 0 && !isSynced;
+  const isDirty = text !== savedText;
+
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -1075,9 +1125,18 @@ const SegmentSubmission: React.FC<{
       <button
         type="button"
         onClick={handleSave}
-        className="w-full text-sm font-black text-white bg-steam-dark rounded-lg py-2.5"
+        disabled={!canSave}
+        className={`w-full text-sm font-black rounded-lg py-2.5 transition-colors ${
+          isSynced
+            ? 'bg-gray-300 text-gray-700'
+            : canSave
+              ? 'bg-steam-dark text-white'
+              : isDirty
+                ? 'bg-steam-dark/10 text-steam-dark'
+                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+        }`}
       >
-        本地保存
+        {isSynced ? '已提交' : '提交记录'}
       </button>
       {soloResult ? (
         <div className="rounded-lg border border-steam-yellow/40 bg-steam-yellow/10 p-2.5 space-y-1.5">
@@ -1120,7 +1179,7 @@ const AITriggerButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     aria-label="打开 AI 助教"
   >
     <span className="material-icons-round text-[14px]">smart_toy</span>
-    AI 提问
+    AI助教
   </button>
 );
 

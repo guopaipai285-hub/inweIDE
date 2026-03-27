@@ -172,6 +172,7 @@ export interface Badge {
   name: string;
   icon: string;
   color: string;
+  image?: string;
   unlocked: boolean;
   description: string;
 }

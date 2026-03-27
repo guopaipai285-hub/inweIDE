@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { RefObject, useEffect, useState } from 'react';
 
 type TimelineTheme = 'blue' | 'cyan' | 'purple' | 'amber';
 
@@ -46,7 +46,8 @@ export const LessonTimelineNav: React.FC<{
   weekLabel: string;
   lessons: LessonTimelineItem[];
   theme?: TimelineTheme;
-}> = ({ weekLabel, lessons, theme = 'blue' }) => {
+  scrollContainerRef?: RefObject<HTMLDivElement | null>;
+}> = ({ weekLabel, lessons, theme = 'blue', scrollContainerRef }) => {
   const [activeId, setActiveId] = useState(lessons[0]?.id ?? '');
   const styles = THEME_STYLES[theme];
 
@@ -58,16 +59,19 @@ export const LessonTimelineNav: React.FC<{
     if (!lessons.length) return;
 
     let frameId = 0;
+    const scrollContainer = scrollContainerRef?.current ?? window;
 
     const updateActive = () => {
       frameId = 0;
 
-      const offset = 176;
+      const offset = 168;
+      const containerTop =
+        scrollContainer instanceof Window ? 0 : scrollContainer.getBoundingClientRect().top;
       const anchors = lessons
         .map((lesson) => {
           const element = document.getElementById(lesson.id);
           if (!element) return null;
-          return { id: lesson.id, top: element.getBoundingClientRect().top };
+          return { id: lesson.id, top: element.getBoundingClientRect().top - containerTop };
         })
         .filter((lesson): lesson is { id: string; top: number } => lesson !== null);
 
@@ -89,35 +93,51 @@ export const LessonTimelineNav: React.FC<{
     };
 
     updateActive();
-    window.addEventListener('scroll', requestUpdate, { passive: true });
+    scrollContainer.addEventListener('scroll', requestUpdate, { passive: true });
     window.addEventListener('resize', requestUpdate);
 
     return () => {
       if (frameId) {
         window.cancelAnimationFrame(frameId);
       }
-      window.removeEventListener('scroll', requestUpdate);
+      scrollContainer.removeEventListener('scroll', requestUpdate);
       window.removeEventListener('resize', requestUpdate);
     };
-  }, [lessons]);
+  }, [lessons, scrollContainerRef]);
 
   const handleJump = (id: string) => {
     setActiveId(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const element = document.getElementById(id);
+    const scrollContainer = scrollContainerRef?.current;
+
+    if (!element) return;
+
+    if (scrollContainer) {
+      const targetTop =
+        scrollContainer.scrollTop +
+        element.getBoundingClientRect().top -
+        scrollContainer.getBoundingClientRect().top -
+        124;
+
+      scrollContainer.scrollTo({ top: targetTop, behavior: 'smooth' });
+      return;
+    }
+
+    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   if (!lessons.length) return null;
 
   return (
-    <div className="hidden md:flex flex-col items-center pt-8 w-16 flex-shrink-0 relative">
-      <div className="sticky top-24 flex w-full flex-col items-center">
+    <div className="lesson-timeline-nav-shell relative hidden w-[88px] shrink-0 self-stretch items-start justify-center lg:flex xl:w-[104px]">
+      <div className="lesson-timeline-nav sticky top-[104px] z-30 flex h-fit w-[48px] flex-col items-center self-start xl:w-[52px]">
         <div className={`w-12 h-12 rounded-full border-4 bg-white flex items-center justify-center font-black text-sm shadow-lg z-10 ${styles.badge}`}>
           {weekLabel}
         </div>
-        <div className="relative mt-1 flex w-full justify-center pb-2">
+        <div className="relative mt-1 flex w-[48px] justify-center pb-2 xl:w-[52px]">
           <div className={`absolute left-1/2 top-0 h-[calc(100vh-10rem)] w-1 -translate-x-1/2 rounded-full ${styles.rail}`}></div>
-          <div className="relative z-10 flex w-full flex-col items-center pt-7">
-            <div className="flex w-full flex-col items-center gap-5">
+          <div className="relative z-10 flex w-[48px] flex-col items-center pt-7 xl:w-[52px]">
+            <div className="flex w-[48px] flex-col items-center gap-5 xl:w-[52px]">
               {lessons.map((lesson, index) => {
                 const active = lesson.id === activeId;
                 return (

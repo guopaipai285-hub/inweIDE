@@ -1,5 +1,6 @@
 import { IDEChatMessage, IDEStage } from './types';
 import { getSystemConfig } from './services/configService';
+import { getAuthHeaders } from './utils/authToken';
 
 export type IDETelemetryPayload = {
   currentStage: IDEStage;
@@ -14,7 +15,9 @@ export type IDETelemetryPayload = {
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
 function getApiBaseUrl() {
-  return (import.meta.env.VITE_API_URL as string | undefined) ?? DEFAULT_API_BASE_URL;
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+  if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
+  return DEFAULT_API_BASE_URL;
 }
 
 async function parseApiPayload(response: Response) {
@@ -104,11 +107,13 @@ export async function requestIDETextChat(options: {
   return { text, model: data?.model || options.model || getSystemConfig().qwen.model };
 }
 
-export async function fetchProjectProgress(userId: string, projectId: string) {
-  const response = await fetch(`${getApiBaseUrl()}/api/progress/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`);
+export async function fetchProjectProgress(_userId: string, courseId: string) {
+  const response = await fetch(`${getApiBaseUrl()}/api/progress/${encodeURIComponent(courseId)}`, {
+    headers: getAuthHeaders(),
+  });
   const payload = await parseApiPayload(response);
 
-  const data = payload?.data?.data;
+  const data = payload?.data?.data ?? payload?.data;
   if (!data || typeof data !== 'object') {
     return { weeks: {} } as Record<string, unknown>;
   }
@@ -116,23 +121,23 @@ export async function fetchProjectProgress(userId: string, projectId: string) {
   return data as Record<string, unknown>;
 }
 
-export async function saveProjectProgress(userId: string, projectId: string, data: Record<string, unknown>) {
-  const response = await fetch(`${getApiBaseUrl()}/api/progress/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`, {
+export async function saveProjectProgress(_userId: string, courseId: string, data: Record<string, unknown>) {
+  const response = await fetch(`${getApiBaseUrl()}/api/progress/${encodeURIComponent(courseId)}`, {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ data }),
   });
 
   await parseApiPayload(response);
 }
 
-export async function fetchProjectSubmissions(userId: string, projectId: string) {
-  const response = await fetch(`${getApiBaseUrl()}/api/submissions/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`);
+export async function fetchProjectSubmissions(_userId: string, courseId: string) {
+  const response = await fetch(`${getApiBaseUrl()}/api/submissions/course/${encodeURIComponent(courseId)}`, {
+    headers: getAuthHeaders(),
+  });
   const payload = await parseApiPayload(response);
 
-  const items = Array.isArray(payload?.data?.items) ? payload.data.items : [];
+  const items = Array.isArray(payload?.data?.items) ? payload.data.items : (Array.isArray(payload) ? payload : []);
   const map: Record<string, string> = {};
 
   for (const item of items) {
@@ -148,8 +153,8 @@ export async function fetchProjectSubmissions(userId: string, projectId: string)
 }
 
 export async function saveProjectSubmissions(
-  userId: string,
-  projectId: string,
+  _userId: string,
+  courseId: string,
   submissionsByKey: Record<string, string>,
 ) {
   const items = Object.entries(submissionsByKey)
@@ -157,37 +162,38 @@ export async function saveProjectSubmissions(
       const match = key.match(/^(\d+)\.(\d+)\.(.+)$/);
       if (!match) return null;
       return {
+        courseId,
         week: Number(match[1]),
         lesson: Number(match[2]),
         fieldId: match[3],
         value,
       };
     })
-    .filter((item): item is { week: number; lesson: number; fieldId: string; value: string } => Boolean(item));
+    .filter((item): item is { courseId: string; week: number; lesson: number; fieldId: string; value: string } => Boolean(item));
 
-  const response = await fetch(`${getApiBaseUrl()}/api/submissions/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ items }),
+  // 后端是逐条 POST，批量提交
+  for (const item of items) {
+    const response = await fetch(`${getApiBaseUrl()}/api/submissions`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(item),
+    });
+    await parseApiPayload(response);
+  }
+}
+
+export async function fetchIdeProgress(_userId: string, courseId: string) {
+  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${encodeURIComponent(courseId)}`, {
+    headers: getAuthHeaders(),
   });
-
-  await parseApiPayload(response);
-}
-
-export async function fetchIdeProgress(userId: string, projectId: string) {
-  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`);
   const payload = await parseApiPayload(response);
-  return (payload?.data?.data ?? null) as IDETelemetryPayload | null;
+  return (payload?.data?.data ?? payload?.data ?? null) as IDETelemetryPayload | null;
 }
 
-export async function saveIdeProgress(userId: string, projectId: string, data: IDETelemetryPayload) {
-  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${encodeURIComponent(userId)}/${encodeURIComponent(projectId)}`, {
+export async function saveIdeProgress(_userId: string, courseId: string, data: IDETelemetryPayload) {
+  const response = await fetch(`${getApiBaseUrl()}/api/ide-progress/${encodeURIComponent(courseId)}`, {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ data }),
   });
 

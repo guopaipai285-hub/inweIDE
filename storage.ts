@@ -40,6 +40,8 @@ export function useLocalStorageState<T>(
   });
 
   const timeoutRef = useRef<NodeJS.Timeout>();
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -51,13 +53,18 @@ export function useLocalStorageState<T>(
 
     // 延迟写入
     timeoutRef.current = setTimeout(() => {
-      writeJson(key, value);
+      writeJson(key, latestValueRef.current);
     }, debounceMs);
+
+    // 页面关闭时强制写入，防止数据丢失
+    const flush = () => writeJson(key, latestValueRef.current);
+    window.addEventListener('beforeunload', flush);
 
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
+      window.removeEventListener('beforeunload', flush);
     };
   }, [key, value, debounceMs]);
 

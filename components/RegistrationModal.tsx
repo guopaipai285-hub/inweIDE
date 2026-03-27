@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
 import { User } from '../types';
-import RoleSelectionModal from './RoleSelectionModal';
+import RoleSelectionModal, { AuthSelection } from './RoleSelectionModal';
 import StudentRegistrationForm from './StudentRegistrationForm';
 import TeacherRegistrationForm from './TeacherRegistrationForm';
 import AdminLoginForm from './AdminLoginForm';
+import UserLoginForm from './UserLoginForm';
 
-type RegistrationStep = 'role-selection' | 'student-form' | 'teacher-form' | 'admin-login';
+type RegistrationStep =
+  | 'role-selection'
+  | 'student-login'
+  | 'student-register'
+  | 'teacher-login'
+  | 'teacher-register'
+  | 'admin-login';
 
 export const RegistrationModal: React.FC<{
   onSubmit: (user: User) => void;
@@ -13,14 +20,8 @@ export const RegistrationModal: React.FC<{
 }> = ({ onSubmit, onClose }) => {
   const [step, setStep] = useState<RegistrationStep>('role-selection');
 
-  const handleRoleSelect = (role: 'student' | 'teacher' | 'admin') => {
-    if (role === 'student') {
-      setStep('student-form');
-    } else if (role === 'teacher') {
-      setStep('teacher-form');
-    } else if (role === 'admin') {
-      setStep('admin-login');
-    }
+  const handleRoleSelect = (selection: AuthSelection) => {
+    setStep(selection);
   };
 
   const handleBack = () => {
@@ -31,11 +32,19 @@ export const RegistrationModal: React.FC<{
     return <RoleSelectionModal onSelectRole={handleRoleSelect} onClose={onClose} />;
   }
 
-  if (step === 'student-form') {
+  if (step === 'student-login') {
+    return <UserLoginForm role="student" onSubmit={onSubmit} onBack={handleBack} />;
+  }
+
+  if (step === 'student-register') {
     return <StudentRegistrationForm onSubmit={onSubmit} onBack={handleBack} />;
   }
 
-  if (step === 'teacher-form') {
+  if (step === 'teacher-login') {
+    return <UserLoginForm role="teacher" onSubmit={onSubmit} onBack={handleBack} />;
+  }
+
+  if (step === 'teacher-register') {
     return <TeacherRegistrationForm onSubmit={onSubmit} onBack={handleBack} />;
   }
 

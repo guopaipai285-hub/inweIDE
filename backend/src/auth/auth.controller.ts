@@ -16,6 +16,8 @@ export class AuthController {
     age?: number;
     avatar?: string;
     role: UserRole;
+    teacherProfile?: Record<string, unknown>;
+    studentProfile?: Record<string, unknown>;
   }) {
     return this.authService.register(body);
   }

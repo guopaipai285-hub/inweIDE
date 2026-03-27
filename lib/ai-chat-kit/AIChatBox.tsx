@@ -40,9 +40,9 @@ export interface AIChatBoxProps extends UseAIChatOptions {
   /** 自定义 className */
   className?: string;
   /** AI 头像（文字或 emoji） */
-  aiAvatar?: string;
-  /** 用户头像（文字或 emoji） */
-  userAvatar?: string;
+  aiAvatar?: React.ReactNode;
+  /** 用户头像（文字、emoji 或自定义节点） */
+  userAvatar?: React.ReactNode;
 }
 
 // ==================== 组件本体 ====================
@@ -136,6 +136,18 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
       : 'border-slate-100',
   };
 
+  const renderAvatar = (avatar: React.ReactNode, role: 'user' | 'assistant') => {
+    if (role === 'assistant' && React.isValidElement(avatar)) {
+      return <div className="shrink-0">{avatar}</div>;
+    }
+
+    return (
+      <div className="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-sm shrink-0">
+        {avatar}
+      </div>
+    );
+  };
+
   return (
     <div
       className={`flex flex-col rounded-2xl border overflow-hidden ${styles.container} ${className}`}
@@ -143,7 +155,7 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
     >
       {/* 标题栏 */}
       <div className={`px-4 py-3 border-b ${styles.header} flex items-center gap-2 shrink-0`}>
-        <span className="text-lg">{aiAvatar}</span>
+        <span className="flex shrink-0 items-center justify-center">{aiAvatar}</span>
         <span className="font-bold text-sm">{title}</span>
       </div>
 
@@ -155,9 +167,7 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
             className={`flex items-start gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
           >
             {/* 头像 */}
-            <div className="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-sm shrink-0">
-              {msg.role === 'user' ? userAvatar : aiAvatar}
-            </div>
+            {renderAvatar(msg.role === 'user' ? userAvatar : aiAvatar, msg.role)}
             {/* 气泡 */}
             <div
               className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
@@ -172,9 +182,7 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
         {/* 加载动画 */}
         {isLoading && (
           <div className="flex items-start gap-2">
-            <div className="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-sm shrink-0">
-              {aiAvatar}
-            </div>
+            {renderAvatar(aiAvatar, 'assistant')}
             <div className={`rounded-2xl px-4 py-2.5 ${styles.aiMsg}`}>
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 bg-current rounded-full animate-bounce opacity-60" style={{ animationDelay: '0ms' }} />

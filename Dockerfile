@@ -18,6 +18,9 @@ RUN npm run build
 # 安装轻量静态文件服务器，然后移除 node_modules 减小体积
 RUN npm install -g serve && rm -rf node_modules
 
+# 使用非 root 用户运行
+USER node
+
 # 暴露端口
 EXPOSE 3000
 

@@ -8,7 +8,7 @@ type LessonFrameProps = {
 export const LessonFrame: React.FC<LessonFrameProps> = ({ children, className }) => {
   return (
     <div
-      className={`group rounded-3xl border border-slate-200 bg-white/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[10px_10px_0_0_rgba(0,0,0,0.9)] ${
+      className={`group flex flex-col gap-[15px] rounded-3xl border border-slate-200 bg-white/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[10px_10px_0_0_rgba(0,0,0,0.9)] ${
         className ?? ''
       }`}
     >

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { StudentAIAssistant } from './StudentAIAssistant';
 
 export const SaveableTextArea = React.memo<{
   id: string;
@@ -11,25 +12,32 @@ export const SaveableTextArea = React.memo<{
   disabled?: boolean;
 }>(({ id, label, placeholder, rows = 3, value, onSubmit, savedValue, disabled }) => {
   const [draft, setDraft] = useState(value ?? savedValue ?? '');
-  const [justSaved, setJustSaved] = useState(false);
 
   useEffect(() => {
     if (value !== undefined) setDraft(value);
   }, [value]);
 
-  const canSubmit = !disabled && draft.trim().length > 0;
+  useEffect(() => {
+    if (value !== undefined) return;
+    setDraft(savedValue ?? '');
+  }, [savedValue, value]);
+
+  const normalizedSavedValue = savedValue ?? '';
+  const hasSavedSubmission = normalizedSavedValue.trim().length > 0;
+  const isSynced = hasSavedSubmission && draft === normalizedSavedValue;
+  const hasDraftContent = draft.trim().length > 0;
+  const canSubmit = !disabled && hasDraftContent && !isSynced;
+  const isDirty = draft !== normalizedSavedValue;
 
   return (
     <div className="bg-white rounded-xl p-4 border border-slate-200">
-      <div className="flex items-center justify-between gap-3 mb-2">
-        <label htmlFor={id} className="text-sm font-black text-slate-800">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <label htmlFor={id} className="flex-1 text-sm font-black text-slate-800">
           {label}
         </label>
-        {savedValue?.trim() ? (
-          <span className="text-[11px] font-bold text-emerald-600">已保存</span>
-        ) : (
-          <span className="text-[11px] font-bold text-slate-400">未提交</span>
-        )}
+        <div className="shrink-0">
+          <StudentAIAssistant fieldId={id} label={label} placeholder={placeholder} draft={draft} disabled={disabled} />
+        </div>
       </div>
       <textarea
         id={id}
@@ -40,24 +48,25 @@ export const SaveableTextArea = React.memo<{
         className="w-full rounded-lg border border-slate-200 p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:bg-slate-50"
         placeholder={placeholder}
       />
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="text-[11px] text-slate-500">
-          {justSaved ? '已提交保存（可继续修改再提交）' : '写完后点提交，内容会保存在本地'}
-        </div>
+      <div className="mt-3 flex justify-end">
         <button
           type="button"
           disabled={!canSubmit}
           onClick={() => {
             onSubmit(draft);
-            setJustSaved(true);
-            window.setTimeout(() => setJustSaved(false), 1200);
           }}
-          className={`rounded-xl px-4 py-2 text-xs font-black flex items-center gap-2 ${
-            canSubmit ? 'bg-primary hover:bg-primary-dark text-white' : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+          className={`rounded-xl border px-4 py-2 text-xs font-black flex items-center gap-2 transition-colors ${
+            isSynced
+              ? 'border-slate-300 bg-slate-300 text-slate-700 cursor-default'
+              : canSubmit
+                ? 'border-primary bg-primary hover:bg-primary-dark text-white'
+                : isDirty
+                  ? 'border-primary/25 bg-primary/10 text-primary'
+                  : 'border-slate-200 bg-slate-200 text-slate-500 cursor-not-allowed'
           }`}
         >
-          <span className="material-symbols-outlined text-[18px]">send</span>
-          提交
+          <span className="material-symbols-outlined text-[18px]">{isSynced ? 'check_circle' : 'send'}</span>
+          {isSynced ? '已提交' : '提交'}
         </button>
       </div>
     </div>
@@ -65,4 +74,3 @@ export const SaveableTextArea = React.memo<{
 });
 
 SaveableTextArea.displayName = 'SaveableTextArea';
-

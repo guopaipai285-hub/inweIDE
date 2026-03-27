@@ -1,14 +1,11 @@
 name: 自动部署到腾讯云
 
 on:
-  # 推送到 main 分支时触发（但不立即部署，只是标记有更新）
   push:
     branches: [main]
-  # 每天凌晨3点（北京时间）检查是否有新提交，有则部署
   schedule:
     # UTC 19:00 = 北京时间 03:00
     - cron: '0 19 * * *'
-  # 手动触发（在 GitHub Actions 页面点按钮）
   workflow_dispatch:
 
 jobs:
@@ -16,18 +13,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. 拉取代码
       - name: 拉取代码
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      # 2. 检查是否有新提交需要部署（定时触发时检查，手动和push触发跳过检查）
       - name: 检查是否需要部署
         id: check
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            # 检查最近24小时是否有新提交
             LAST_COMMIT_TIME=$(git log -1 --format=%ct)
             NOW=$(date +%s)
             DIFF=$((NOW - LAST_COMMIT_TIME))
@@ -36,33 +30,41 @@ jobs:
               echo "⏭️ 最近24小时无新提交，跳过部署"
             else
               echo "skip=false" >> $GITHUB_OUTPUT
-              echo "✅ 检测到新提交，开始部署"
             fi
           else
             echo "skip=false" >> $GITHUB_OUTPUT
-            echo "✅ 手动/推送触发，开始部署"
           fi
 
-      # 3. 安装 Node.js
-      - name: 安装 Node.js
+      # 配置 SSH 密钥（rsync 需要）
+      - name: 配置 SSH
         if: steps.check.outputs.skip != 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.TENGXUNCLOUD_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.TENGXUNCLOUD_PORT }} ${{ secrets.TENGXUNCLOUD_IP }} >> ~/.ssh/known_hosts 2>/dev/null
 
-      # 4. 安装依赖
-      - name: 安装依赖
+      # rsync 增量同步（首次全量约5分钟，之后只传差异文件，几秒完成）
+      - name: 同步代码到服务器
         if: steps.check.outputs.skip != 'true'
-        run: npm ci
+        run: |
+          rsync -avz --delete \
+            --exclude='node_modules' \
+            --exclude='dist' \
+            --exclude='backend/node_modules' \
+            --exclude='backend/dist' \
+            --exclude='.git' \
+            --exclude='.playwright-mcp' \
+            --exclude='plan' \
+            --exclude='.claude' \
+            --exclude='.env' \
+            --exclude='nginx-docker.conf' \
+            -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.TENGXUNCLOUD_PORT }} -o StrictHostKeyChecking=no" \
+            ./ ${{ secrets.TENGXUNCLOUD_USER }}@${{ secrets.TENGXUNCLOUD_IP }}:/var/www/futureide-docker/
+          echo "✅ 代码同步完成"
 
-      # 5. 构建项目
-      - name: 构建项目
-        if: steps.check.outputs.skip != 'true'
-        run: npm run build
-
-      # 6. 备份服务器当前版本
-      - name: 备份服务器当前版本
+      # Docker 重建
+      - name: 部署并重启
         if: steps.check.outputs.skip != 'true'
         uses: appleboy/ssh-action@v1
         with:
@@ -70,41 +72,43 @@ jobs:
           username: ${{ secrets.TENGXUNCLOUD_USER }}
           key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
           port: ${{ secrets.TENGXUNCLOUD_PORT }}
+          command_timeout: 15m
           script: |
-            cd /var/www/futureide
-            mkdir -p backups
-            tar -czf backups/backup_$(date +%Y%m%d_%H%M%S).tar.gz dist/ 2>/dev/null || true
+            cd /var/www/futureide-docker
 
-      # 7. 上传构建产物到服务器
-      - name: 上传构建产物
-        if: steps.check.outputs.skip != 'true'
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.TENGXUNCLOUD_IP }}
-          username: ${{ secrets.TENGXUNCLOUD_USER }}
-          key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
-          port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          source: "dist/*"
-          target: "/var/www/futureide/"
-          strip_components: 0
+            # Docker 构建并重启
+            echo "🔨 Docker 构建并重启..."
+            docker compose up -d --build 2>&1
 
-      # 8. 重启应用
-      - name: 重启应用
-        if: steps.check.outputs.skip != 'true'
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.TENGXUNCLOUD_IP }}
-          username: ${{ secrets.TENGXUNCLOUD_USER }}
-          key: ${{ secrets.TENGXUNCLOUD_SSH_KEY }}
-          port: ${{ secrets.TENGXUNCLOUD_PORT }}
-          script: |
-            cd /var/www/futureide
-            pm2 restart futureide || pm2 start ecosystem.config.js
-            sleep 3
-            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4173)
-            if [ "$HTTP_CODE" = "200" ]; then
-              echo "✅ 部署成功！应用运行正常"
-            else
-              echo "⚠️ 应用返回 HTTP $HTTP_CODE，请检查日志"
-              pm2 logs futureide --lines 20
+            # 检查构建是否成功
+            sleep 15
+            BACKEND_STATUS=$(docker inspect futureide-backend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
+            FRONTEND_STATUS=$(docker inspect futureide-frontend --format '{{.State.Status}}' 2>/dev/null || echo "missing")
+
+            if [ "$BACKEND_STATUS" != "running" ] || [ "$FRONTEND_STATUS" != "running" ]; then
+              echo "❌ 容器未正常启动！"
+              echo "后端: $BACKEND_STATUS, 前端: $FRONTEND_STATUS"
+              docker logs futureide-backend --tail 20 2>&1
+              exit 1
             fi
+
+            echo "🔍 容器状态："
+            docker ps --format 'table {{.Names}}\t{{.Status}}'
+
+            # 验证
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80 2>/dev/null || echo "000")
+            if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "301" ]; then
+              echo "✅ 前端部署成功 (HTTP $HTTP_CODE)"
+            else
+              echo "⚠️ 前端 HTTP $HTTP_CODE"
+            fi
+
+            BACKEND=$(docker exec futureide-backend curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health 2>/dev/null || echo "000")
+            if [ "$BACKEND" = "200" ]; then
+              echo "✅ 后端健康检查通过"
+            else
+              echo "⚠️ 后端健康检查 HTTP $BACKEND"
+              docker logs futureide-backend --tail 10
+            fi
+
+            echo "🎉 部署完成！"

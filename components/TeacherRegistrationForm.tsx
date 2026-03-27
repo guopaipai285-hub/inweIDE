@@ -1,41 +1,48 @@
 import React, { useState } from 'react';
+import { registerUser } from '../apiClient';
 import { createTeacherUser } from '../utils/userFactory';
-import { User } from '../types';
+import { User, UserRole } from '../types';
+import { AVATAR_PRESETS, getAvatarUrl } from '../utils/avatars';
+import { normalizeAuthUser, saveRegisteredUser } from '../utils/authUsers';
+import { setAuthSessionMode } from '../utils/authSession';
 
 interface TeacherRegistrationFormProps {
   onSubmit: (user: User) => void;
   onBack: () => void;
 }
 
-const AVATARS = [
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Lily', name: '女1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Sophie', name: '女2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Yuki', name: '女3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=Linda', name: '女4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=Maria', name: '女5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Emma', name: '女6' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Felix', name: '男1' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Jack', name: '男2' },
-  { url: 'https://api.dicebear.com/9.x/adventurer/svg?seed=Kai', name: '男3' },
-  { url: 'https://api.dicebear.com/9.x/big-smile/svg?seed=John', name: '男4' },
-  { url: 'https://api.dicebear.com/9.x/lorelei/svg?seed=David', name: '男5' },
-  { url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Alex', name: '男6' },
-];
+const AVATARS = AVATAR_PRESETS;
 
 const TITLES = ['讲师', '副教授', '教授', '助教', '其他'];
 
 const SPECIALTIES = [
-  '人工智能', '机器学习', '数据科学', 'Web开发', '移动开发',
-  '算法设计', '数据库', '网络安全', '云计算', '物联网',
-  '游戏开发', 'UI/UX设计', '软件工程', '计算机图形学', '嵌入式系统'
+  '设计',
+  '艺术与美术',
+  '数学',
+  '语文',
+  '英语',
+  '科学',
+  '信息科技',
+  '劳动技术',
+  '音乐',
+  '体育',
+  '心理健康',
+  '班主任工作',
+  '机器人',
+  '创客教育',
+  '项目式学习',
+  '跨学科融合',
+  '课程研发',
+  '社会实践'
 ];
 
 export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherRegistrationFormProps) {
   const [formData, setFormData] = useState({
     name: '',
+    studentId: `T-${Date.now().toString(36).toUpperCase()}`,
     gender: '男' as '男' | '女' | '其他',
     age: 35,
-    avatar: AVATARS[6].url,
+    avatar: getAvatarUrl({ gender: '男', role: UserRole.TEACHER, seed: 'teacher-default' }),
     title: '讲师',
     department: '',
     bio: '',
@@ -43,6 +50,9 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [offlineCandidate, setOfflineCandidate] = useState<User | null>(null);
 
   const toggleSpecialty = (specialty: string) => {
     setFormData(prev => ({
@@ -53,12 +63,15 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
+    setOfflineCandidate(null);
 
     // 验证
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = '请输入姓名';
+    if (!formData.studentId.trim()) newErrors.studentId = '请输入登录账号';
     if (formData.age < 22 || formData.age > 70) newErrors.age = '年龄应在 22-70 岁之间';
     if (!formData.department.trim()) newErrors.department = '请输入工作单位';
 
@@ -67,15 +80,44 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
       return;
     }
 
-    // 自动生成工号
-    const autoId = `T-${Date.now().toString(36).toUpperCase()}`;
-
-    // 创建用户
-    const user = createTeacherUser({
+    const localUser = createTeacherUser({
       ...formData,
-      studentId: autoId,
+      studentId: formData.studentId.trim(),
     });
-    onSubmit(user);
+    setIsSubmitting(true);
+
+    try {
+      const result = await registerUser({
+        name: formData.name,
+        studentId: formData.studentId.trim(),
+        gender: formData.gender,
+        age: formData.age,
+        avatar: formData.avatar,
+        role: UserRole.TEACHER,
+        teacherProfile: {
+          title: formData.title,
+          department: formData.department.trim(),
+          schoolName: formData.department.trim(),
+          bio: formData.bio.trim(),
+          specialties: formData.specialties,
+        },
+      });
+      const mergedUser = saveRegisteredUser(normalizeAuthUser(result.user as Partial<User>, localUser));
+      onSubmit(mergedUser);
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '注册失败，请重试';
+      if (message.includes('已被注册')) {
+        setSubmitError('这个账号已经注册过了，请直接登录');
+        setIsSubmitting(false);
+        return;
+      }
+
+      setSubmitError('当前无法连接云端。你可以继续本机离线体验，但教师账号和班级数据只会保存在这台设备。');
+      setOfflineCandidate(localUser);
+      setIsSubmitting(false);
+      return;
+    }
   };
 
   return (
@@ -109,6 +151,20 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
             {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>}
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              登录账号 <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.studentId}
+              onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              placeholder="请输入教师账号 / 工号"
+            />
+            {errors.studentId && <p className="text-red-500 text-sm mt-1">{errors.studentId}</p>}
+          </div>
+
           {/* 性别和年龄 */}
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -117,7 +173,14 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
               </label>
               <select
                 value={formData.gender}
-                onChange={(e) => setFormData({ ...formData, gender: e.target.value as any })}
+                onChange={(e) => {
+                  const gender = e.target.value as '男' | '女' | '其他';
+                  setFormData({
+                    ...formData,
+                    gender,
+                    avatar: getAvatarUrl({ gender, role: UserRole.TEACHER, seed: `${formData.name || 'teacher'}-${formData.department || 'new'}` }),
+                  });
+                }}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
               >
                 <option value="男">男</option>
@@ -176,7 +239,7 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
           {/* 专业领域（可选） */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              专业领域（可多选）
+              擅长领域（可多选）
             </label>
             <div className="flex flex-wrap gap-2">
               {SPECIALTIES.map(specialty => (
@@ -215,30 +278,49 @@ export default function TeacherRegistrationForm({ onSubmit, onBack }: TeacherReg
             <label className="block text-sm font-medium text-gray-700 mb-2">
               选择头像
             </label>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
               {AVATARS.map(avatar => (
                 <button
-                  key={avatar.url}
+                  key={avatar.id}
                   type="button"
                   onClick={() => setFormData({ ...formData, avatar: avatar.url })}
-                  className={`w-16 h-16 rounded-full overflow-hidden transition-all ${
+                  className={`group flex items-center justify-center rounded-[20px] border bg-white/90 p-1.5 transition-all ${
                     formData.avatar === avatar.url
-                      ? 'ring-3 ring-primary scale-110 shadow-lg'
-                      : 'hover:scale-105 hover:shadow-md ring-1 ring-gray-200'
+                      ? 'border-primary/40 bg-cyan-50 shadow-lg shadow-cyan-100'
+                      : 'border-slate-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:bg-white hover:shadow-md'
                   }`}
                 >
-                  <img src={avatar.url} alt={avatar.name} className="w-full h-full object-cover" />
+                  <img src={avatar.url} alt={avatar.name} className="aspect-[5/6] w-full max-w-[72px] rounded-[16px] object-cover shadow-sm" />
                 </button>
               ))}
             </div>
           </div>
 
           {/* 提交按钮 */}
+          {submitError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {submitError}
+            </div>
+          )}
+
+          {offlineCandidate && (
+            <button
+              type="button"
+              onClick={() => {
+                setAuthSessionMode('offline');
+                onSubmit(saveRegisteredUser(offlineCandidate));
+              }}
+              className="w-full rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              继续本机离线体验
+            </button>
+          )}
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-primary to-accent-green text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105"
+            className="w-full bg-gradient-to-r from-primary to-accent-green text-white py-3 rounded-lg font-medium hover:shadow-lg transition-all hover:scale-105 disabled:opacity-60 disabled:hover:scale-100"
+            disabled={isSubmitting}
           >
-            完成注册
+            {isSubmitting ? '注册中...' : '完成注册'}
           </button>
         </form>
       </div>

@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
 import { HumanLegDoFHook } from '../components/week2/HumanLegDoFHook';
 import { LegThreeSegmentViz } from '../components/week2/LegThreeSegmentViz';
 import { ServoTeardownLab } from '../components/week2/ServoTeardownLab';
 import { HexapodPartsLab } from '../components/week2/HexapodPartsLab';
 import { SaveableTextArea } from '../components/SaveableTextArea';
+import { InPageExternalViewer, useInPageExternalViewer } from '../components/course/InPageExternalViewer';
+import { HEXAPOD_THEME } from '../components/hexapodTheme';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
 
@@ -141,12 +144,12 @@ const StandardModal: React.FC<{ standard: StandardRef; onClose: () => void }> = 
     <Modal title="课程标准匹配" onClose={onClose}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip className="bg-blue-50 text-blue-700">
+          <Chip className={`${HEXAPOD_THEME.chips.neutral} border border-[#cad3d8]`}>
             {standard.publisher} · {standard.year}
           </Chip>
-          <Chip className="bg-emerald-50 text-emerald-700">{standard.matchLabel}</Chip>
+          <Chip className={`${HEXAPOD_THEME.chips.focus} border border-[#c8d3ca]`}>{standard.matchLabel}</Chip>
         </div>
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm text-slate-700 leading-relaxed">
+        <div className="rounded-xl bg-[#e4eaed] border border-[#cbd5da] p-3 text-sm text-slate-700 leading-relaxed">
           <div className="text-xs font-bold text-slate-500 mb-1">摘录（短句）</div>
           <div className="italic">{standard.excerpt}</div>
         </div>
@@ -191,13 +194,13 @@ const KnowledgePointCard: React.FC<{
 
       {open && (
         <div className="px-4 pb-4 space-y-4">
-          <div className="rounded-xl bg-amber-50 border border-amber-100 p-3">
-            <div className="text-xs font-black text-amber-700 mb-1">为什么重要</div>
-            <div className="text-sm text-amber-900">{point.whyItMatters}</div>
+          <div className={`rounded-xl p-3 ${HEXAPOD_THEME.surfaces.knowledge}`}>
+            <div className="text-xs font-black text-slate-600 mb-1">为什么重要</div>
+            <div className="text-sm text-slate-900">{point.whyItMatters}</div>
           </div>
 
           {point.standards?.length ? (
-            <details className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <details className="rounded-xl bg-[#e4e9ed] border border-[#ccd4d9] p-3">
               <summary className="cursor-pointer select-none text-xs font-black text-slate-800">
                 课程标准对照（老师备课用 · 只在需要时展开）
               </summary>
@@ -211,7 +214,7 @@ const KnowledgePointCard: React.FC<{
                         e.stopPropagation();
                         onOpenStandard(sid);
                       }}
-                      className="bg-blue-50 text-blue-700"
+                      className="bg-slate-100 text-slate-700 border border-slate-200"
                     >
                       标准：{s?.publisher ?? sid}
                     </Chip>
@@ -234,7 +237,7 @@ const KnowledgePointCard: React.FC<{
           ) : null}
 
           <div className="grid md:grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div className="rounded-xl bg-[#e3ebe4] border border-[#cad5ca] p-3">
               <div className="text-xs font-black text-slate-600 mb-2">课堂活动</div>
               <ul className="list-disc pl-5 text-sm text-slate-700 space-y-1">
                 {point.activities.map((a) => (
@@ -242,7 +245,7 @@ const KnowledgePointCard: React.FC<{
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div className="rounded-xl bg-[#e7e1e8] border border-[#d2c6d1] p-3">
               <div className="text-xs font-black text-slate-600 mb-2">快速检测</div>
               <ul className="list-disc pl-5 text-sm text-slate-700 space-y-1">
                 {point.checks.map((c) => (
@@ -253,8 +256,8 @@ const KnowledgePointCard: React.FC<{
           </div>
 
           {point.links?.length ? (
-            <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3">
-              <div className="text-xs font-black text-indigo-700 mb-2">外部解释/延伸阅读</div>
+            <div className="rounded-xl bg-white border border-slate-200 p-3">
+              <div className="text-xs font-black text-slate-700 mb-2">外部解释/延伸阅读</div>
               <ul className="space-y-2">
                 {point.links.map((l) => (
                   <li key={l.url} className="text-sm">
@@ -262,11 +265,11 @@ const KnowledgePointCard: React.FC<{
                       href={l.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-indigo-700 font-bold hover:underline"
+                      className="text-slate-800 font-bold hover:text-primary hover:underline"
                     >
                       {l.title}
                     </a>
-                    {l.note ? <span className="text-indigo-900/70"> · {l.note}</span> : null}
+                    {l.note ? <span className="text-slate-500"> · {l.note}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -355,7 +358,7 @@ const PWMSignalExplorer: React.FC = () => {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
       <div className="flex items-center justify-between mb-2">
-        <div className="font-black text-slate-900">PWM（舵机脉冲宽度）可视化</div>
+        <div className="font-black text-slate-900"><HexapodGlossaryTerm term="PWM" />（舵机脉冲宽度）可视化</div>
         <Chip className="bg-indigo-50 text-indigo-700">交互解释</Chip>
       </div>
 
@@ -373,7 +376,7 @@ const PWMSignalExplorer: React.FC = () => {
         </svg>
       </div>
 
-      <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-3">
+      <div className={`mt-2 rounded-xl p-3 ${HEXAPOD_THEME.surfaces.task}`}>
         <div className="flex items-center justify-between">
           <div className="text-xs font-black text-slate-700 flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-indigo-600">zoom_in</span>
@@ -432,11 +435,11 @@ const PWMSignalExplorer: React.FC = () => {
       </div>
 
       <div className="grid sm:grid-cols-3 gap-2 mt-3">
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div className="rounded-xl bg-[#e7e2e8] border border-[#d1c6d1] p-3">
           <div className="text-xs font-black text-slate-500">占空比（参考）</div>
           <div className="text-lg font-black text-slate-900">{duty}%</div>
         </div>
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div className="rounded-xl bg-[#e3ebe4] border border-[#cad5ca] p-3">
           <div className="text-xs font-black text-slate-500">角度（示意）</div>
           <div className="text-lg font-black text-slate-900">{Math.max(0, Math.min(180, angle))}°</div>
         </div>
@@ -459,11 +462,11 @@ const TorqueCalculator: React.FC = () => {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
       <div className="flex items-center justify-between mb-2">
-        <div className="font-black text-slate-900">扭矩（力臂）小实验</div>
+        <div className="font-black text-slate-900"><HexapodGlossaryTerm term="扭矩" />（<HexapodGlossaryTerm term="力臂" />）小实验</div>
         <Chip className="bg-emerald-50 text-emerald-700">交互计算</Chip>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div className="rounded-xl bg-[#efe5d9] border border-[#d8c8b6] p-3">
           <div className="text-sm text-slate-700 mb-1 flex items-center justify-between">
             <span>负载质量</span>
             <span className="font-black text-slate-900">{massG}g</span>
@@ -482,7 +485,7 @@ const TorqueCalculator: React.FC = () => {
             <span>400g</span>
           </div>
         </div>
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <div className="rounded-xl bg-[#e4eaed] border border-[#cad4d9] p-3">
           <div className="text-sm text-slate-700 mb-1 flex items-center justify-between">
             <span>力臂长度</span>
             <span className="font-black text-slate-900">{armCm}cm</span>
@@ -615,6 +618,7 @@ export const Week2MechanicalView: React.FC<{
   canCompleteLesson,
   getBlockReason,
 }) => {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const [activeStandardId, setActiveStandardId] = useState<string | null>(null);
   const isLessonCompleted = (lesson: 1 | 2 | 3 | 4) => lessonsCompleted.includes(lesson);
   const isLessonUnlocked = (lesson: 1 | 2 | 3 | 4) => (lesson === 1 ? true : isLessonCompleted((lesson - 1) as any));
@@ -972,7 +976,8 @@ export const Week2MechanicalView: React.FC<{
   );
 
   return (
-    <div className="flex flex-col gap-5 pb-20">
+    <>
+    <div className="flex flex-col gap-[15px] pb-20" onClickCapture={handleExternalLinkCapture}>
       {activeStandardId && (
         <StandardModal standard={STANDARDS[activeStandardId]} onClose={() => setActiveStandardId(null)} />
       )}
@@ -998,17 +1003,17 @@ export const Week2MechanicalView: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
-              <span className="material-symbols-outlined text-blue-500 text-base">schedule</span>
-              <span className="text-blue-700 font-bold">4 课时 / 180分钟</span>
+            <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.neutral}`}>
+              <span className="material-symbols-outlined text-slate-500 text-base">schedule</span>
+              <span className="text-slate-700 font-bold">4 课时 / 180分钟</span>
             </span>
-            <span className="flex items-center gap-1 bg-cyan-50 px-3 py-1 rounded-full">
-              <span className="material-symbols-outlined text-cyan-600 text-base">precision_manufacturing</span>
-              <span className="text-cyan-700 font-bold">机械结构解析</span>
+            <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.focus}`}>
+              <span className="material-symbols-outlined text-teal-600 text-base">precision_manufacturing</span>
+              <span className="text-teal-700 font-bold">机械结构解析</span>
             </span>
-            <span className="flex items-center gap-1 bg-amber-50 px-3 py-1 rounded-full">
-              <span className="material-symbols-outlined text-amber-600 text-base">engineering</span>
-              <span className="text-amber-700 font-bold">工程思维</span>
+            <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.strategy}`}>
+              <span className="material-symbols-outlined text-stone-600 text-base">engineering</span>
+              <span className="text-stone-700 font-bold">工程思维</span>
             </span>
           </div>
         </div>
@@ -1020,12 +1025,12 @@ export const Week2MechanicalView: React.FC<{
           {...lessons[0]}
           locked={false}
         />
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <HumanLegDoFHook />
           <LegThreeSegmentViz />
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <summary className="cursor-pointer select-none font-black text-red-600 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-red-50 hover:shadow-sm active:scale-[0.99]">
-              <span className="material-symbols-outlined text-[18px] text-red-600 transition-transform duration-200 group-hover:scale-110">
+            <summary className="cursor-pointer select-none font-black text-slate-800 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-slate-50 hover:shadow-sm active:scale-[0.99]">
+              <span className="material-symbols-outlined text-[18px] text-teal-600 transition-transform duration-200 group-hover:scale-110">
                 menu_book
               </span>
               知识卡（点点我学更多）
@@ -1040,7 +1045,7 @@ export const Week2MechanicalView: React.FC<{
           <QuickQuiz />
           <SaveableTextArea
             id="w2-1-dof-task"
-            label="提交：DOF 小任务（点亮第一课时）"
+            label="如果 6 条腿每条腿有 3 个关节，一共需要几个舵机？为什么？"
             placeholder="提示：先数自己一条腿（胯/膝/踝），再想：6 条腿要几个舵机？写下你的算式和理由。"
             rows={3}
             savedValue={getSubmission(1, 'dof_task')}
@@ -1050,15 +1055,15 @@ export const Week2MechanicalView: React.FC<{
             <div className="font-black text-slate-900 mb-2">一分钟总结</div>
             <div className="space-y-2 text-sm text-slate-700">
               <div className="flex items-start gap-2">
-                <span className="text-cyan-600 font-black">1</span>
+                <span className="text-teal-600 font-black">1</span>
                 <span>关节能动的“点”越多，自由度（DOF）就越多。</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-cyan-600 font-black">2</span>
+                <span className="text-teal-600 font-black">2</span>
                 <span>六足每腿 3 关节 → 18 个关节 → 控制更复杂。</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-cyan-600 font-black">3</span>
+                <span className="text-teal-600 font-black">3</span>
                 <span>先把“结构与命名”讲清楚，再写代码才不乱。</span>
               </div>
             </div>
@@ -1080,19 +1085,19 @@ export const Week2MechanicalView: React.FC<{
           locked={!isLessonUnlocked(2)}
         />
         {isLessonUnlocked(2) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <HexapodPartsLab />
           <SaveableTextArea
             id="w2-2-parts-task"
-            label="提交：结构命名小任务（点亮第二课时）"
+            label="写出六足机器人的 3 个关键部分，它们分别做什么？"
             placeholder="写出六足机器人的 3 个关键部分，并用一句话说它们分别做什么（机身/腿/舵机/控制板/电源…）。"
             rows={3}
             savedValue={getSubmission(2, 'parts_task')}
             onSubmit={(v) => onSubmitText(2, 'parts_task', v)}
           />
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <summary className="cursor-pointer select-none font-black text-red-600 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-red-50 hover:shadow-sm active:scale-[0.99]">
-              <span className="material-symbols-outlined text-[18px] text-red-600 transition-transform duration-200 group-hover:scale-110">
+            <summary className="cursor-pointer select-none font-black text-slate-800 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-slate-50 hover:shadow-sm active:scale-[0.99]">
+              <span className="material-symbols-outlined text-[18px] text-teal-600 transition-transform duration-200 group-hover:scale-110">
                 menu_book
               </span>
               知识卡（点点我学更多）
@@ -1105,7 +1110,7 @@ export const Week2MechanicalView: React.FC<{
           </details>
 
           <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <div className="font-black text-slate-900 mb-2">课堂挑战：18 关节映射（模板）</div>
+            <div className="font-black text-slate-900 mb-2">课堂挑战：18 关节<HexapodGlossaryTerm term="映射表" />（模板）</div>
             <div className="text-sm text-slate-700 mb-3">用这张“最小模板”先完成可沟通的映射（L/R + 前/中/后 + 关节 1/2/3）。</div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 font-mono text-[12px] text-slate-700 whitespace-pre-wrap">
 {`L1: J1(髋)  J2(膝)  J3(踝)
@@ -1164,7 +1169,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </details>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={2} />
           </div>
         )}
@@ -1184,17 +1189,17 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           locked={!isLessonUnlocked(3)}
         />
         {isLessonUnlocked(3) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <ServoTeardownLab />
           <ImageSubmitCard
             id="w2-3-servo-task"
-            label="提交：舵机拆解记录（上传图片点亮第三课时）"
+            label="上传舵机拆解记录图片"
             savedValue={getSubmission(3, 'servo_task')}
             onSubmit={(dataUrl) => onSubmitText(3, 'servo_task', dataUrl)}
           />
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <summary className="cursor-pointer select-none font-black text-red-600 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-red-50 hover:shadow-sm active:scale-[0.99]">
-              <span className="material-symbols-outlined text-[18px] text-red-600 transition-transform duration-200 group-hover:scale-110">
+            <summary className="cursor-pointer select-none font-black text-slate-800 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-slate-50 hover:shadow-sm active:scale-[0.99]">
+              <span className="material-symbols-outlined text-[18px] text-teal-600 transition-transform duration-200 group-hover:scale-110">
                 menu_book
               </span>
               知识卡（点点我学更多）
@@ -1207,16 +1212,16 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </details>
 
           <TorqueCalculator />
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <div className="font-black text-slate-900 mb-2">安全提醒：舵机最怕“卡死”</div>
-            <div className="rounded-xl bg-rose-50 border border-rose-100 p-3 text-sm text-rose-900 leading-relaxed">
-              当结构撞到机械极限、齿轮无法继续转动时，电机可能持续用力（堵转），产生热量和齿轮损伤。设计时要留
+            <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+              <div className="font-black text-slate-900 mb-2">安全提醒：舵机最怕“卡死”</div>
+            <div className={`rounded-xl p-3 text-sm text-slate-800 leading-relaxed ${HEXAPOD_THEME.surfaces.reflection}`}>
+              当结构撞到机械极限、齿轮无法继续转动时，电机可能持续用力（<HexapodGlossaryTerm term="堵转" />），产生热量和齿轮损伤。设计时要留
               “活动余量”，控制时要限制角度范围。
             </div>
           </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={3} />
           </div>
         )}
@@ -1236,10 +1241,10 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           locked={!isLessonUnlocked(4)}
         />
         {isLessonUnlocked(4) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <details className="group rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <summary className="cursor-pointer select-none font-black text-red-600 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-red-50 hover:shadow-sm active:scale-[0.99]">
-              <span className="material-symbols-outlined text-[18px] text-red-600 transition-transform duration-200 group-hover:scale-110">
+            <summary className="cursor-pointer select-none font-black text-slate-800 flex items-center gap-2 rounded-xl px-2 py-2 -mx-2 transition-all duration-200 hover:bg-slate-50 hover:shadow-sm active:scale-[0.99]">
+              <span className="material-symbols-outlined text-[18px] text-teal-600 transition-transform duration-200 group-hover:scale-110">
                 menu_book
               </span>
               知识卡（点点我学更多）
@@ -1254,15 +1259,18 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           <PWMSignalExplorer />
           <SaveableTextArea
             id="w2-4-pwm-task"
-            label="提交：PWM 记录（点亮第四课时-1）"
+            label="为什么“脉冲宽度”变了，舵机角度就会变？"
             placeholder="用一句话解释：为什么“脉冲宽度”变了，舵机角度就会变？（可以用 1ms/1.5ms/2ms 举例）"
             rows={3}
             savedValue={getSubmission(4, 'pwm_task')}
             onSubmit={(v) => onSubmitText(4, 'pwm_task', v)}
           />
+          <div className={`rounded-2xl p-4 text-sm text-slate-700 ${HEXAPOD_THEME.surfaces.task}`}>
+            工程记录也叫 <HexapodGlossaryTerm term="SOP" />：把步骤按顺序写清楚，别人照着也能完成。
+          </div>
           <SaveableTextArea
             id="w2-4-sop-task"
-            label="提交：工程记录（SOP）（点亮第四课时-2）"
+            label="请按顺序写出“拆解→拍照→标注→复原”的 4 步 SOP"
             placeholder={'写一个“拆解→拍照→标注→复原”的 4 步 SOP（每步一句话）。'}
             rows={3}
             savedValue={getSubmission(4, 'sop_task')}
@@ -1272,16 +1280,16 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
             <div className="font-black text-slate-900 mb-2">课堂小结：把“神经信号”说成三句话</div>
             <div className="space-y-2 text-sm text-slate-700">
               <div className="flex items-start gap-2">
-                <span className="text-indigo-600 font-black">1</span>
+                <span className="text-teal-600 font-black">1</span>
                 <span>控制信号是“周期性脉冲”，重复发送，舵机才会保持角度。</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-indigo-600 font-black">2</span>
+                <span className="text-teal-600 font-black">2</span>
                 <span>决定角度的关键参数是“高电平脉冲宽度”（例如 1.5ms）。</span>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-indigo-600 font-black">3</span>
-                <span>工程上必须做“校准”，否则左右不对称、步态会漂移。</span>
+                <span className="text-teal-600 font-black">3</span>
+                <span>工程上必须做“<HexapodGlossaryTerm term="校准" />”，否则左右不对称、步态会漂移。</span>
               </div>
             </div>
           </div>
@@ -1311,7 +1319,7 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
           </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={4} />
           </div>
         )}
@@ -1334,12 +1342,14 @@ R3: J1(髋)  J2(膝)  J3(踝)`}
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+                  title="导出本地数据"
           >
             导出本地数据
           </button>
         </div>
       )}
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 };

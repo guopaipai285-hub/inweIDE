@@ -73,12 +73,19 @@ export const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
 
     case 'textarea': {
       const [value, setValue] = React.useState(getSubmission(block.id));
-      const [saved, setSaved] = React.useState(false);
+      const savedValue = getSubmission(block.id);
+
+      React.useEffect(() => {
+        setValue(savedValue);
+      }, [block.id, savedValue]);
+
+      const isSynced = savedValue.trim().length > 0 && value === savedValue;
+      const hasDraftContent = value.trim().length > 0;
+      const canSubmit = hasDraftContent && !isSynced;
+      const isDirty = value !== savedValue;
 
       const handleSubmit = () => {
         submitText(block.id, value);
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
       };
 
       return (
@@ -93,13 +100,18 @@ export const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
           />
           <button
             onClick={handleSubmit}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              saved
-                ? 'bg-green-500 text-white'
-                : 'bg-blue-600 text-white hover:bg-blue-700'
+            disabled={!canSubmit}
+            className={`px-4 py-2 rounded-lg border font-medium transition-colors ${
+              isSynced
+                ? 'border-slate-300 bg-slate-300 text-slate-700'
+                : canSubmit
+                  ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                  : isDirty
+                    ? 'border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-slate-200 text-slate-500 cursor-not-allowed'
             }`}
           >
-            {saved ? '✓ 已保存' : '提交'}
+            {isSynced ? '✓ 已提交' : '提交'}
           </button>
         </div>
       );

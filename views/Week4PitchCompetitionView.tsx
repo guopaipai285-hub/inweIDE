@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { HexapodGlossaryTerm } from '../components/HexapodGlossary';
+import { InPageExternalViewer, useInPageExternalViewer } from '../components/course/InPageExternalViewer';
+import { HEXAPOD_THEME } from '../components/hexapodTheme';
 import { SaveableTextArea } from '../components/SaveableTextArea';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
@@ -150,7 +153,7 @@ const QuickSingleChoice: React.FC<{
       {picked && (
         <div
           className={`mt-3 rounded-xl p-3 text-sm border ${
-            picked.ok ? 'bg-emerald-50 border-emerald-100 text-emerald-900' : 'bg-rose-50 border-rose-100 text-rose-900'
+            picked.ok ? `${HEXAPOD_THEME.surfaces.focus} text-slate-800` : `${HEXAPOD_THEME.surfaces.reflection} text-slate-800`
           }`}
         >
           {picked.tip}
@@ -163,10 +166,10 @@ const QuickSingleChoice: React.FC<{
 const GoalRubricPicker: React.FC<{ storageKey: string }> = ({ storageKey }) => {
   const [picked, setPicked] = useLocalStorageState<string[]>(`${storageKey}_picked_v1`, []);
   const items = [
-    { id: 'safety', title: '安全与规则', desc: '不危险、合规、可控（最重要的底线）', color: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
-    { id: 'logic', title: '逻辑与证据', desc: '说得清楚、有数据/对照/图', color: 'bg-cyan-50 border-cyan-200 text-cyan-900' },
-    { id: 'innovation', title: '创意与独特性', desc: '别人没有的点：结构/算法/用途', color: 'bg-indigo-50 border-indigo-200 text-indigo-900' },
-    { id: 'value', title: '社会价值', desc: '解决真实问题：救援/巡检/环保等', color: 'bg-amber-50 border-amber-200 text-amber-900' },
+    { id: 'safety', title: '安全与规则', desc: '不危险、合规、可控（最重要的底线）', color: `${HEXAPOD_THEME.surfaces.focus} text-slate-900` },
+    { id: 'logic', title: '逻辑与证据', desc: '说得清楚、有数据/对照/图', color: `${HEXAPOD_THEME.surfaces.task} text-slate-900` },
+    { id: 'innovation', title: '创意与独特性', desc: '别人没有的点：结构/算法/用途', color: `${HEXAPOD_THEME.surfaces.team} text-slate-900` },
+    { id: 'value', title: '社会价值', desc: '解决真实问题：救援/巡检/环保等', color: `${HEXAPOD_THEME.surfaces.strategy} text-slate-900` },
   ];
 
   const toggle = (id: string) => {
@@ -180,7 +183,7 @@ const GoalRubricPicker: React.FC<{ storageKey: string }> = ({ storageKey }) => {
           <div className="font-black text-slate-900">目标校准：评审到底在看什么？</div>
           <div className="text-sm text-slate-600 mt-1">选 1-2 个你们最想“拉满”的维度（选多了反而讲不清）。</div>
         </div>
-        <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-700">
+        <div className={`rounded-xl px-3 py-2 text-[11px] text-slate-700 ${HEXAPOD_THEME.surfaces.task}`}>
           已选：<span className="font-black">{picked.length}</span>/2
         </div>
       </div>
@@ -215,14 +218,14 @@ const GoalRubricPicker: React.FC<{ storageKey: string }> = ({ storageKey }) => {
 
 const CompetitionBoard: React.FC = () => {
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-sky-50 via-white to-violet-50 border border-sky-200 p-4 shadow-sm">
+    <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-black text-slate-900 text-lg">赛事简介看板（点卡片进入官网）</div>
           <div className="text-sm text-slate-700 mt-1">先看规则与评审重点，再决定“做什么、怎么写申报”。</div>
         </div>
-        <div className="rounded-xl bg-white border border-sky-200 px-3 py-2 text-[11px] text-slate-700 shadow-sm">
-          记忆点：<span className="font-black">规则</span> → <span className="font-black">证据</span> → <span className="font-black">表达</span>
+        <div className={`rounded-xl px-3 py-2 text-[11px] text-slate-700 shadow-sm ${HEXAPOD_THEME.surfaces.task}`}>
+          记忆点：<span className="font-black">规则</span> → <span className="font-black"><HexapodGlossaryTerm term="证据链" /></span> → <span className="font-black">表达</span>
         </div>
       </div>
 
@@ -233,7 +236,7 @@ const CompetitionBoard: React.FC = () => {
             href={c.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="group rounded-2xl border border-sky-200 bg-white/95 shadow-sm hover:shadow-[0_12px_30px_-12px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 transition-all overflow-hidden"
+            className="group rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-[0_12px_30px_-14px_rgba(15,23,42,0.16)] hover:-translate-y-0.5 transition-all overflow-hidden"
             title="点击打开网站（新标签页）"
           >
             <div className={`p-4 text-white bg-gradient-to-r ${c.accent} shadow-inner`}>
@@ -253,7 +256,7 @@ const CompetitionBoard: React.FC = () => {
                     href={c.extraLink.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-black bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-full px-3 py-1.5"
+                    className="inline-flex items-center gap-2 text-xs font-black bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full px-3 py-1.5"
                     title={c.extraLink.note}
                     onClick={(e) => e.stopPropagation()}
                   >
@@ -396,6 +399,7 @@ export const Week4PitchCompetitionView: React.FC<{
   canCompleteLesson,
   getBlockReason,
 }) => {
+  const { viewer, closeViewer, handleExternalLinkCapture } = useInPageExternalViewer();
   const isLessonCompleted = (lesson: 1 | 2 | 3 | 4) => lessonsCompleted.includes(lesson);
   const isLessonUnlocked = (lesson: 1 | 2 | 3 | 4) => (lesson === 1 ? true : isLessonCompleted((lesson - 1) as any));
 
@@ -426,7 +430,8 @@ export const Week4PitchCompetitionView: React.FC<{
   );
 
   return (
-    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-5">
+    <>
+    <div className="max-w-5xl mx-auto p-4 md:p-8 space-y-[15px]" onClickCapture={handleExternalLinkCapture}>
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -447,17 +452,17 @@ export const Week4PitchCompetitionView: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-sm mt-1">
-          <span className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
-            <span className="material-symbols-outlined text-blue-500 text-base">schedule</span>
-            <span className="text-blue-700 font-bold">4 课时 / 180分钟</span>
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.neutral}`}>
+            <span className="material-symbols-outlined text-slate-500 text-base">schedule</span>
+            <span className="text-slate-700 font-bold">4 课时 / 180分钟</span>
           </span>
-          <span className="flex items-center gap-1 bg-amber-50 px-3 py-1 rounded-full">
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.strategy}`}>
             <span className="material-symbols-outlined text-amber-600 text-base">emoji_events</span>
-            <span className="text-amber-700 font-bold">竞赛对接</span>
+            <span className="text-slate-700 font-bold">竞赛对接</span>
           </span>
-          <span className="flex items-center gap-1 bg-emerald-50 px-3 py-1 rounded-full">
+          <span className={`flex items-center gap-1 px-3 py-1 rounded-full ${HEXAPOD_THEME.chips.focus}`}>
             <span className="material-symbols-outlined text-emerald-600 text-base">campaign</span>
-            <span className="text-emerald-700 font-bold">表达与答辩</span>
+            <span className="text-slate-700 font-bold">表达与答辩</span>
           </span>
         </div>
       </motion.div>
@@ -468,7 +473,7 @@ export const Week4PitchCompetitionView: React.FC<{
           {...lessons[0]}
           locked={!isLessonUnlocked(1)}
         />
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
           <CompetitionBoard />
           <GoalRubricPicker storageKey={`${storageKeyPrefix}_w4l1_rubric`} />
           <QuickSingleChoice
@@ -482,7 +487,7 @@ export const Week4PitchCompetitionView: React.FC<{
           />
           <SaveableTextArea
             id="w4-1-goal"
-            label="提交：我的参赛目标（点亮第一课时）"
+            label="你们的参赛目标是什么？最想拿分的是哪一项？"
             placeholder="例：我们要参加【X赛项】。我们最想拿分的是【安全/逻辑/创意/价值】。我们要解决的问题是……"
             rows={3}
             savedValue={getSubmission(1, 'goal')}
@@ -505,7 +510,7 @@ export const Week4PitchCompetitionView: React.FC<{
           locked={!isLessonUnlocked(2)}
         />
         {isLessonUnlocked(2) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
               <div className="font-black text-slate-900">项目三要素（比赛版）</div>
               <div className="mt-2 grid md:grid-cols-3 gap-3 text-sm">
@@ -514,16 +519,16 @@ export const Week4PitchCompetitionView: React.FC<{
                   { t: '2) 我的解决方案', d: '机器人做什么动作？用什么传感器/结构？' },
                   { t: '3) 技术的独特性', d: '为什么你们更好？有什么证据/对照？' },
                 ].map((x) => (
-                  <div key={x.t} className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <div key={x.t} className="rounded-2xl bg-[#e4e8ec] border border-[#cbd4d9] p-4">
                     <div className="font-black text-slate-900">{x.t}</div>
                     <div className="text-slate-700 mt-1">{x.d}</div>
                   </div>
                 ))}
               </div>
 
-              <details className="mt-3 rounded-2xl bg-slate-50 border border-slate-200 p-3">
+              <details className="mt-3 rounded-2xl bg-[#e8e2e9] border border-[#d0c6d0] p-3">
                 <summary className="cursor-pointer select-none text-xs font-black text-slate-800">
-                  课本对照 & 课程标准（只标重点）
+                  课本对照与课程标准
                 </summary>
                 <div className="mt-2 text-[12px] text-slate-700 leading-relaxed space-y-2">
                   <div className="rounded-lg bg-white border border-slate-200 p-2">
@@ -554,7 +559,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-2-three"
-              label="提交：项目三要素（点亮第二课时）"
+              label="请按顺序写出项目三要素：问题、方案、独特性"
               placeholder={'按顺序写：1) 问题 2) 方案 3) 独特性（每条 1-2 句）。'}
               rows={3}
               savedValue={getSubmission(2, 'three')}
@@ -562,7 +567,7 @@ export const Week4PitchCompetitionView: React.FC<{
             />
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={2} />
           </div>
         )}
@@ -582,13 +587,13 @@ export const Week4PitchCompetitionView: React.FC<{
           locked={!isLessonUnlocked(3)}
         />
         {isLessonUnlocked(3) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">申报书草稿（最小可用模板）</div>
+              <div className="font-black text-slate-900"><HexapodGlossaryTerm term="申报书" />草稿模板</div>
               <div className="mt-2 text-sm text-slate-700 leading-relaxed">
                 你不需要一次写完“完美申报书”。先写一个能让别人看懂的版本，再逐步润色。
               </div>
-              <div className="mt-3 rounded-2xl bg-slate-50 border border-slate-200 p-3 font-mono text-[12px] text-slate-700 whitespace-pre-wrap">
+              <div className="mt-3 rounded-2xl bg-[#e4e8ec] border border-[#cad4da] p-3 font-mono text-[12px] text-slate-700 whitespace-pre-wrap">
 {`① 项目名称：____
 ② 发现的问题：谁遇到？在哪？有什么影响？
 ③ 解决方案：机器人做什么？用到哪些结构/传感器/控制？
@@ -606,7 +611,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-3-application"
-              label="提交：申报书草稿（点亮第三课时）"
+              label="请先写一版申报书草稿"
               placeholder="按模板写一版即可（可先短后长）。"
               rows={3}
               savedValue={getSubmission(3, 'application')}
@@ -614,7 +619,7 @@ export const Week4PitchCompetitionView: React.FC<{
             />
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={3} />
           </div>
         )}
@@ -634,9 +639,9 @@ export const Week4PitchCompetitionView: React.FC<{
           locked={!isLessonUnlocked(4)}
         />
         {isLessonUnlocked(4) ? (
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex flex-col gap-4">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-[15px]">
             <div className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="font-black text-slate-900">3 分钟 Pitch（最小可用脚本）</div>
+              <div className="font-black text-slate-900">3 分钟 <HexapodGlossaryTerm term="Pitch" /> 参考脚本</div>
               <div className="mt-2 grid md:grid-cols-3 gap-3 text-sm">
                 {[
                   { t: '0:00-0:20 我们是谁', d: '战队名 + 一句话使命' },
@@ -645,7 +650,7 @@ export const Week4PitchCompetitionView: React.FC<{
                   { t: '2:20-2:50 安全与规则', d: '怎么确保安全/合规' },
                   { t: '2:50-3:00 结尾一句话', d: '一句“记得住”的口号' },
                 ].map((x) => (
-                  <div key={x.t} className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <div key={x.t} className="rounded-2xl bg-[#e8e1e9] border border-[#d1c6d0] p-4">
                     <div className="font-black text-slate-900">{x.t}</div>
                     <div className="text-slate-700 mt-1">{x.d}</div>
                   </div>
@@ -655,7 +660,7 @@ export const Week4PitchCompetitionView: React.FC<{
 
             <SaveableTextArea
               id="w4-4-pitch"
-              label="提交：我的 3 分钟 Pitch 脚本（点亮第四课时）"
+              label="请写出你的 3 分钟 Pitch 脚本"
               placeholder="按上面的 5 段写：每段 1-2 句。越短越容易背。"
               rows={3}
               savedValue={getSubmission(4, 'pitch')}
@@ -680,7 +685,7 @@ export const Week4PitchCompetitionView: React.FC<{
             </div>
           </motion.div>
         ) : (
-          <div className="mt-4">
+          <div>
             <LockedPlaceholder need={4} />
           </div>
         )}
@@ -699,12 +704,14 @@ export const Week4PitchCompetitionView: React.FC<{
             type="button"
             onClick={onExportLocalData}
             className="rounded-full bg-gradient-to-r from-primary via-[#15bfb7] to-accent-green px-3 py-1.5 text-xs font-black text-white shadow-[0_10px_20px_rgba(15,160,189,0.18)] hover:brightness-105"
-            title="导出本地数据（仅开发环境）"
+            title="导出本地数据"
           >
             导出本地数据
           </button>
         </div>
       )}
     </div>
+    <InPageExternalViewer viewer={viewer} onClose={closeViewer} />
+    </>
   );
 };

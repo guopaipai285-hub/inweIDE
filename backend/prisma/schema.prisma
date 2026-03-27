@@ -27,6 +27,7 @@ enum Gender {
 
 enum CourseVisibility {
   PRIVATE
+  SCHOOL
   PUBLIC
   DRAFT
 }
@@ -134,6 +135,7 @@ model Course {
   // 作者信息
   authorId        String
   authorName      String
+  schoolScope     String?
   author          User             @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: Cascade)
 
   // 分类
@@ -166,6 +168,7 @@ model Course {
   @@index([categoryId])
   @@index([status])
   @@index([visibility])
+  @@index([schoolScope])
   @@map("courses")
 }
 
@@ -426,4 +429,3 @@ model SystemConfig {
   @@index([key])
   @@map("system_configs")
 }
-

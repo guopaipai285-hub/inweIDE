@@ -7,7 +7,9 @@ const STORAGE_KEY = 'futureide_system_config_v1';
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 
 function getApiBaseUrl() {
-  return (import.meta.env.VITE_API_URL as string | undefined) ?? DEFAULT_API_BASE_URL;
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+  if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
+  return DEFAULT_API_BASE_URL;
 }
 
 /**

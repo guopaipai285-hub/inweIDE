@@ -69,7 +69,7 @@ export const Hero: React.FC<HeroProps> = ({ onViewLearningPath }) => {
             <div className="mt-4 px-2 flex justify-between items-center">
               <div>
                 <h3 className="font-display font-bold text-xl text-steam-dark">上海市实验学校校园更新</h3>
-                <p className="text-sm text-gray-500">示例项目展示</p>
+                <p className="text-sm text-gray-500">项目展示</p>
               </div>
               <HostLink
                 href={FEATURED_CAMPUS_VIDEO_URL}

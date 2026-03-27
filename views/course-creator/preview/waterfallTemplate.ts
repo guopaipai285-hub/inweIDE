@@ -13,6 +13,7 @@ export interface StandardReference {
   source: string;
   keyPoint: string;
   url: string;
+  image?: string;
 }
 
 export interface LessonMinimalTemplate {
@@ -52,6 +53,10 @@ export interface SegmentQa {
 export interface SegmentSubmission {
   label: string;
   placeholder: string;
+  allowUpload?: boolean;
+  requireUpload?: boolean;
+  uploadLabel?: string;
+  helperText?: string;
 }
 
 export interface SegmentResource {
@@ -62,7 +67,7 @@ export interface SegmentResource {
 }
 
 export interface SegmentPracticeCard {
-  mode: 'worksheet' | 'game' | 'homework' | 'annotate';
+  mode: 'worksheet' | 'game' | 'homework' | 'annotate' | 'canvas' | 'prompt_builder';
   title: string;
   guide: string;
   worksheetPrompts?: string[];
@@ -80,6 +85,22 @@ export interface SegmentPracticeCard {
     requireText?: boolean;
     requireImage?: boolean;
     minStrokes?: number;
+  };
+  canvas?: {
+    textLabel: string;
+    textPlaceholder: string;
+    inspirationPrompts: string[];
+    aiActionLabel?: string;
+  };
+  promptBuilder?: {
+    searchSuggestions: string[];
+    categories: Array<{
+      id: string;
+      label: string;
+      options: string[];
+    }>;
+    noteLabel?: string;
+    notePlaceholder?: string;
   };
 }
 
@@ -102,6 +123,7 @@ export interface WaterfallLesson {
   title: string;
   duration: string;
   description: string;
+  image?: string;
   minimalTemplate: LessonMinimalTemplate;
   segments: LessonSegmentTemplate[];
 }
@@ -113,6 +135,7 @@ export interface WaterfallModule {
   icon: string;
   tone: ModuleTone;
   duration: string;
+  image?: string;
   tools: string[];
   objectives: string[];
   lessons: WaterfallLesson[];
@@ -122,6 +145,7 @@ export interface CourseWaterfallTemplate {
   title: string;
   subtitle: string;
   summary: string;
+  heroImage?: string;
   courseTypeLabel: string;
   difficultyLabel: string;
   standards: StandardReference[];
@@ -140,6 +164,12 @@ export interface TemplateOverridePatch {
   lessonObjectives?: Record<number, string>;
 }
 
+export interface TemplateGenerationEnhancement {
+  summary?: string;
+  standards?: StandardReference[];
+  extraResources?: SegmentResource[];
+}
+
 export const typeLabels: Record<CourseType, string> = {
   pbl: 'PBL 项目式学习',
   standard: '标准学科课程',
@@ -152,6 +182,8 @@ export const modeLabels: Record<EntryDifficulty, string> = {
   normal: '标准录入',
   advanced: '进阶录入',
 };
+
+const LEGACY_PBL_PRESET_RESOURCE_URL = '/pbl-assets/pbl-applied-aesthetics-framework.xlsx';
 
 const STANDARD_LIBRARY: Record<string, StandardReference> = {
   sh_project_based_2023: {
@@ -207,8 +239,11 @@ const normalizeLessonTitle = (value: string) => {
   return cleaned || value.trim();
 };
 
-const pickResources = (resources: ResourceItem[]): SegmentResource[] => {
-  if (!resources.length) {
+const pickResources = (resources: ResourceItem[], fallbackResources: SegmentResource[] = []): SegmentResource[] => {
+  const visibleResources = resources.filter((item) => item.url !== LEGACY_PBL_PRESET_RESOURCE_URL);
+
+  if (!visibleResources.length) {
+    if (fallbackResources.length) return fallbackResources.slice(0, 4);
     return [
       {
         title: '国家中小学智慧教育平台',
@@ -223,7 +258,7 @@ const pickResources = (resources: ResourceItem[]): SegmentResource[] => {
     ];
   }
 
-  return resources.slice(0, 4).map((item) => ({
+  return visibleResources.slice(0, 4).map((item) => ({
     title: item.name,
     url: item.url || '#',
     note: `${item.stage} · ${item.type}${item.notes ? ` · ${item.notes}` : ''}`,
@@ -237,6 +272,234 @@ const defaultAssessment = (courseType: CourseType, draft: CourseDraft) => {
   if (courseType === 'standard') return '课堂练习 + 迁移任务 + 当堂反馈';
   if (courseType === 'activity') return '参与度观察 + 作品展示 + 反思记录';
   return '作品完成度 + 协作表现 + 社团展示反馈';
+};
+
+const getArchetypeLessonFallbacks = (
+  courseType: CourseType,
+  profile: CourseContentProfile,
+) => {
+  if (courseType === 'pbl') {
+    if (profile.archetype === 'engineering') {
+      return ['场景观察', '任务拆解', '方案草图', '结构验证', '原型制作', '数据优化', '展示答辩', '迁移反思'];
+    }
+    if (profile.archetype === 'inquiry') {
+      return ['现象观察', '问题提出', '证据采集', '实验分析', '方案形成', '行动发布', '表达交流', '迁移反思'];
+    }
+    if (profile.archetype === 'design') {
+      return ['用户观察', '需求定义', '创意发散', '方案打样', '视觉优化', '展陈表达', '答辩复盘', '迁移升级'];
+    }
+    if (profile.archetype === 'analysis') {
+      return ['问题界定', '数据采集', '模型搭建', '方案比选', '结果优化', '成果表达', '应用迁移', '复盘升级'];
+    }
+    if (profile.archetype === 'expression') {
+      return ['素材收集', '故事整理', '创意表达', '作品制作', '展示优化', '公开发布', '反馈吸收', '复盘迁移'];
+    }
+    return ['问题导入', '任务理解', '方案设计', '实践制作', '成果发布', '复盘迁移'];
+  }
+
+  if (profile.subject === 'math' || profile.archetype === 'analysis') {
+    return ['概念建模', '示例拆解', '变式练习', '当堂反馈', '综合应用', '挑战提升'];
+  }
+  if (profile.subject === 'science' || profile.archetype === 'inquiry') {
+    return ['现象观察', '提出假设', '实验验证', '证据解释', '应用表达', '迁移挑战'];
+  }
+  if (profile.subject === 'art' || profile.archetype === 'design' || profile.archetype === 'expression') {
+    return ['审美观察', '创意构思', '方案打样', '作品优化', '展示表达', '反思迁移'];
+  }
+  if (profile.subject === 'technology' || profile.archetype === 'engineering') {
+    return ['任务理解', '结构设计', '原型制作', '测试迭代', '方案优化', '展示答辩'];
+  }
+  return ['任务导入', '分组实践', '过程记录', '成果整理', '公开展示', '复盘迁移'];
+};
+
+const buildLessonKnowledgePoints = (
+  profile: CourseContentProfile,
+  draft: CourseDraft,
+  lessonTitle: string,
+) => {
+  const subjectHint = draft.basicInfo.subject || typeLabels[draft.courseType];
+
+  const byArchetype: Record<CourseArchetype, string[]> = {
+    engineering: [
+      `围绕“${lessonTitle}”先识别关键结构、材料与约束条件。`,
+      '保留测试数据和改进证据，优先用证据而不是感觉做决定。',
+      `把${subjectHint}知识点转成可执行的设计动作与检查标准。`,
+    ],
+    inquiry: [
+      `围绕“${lessonTitle}”先观察现象，再提出可验证的问题。`,
+      '采集证据时要关注记录格式、变量控制与结果解释。',
+      `把${subjectHint}中的核心概念转成“观察-分析-表达”的学习链条。`,
+    ],
+    design: [
+      `围绕“${lessonTitle}”先看用户与场景，再做概念表达。`,
+      '方案要兼顾功能、审美和信息传达，不只追求形式好看。',
+      `把${subjectHint}知识点转成版面、结构、配色或空间决策。`,
+    ],
+    analysis: [
+      `围绕“${lessonTitle}”先明确任务变量，再组织数据与判断依据。`,
+      '结果表达要说明证据来源、判断标准和改进方向。',
+      `把${subjectHint}知识点转成可比较、可推理、可复盘的分析步骤。`,
+    ],
+    expression: [
+      `围绕“${lessonTitle}”先整理信息，再完成清晰的故事表达。`,
+      '作品不仅要完整，还要让观众能快速看懂主旨与亮点。',
+      `把${subjectHint}知识点转成面向观众的表达脚本与作品说明。`,
+    ],
+    general: [
+      `围绕“${lessonTitle}”先明确任务，再按步骤推进。`,
+      '保留过程证据，方便后续展示、互评与改进。',
+      `把${subjectHint}知识点落实成可观察、可评价的学习动作。`,
+    ],
+  };
+
+  return byArchetype[profile.archetype];
+};
+
+const buildSegmentPracticeCard = (
+  profile: CourseContentProfile,
+  courseType: CourseType,
+  lessonTitle: string,
+  lessonOrder: number,
+): SegmentPracticeCard => {
+  const cycle = lessonOrder % 3;
+
+  if (profile.archetype === 'engineering') {
+    if (cycle === 1) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：任务拆解与结构判断',
+        guide: '先拆解任务，再明确结构、材料和验证方法。',
+        worksheetPrompts: ['本课核心任务是什么？', '关键结构或部件有哪些？', '你准备如何验证方案是否有效？'],
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'annotate',
+        title: '标注任务：结构证据板',
+        guide: '上传草图或照片，标出关键结构并说明作用。',
+        annotate: {
+          noteLabel: '结构说明',
+          notePlaceholder: '写下：你标出的结构位置、作用和改进建议。',
+          targetHints: ['圈出1个关键结构', '圈出1个需要优化的位置', '写出1条验证建议'],
+          requireText: true,
+          requireImage: true,
+          minStrokes: 2,
+        },
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：原型记录卡',
+      guide: '上传阶段原型或调试照片，并写下本轮优化结果。',
+      homework: {
+        textLabel: '调试记录',
+        textPlaceholder: '写下：本轮原型完成了什么、哪里需要继续优化。',
+        requirePhoto: true,
+        photoLabel: '上传原型或调试照片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'inquiry') {
+    if (cycle === 1) {
+      return {
+        mode: 'game',
+        title: '情境判断：哪条证据最关键？',
+        guide: '先做判断，再进入观察或实验。',
+        game: {
+          question: `面对“${lessonTitle}”，哪种做法更符合探究学习？`,
+          options: ['先下结论再找证据', '先观察记录，再根据证据解释现象', '只凭印象回答', '跳过记录直接展示'],
+          answerIndex: 1,
+          explanation: '探究学习强调先观察、再记录、后解释，用证据支持结论。',
+        },
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：观察-发现-解释',
+        guide: '用 3 个问题完成本课探究闭环。',
+        worksheetPrompts: ['你观察到了什么？', '这些现象说明了什么？', '你下一步还想验证什么？'],
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：观察证据包',
+      guide: '上传现场照片或实验记录，并写出关键发现。',
+      homework: {
+        textLabel: '关键发现',
+        textPlaceholder: '写下：本课最重要的观察证据，以及你得出的解释。',
+        requirePhoto: true,
+        photoLabel: '上传观察或实验照片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'design' || profile.archetype === 'expression') {
+    if (cycle === 1) {
+      return {
+        mode: 'worksheet',
+        title: '学习单：场景与表达方向',
+        guide: '先回答“给谁看、解决什么、如何呈现”。',
+        worksheetPrompts: ['目标对象是谁？', '本课要解决的表达问题是什么？', '你准备怎样呈现作品或方案？'],
+      };
+    }
+    if (cycle === 2) {
+      return {
+        mode: 'annotate',
+        title: '标注任务：草图点评板',
+        guide: '上传草图或版面，标出视觉重点和改进位置。',
+        annotate: {
+          noteLabel: '设计说明',
+          notePlaceholder: '写下：你想突出什么、为什么这样布局、下一步如何优化。',
+          targetHints: ['圈出主视觉', '圈出信息重点', '写出1条修改建议'],
+          requireText: true,
+          requireImage: true,
+          minStrokes: 2,
+        },
+      };
+    }
+    return {
+      mode: 'homework',
+      title: '作业上传：作品展示卡',
+      guide: '上传阶段作品，并用 2-3 句话说清设计意图。',
+      homework: {
+        textLabel: '作品说明',
+        textPlaceholder: '写下：这版作品最想表达什么？你下一步还会怎么改？',
+        requirePhoto: true,
+        photoLabel: '上传作品图片',
+      },
+    };
+  }
+
+  if (profile.archetype === 'analysis' || courseType === 'standard') {
+    if (cycle === 1) {
+      return {
+        mode: 'game',
+        title: '策略判断：哪种思路更有效？',
+        guide: '先做判断，再进入正式练习。',
+        game: {
+          question: `围绕“${lessonTitle}”，哪种学习策略更有助于形成高质量结果？`,
+          options: ['只记结论，不看过程', '先搭建思路，再比较方法与结果', '先凭感觉作答', '只抄别人答案'],
+          answerIndex: 1,
+          explanation: '先建立思路、再比较方法和结果，能帮助你真正理解并迁移。',
+        },
+      };
+    }
+    return {
+      mode: 'worksheet',
+      title: '学习单：思路与结果',
+      guide: '把思考过程和结果都写出来，方便复盘。',
+      worksheetPrompts: ['本课问题的关键条件是什么？', '你使用了什么方法或步骤？', '结果说明了什么？'],
+    };
+  }
+
+  return {
+    mode: 'worksheet',
+    title: '学习单：本课推进卡',
+    guide: '完成本课任务记录，整理关键行动与结果。',
+    worksheetPrompts: ['本课完成了什么？', '哪一步最关键？', '下一步你准备怎么做？'],
+  };
 };
 
 const buildNonPblSeed = (draft: CourseDraft) => {
@@ -343,343 +606,295 @@ interface ActivityThemeTemplate {
 const ACTIVITY_THEME_LIBRARY: ActivityThemeTemplate[] = [
   {
     id: 'A1',
-    phase: '主题一：水陆生态科考队',
-    moduleTitle: '张家浜“双长”宏观巡检',
-    lessonTitle: '水陆生态科考队：张家浜“双长”宏观巡检',
+    phase: '活动一：水网探护者',
+    moduleTitle: '张家浜小河长巡河日',
+    lessonTitle: '水网探护者：张家浜小河长巡河日',
     icon: 'travel_explore',
     tone: 'amber',
     duration: '90min',
     objectives: [
-      '学会在真实水岸场景中做分组巡检',
-      '完成AI树木识别与水质数据记录',
-      '理解“河长+林长”长期治理逻辑',
+      '认识张家浜边的鸟、树和水',
+      '学会用试纸（shì zhǐ）看看水质（shuǐ zhì）',
+      '说出 1 个自己的护河小发现',
     ],
-    tools: ['巡检地图', '双筒望远镜', '水质快检'],
-    lessonDescription: '通过户外科考，完成从“看到现象”到“记录数据”的学生生态调查闭环。',
+    tools: ['巡河地图', '望远镜（wàng yuǎn jìng）', '水质试纸（shì zhǐ）'],
+    lessonDescription: '走到张家浜边，看看鸟、测测水、认认树，做一名小小数字河长。',
     slots: [
       {
-        title: '00-15min 破冰与出征',
+        title: '00-15min 出发前小约定',
         duration: '15min',
-        description: '完成安全口令与分工，明确“河长+林长”巡检任务。',
+        description: '背好装备，听清规则，准备沿着张家浜开始今天的巡河任务。',
         knowledgePoints: [
-          '上海位于东亚-澳大利西亚候鸟迁飞通道，崇明东滩、九段沙、南汇东滩、崇明北湖是关键停歇地',
-          '“河长+林长”是水岸与绿地协同治理机制',
-          '户外巡检需遵守“远观不下水、不离队、不追逐”',
-          '望远镜观察先稳视角再记录',
+          '张家浜是我们身边的河道（hé dào），要轻声观察。',
+          '巡河时要排队走，不下水，不追跑。',
+          '望远镜（wàng yuǎn jìng）要先拿稳，再慢慢看。',
         ],
-        tasks: ['完成安全口令接龙', '在地图上标记巡检路线', '确定组长/记录员/拍摄员'],
+        tasks: ['领取装备', '认识今天路线', '分好组长和记录员'],
       },
       {
-        title: '15-25min 物种寻踪',
-        duration: '10min',
-        description: '沿河寻找夜鹭等线索，建立“位置-行为-环境”记录。',
+        title: '15-35min 找找夜鹭和朋友',
+        duration: '20min',
+        description: '拿起望远镜，看看河边有没有夜鹭（yè lù）、白鹭和别的小动物。',
         knowledgePoints: [
-          '崇明东滩记录有黑脸琵鹭、小天鹅、黑嘴鸥等候鸟',
-          '2023年长三角同步调查中，上海记录到65种、106508只水鸟',
-          '水鸟出现位置能反映栖息地质量',
-          '观察记录至少包含时间、位置、行为',
+          '夜鹭（yè lù）喜欢在水边找吃的。',
+          '看到鸟的时候，要记下“在哪里、在做什么”。',
+          '安静观察，才能看到更多小生命。',
         ],
-        tasks: ['远距观察并记录1种目标生物', '拍摄环境全景图1张', '标注目标出现点位'],
+        tasks: ['找到 1 种河边小动物', '拍 1 张河边照片', '在地图上做个记号'],
       },
       {
-        title: '25-40min AI树木看诊',
+        title: '35-55min 水质试纸小实验',
+        duration: '20min',
+        description: '用试纸（shì zhǐ）给河水做个小检查，看看水的颜色有什么变化。',
+        knowledgePoints: [
+          '水质（shuǐ zhì）就是水现在的状态。',
+          '试纸变色后，要和色卡比一比。',
+          '记录清楚，才知道今天看到了什么。',
+        ],
+        tasks: ['取 1 次水样', '比一比颜色', '把结果写在记录卡上'],
+      },
+      {
+        title: '55-70min AI 植物小医生',
         duration: '15min',
-        description: '对疑似病害植物拍照识图，形成初步护绿建议。',
+        description: '举起平板或手机，用 AI 看看岸边的树和草叫什么名字、健不健康。',
         knowledgePoints: [
-          '叶片枯黄、斑点、卷曲是常见健康信号',
-          'AI诊断是线索，需结合现场再次判断',
+          'AI 能帮我们认植物，但还要再看看现场。',
+          '叶子发黄、卷起来，可能是在提醒我们它不舒服。',
         ],
-        tasks: ['上传1张叶片特写图', '记录AI给出的诊断关键词', '提出1条可执行护绿建议'],
+        tasks: ['拍 1 张叶子照片', '记下 AI 说了什么', '说 1 条护树小办法'],
       },
       {
-        title: '40-50min 水质快检：pH',
-        duration: '10min',
-        description: '规范采样并完成pH值检测。',
+        title: '70-90min 分享我的小发现',
+        duration: '20min',
+        description: '回到集合点，说说今天最让你惊喜的发现，完成小河长打卡。',
         knowledgePoints: [
-          'pH反映水体酸碱性，接近中性更利于多数生物生存',
-          '采样与检测顺序会影响结果可靠性',
+          '分享时可以说“我看到了什么、我知道了什么、我想怎么做”。',
+          '别的同学在说话时，我们要认真听。',
         ],
-        tasks: ['完成采样贴签', '读取并记录pH结果', '与相邻小组互核一次数据'],
-      },
-      {
-        title: '50-65min 水质快检：溶解氧',
-        duration: '15min',
-        description: '测定溶解氧并解释差异原因。',
-        knowledgePoints: [
-          '上海自2004年起已开展36次长江口珍稀水生生物增殖放流，累计放流超过100万尾',
-          '放流对象包含中华鲟、松江鲈鱼、胭脂鱼等，反映长江口湿地的修复价值',
-          '溶解氧与水生动物生存质量高度相关',
-          '水流速度、温度、植物覆盖会影响溶解氧',
-        ],
-        tasks: ['完成溶氧检测', '小组内解释1个差异原因', '补充到学习单证据栏'],
-      },
-      {
-        title: '65-75min 历史数据对比',
-        duration: '10min',
-        description: '对照去年同点位数据，判断趋势并给出依据。',
-        knowledgePoints: [
-          '生态治理效果应通过年度数据连续观察',
-          '“变好/变差”判断必须有数据证据支撑',
-        ],
-        tasks: ['查找去年同点位数据', '完成趋势判断', '写下支持结论的关键证据'],
-      },
-      {
-        title: '75-90min 成果发布与勋章',
-        duration: '15min',
-        description: '完成快闪汇报、同伴反馈和主题打卡。',
-        knowledgePoints: [
-          '科学表达建议采用“发现-证据-建议”三段式',
-          '同伴反馈要具体、可改进、可执行',
-        ],
-        tasks: ['60秒汇报本组最重要发现', '记录1条同伴反馈', '完成主题勋章打卡'],
-        submission: '用三句话写下：本组最重要发现、最有依据的数据、下一步想追踪的问题。',
+        tasks: ['说出 1 个发现', '听 1 位同学分享', '完成今天的打卡'],
+        submission: '写一写：今天你看到了什么？你最想保护张家浜的什么？',
       },
     ],
     resources: [
       {
-        title: '张家浜生态寻踪图鉴',
-        url: '/activity-assets/zhangjiabang-river.jpg',
-        note: '识别夜鹭、白鹭与常见护岸植物',
+        title: '科普中国·鸟类辨识与观鸟入门',
+        url: 'https://www.kepuchina.cn/article/articleinfo?ar_id=48412&business_type=100&classify=2',
+        note: '先认识观鸟（guān niǎo）时怎么看、怎么记',
         image: '/activity-assets/zhangjiabang-river.jpg',
       },
       {
-        title: '水质快检记录表',
-        url: '/activity-assets/water-quality-test.jpg',
-        note: 'pH与溶解氧结果填写模板',
+        title: 'B站·零基础观鸟教程',
+        url: 'https://www.bilibili.com/video/BV1xhJJzaE9j/',
+        note: '适合中小学生的观鸟入门视频',
+        image: '/activity-assets/zhangjiabang-river-map.png',
+      },
+      {
+        title: 'B站·世界水日节水小动画',
+        url: 'https://www.bilibili.com/video/BV1Zb41147ch/',
+        note: '用很短的小动画认识节水和护水',
         image: '/activity-assets/water-quality-test.jpg',
       },
       {
-        title: '历史水质对比卡',
-        url: '/activity-assets/zhangjiabang-river-map.png',
-        note: '用于年度趋势比较',
-        image: '/activity-assets/zhangjiabang-river-map.png',
+        title: 'B站·一分钟分辨水质好坏',
+        url: 'https://www.bilibili.com/video/av897999139/',
+        note: '先看现象，再学会简单判断',
+        image: '/activity-assets/water-quality-test.jpg',
       },
     ],
   },
   {
     id: 'A2',
-    phase: '主题二：微观水林幻境',
-    moduleTitle: '生态采集与显微科学实验',
-    lessonTitle: '微观水林幻境：生态采集与显微科学实验',
-    icon: 'biotech',
+    phase: '活动二：世纪水网画卷',
+    moduleTitle: 'AI 画出未来张家浜',
+    lessonTitle: '世纪水网画卷：AI 创想与动态海报',
+    icon: 'animation',
     tone: 'teal',
     duration: '90min',
     objectives: [
-      '完成生态样本规范采集',
-      '会用电子显微镜进行微观观察',
-      '形成“水林生态链”探究报告',
+      '看看仿生（fǎng shēng）机器蝴蝶怎么飞',
+      '会先找灵感图，再改成自己的提示词（tí shì cí）',
+      '完成 1 张有自己想法的未来海报',
     ],
-    tools: ['采样套装', '电子显微镜', '平板记录'],
-    lessonDescription: '从户外采样到室内显微实验，建立“宏观观察-微观证据”的科学探究链。',
+    tools: ['机器蝴蝶', '关键词卡', '即梦灵感页', '未来画板'],
+    lessonDescription: '先看会飞的小机器，再去中文灵感页找相近画面，最后改出自己的未来张家浜海报。',
     slots: [
       {
-        title: '00-15min 采样任务发布',
+        title: '00-15min 看看机器蝴蝶',
         duration: '15min',
-        description: '明确目标样本与采集边界，准备户外行动。',
+        description: '近距离看看仿生（fǎng shēng）扑翼机器蝴蝶，找找它像真蝴蝶的地方。',
         knowledgePoints: [
-          '海三棱藨草是长江口滩涂关键植物，具有消浪促淤、保滩护岸功能',
-          '本次必采三样：落叶/羽毛(或替代样本)/原水',
-          '采样不破坏环境，遵循“少量、标记、封存”',
+          '仿生（fǎng shēng）就是先观察自然，再学着去创造。',
+          '机器蝴蝶会拍动翅膀，是因为里面有小小的结构在帮忙。',
+          '看得越仔细，后面找灵感就越容易。',
         ],
-        tasks: ['领取采样套装', '核对三样样本清单', '确认户外安全边界'],
+        tasks: ['看清蝴蝶怎么动', '说出 1 个像真的地方', '画一个你喜欢的动作'],
       },
       {
-        title: '15-25min 目标采集冲刺',
-        duration: '10min',
-        description: '分组完成目标样本采集与原位拍照。',
-        knowledgePoints: [
-          '原位照片可帮助后续解释样本来源',
-          '样本标签至少含“组号+地点+时间”',
-        ],
-        tasks: ['完成2类陆地样本采集', '采集并封存原水1瓶', '拍摄样本原位图至少1张'],
-      },
-      {
-        title: '25-40min 返场缓冲与编号',
+        title: '15-30min 找一张最像的灵感图',
         duration: '15min',
-        description: '完成返场清洁、样本编号和实验席位布置。',
+        description: '去中文灵感页搜“张家浜、白鹭（bái lù）、河岸、步道”，找一张最接近你想法的图。',
         knowledgePoints: [
-          '防污染操作可提升显微结果可信度',
-          '统一编号方便组间对照与共享',
+          '提示词（tí shì cí）就是告诉 AI “你想看见什么”的一句话。',
+          '先找像的图，再改几个词，会更快。',
+          '可以先搜地方、主角、颜色、时间。',
         ],
-        tasks: ['完成洗手与器材消毒', '按组完成样本编号', '将样本摆放到实验区'],
+        tasks: ['搜 2 到 3 个关键词', '选 1 张最像的图', '说出想保留和想换掉的地方'],
       },
       {
-        title: '40-50min 显微镜训练',
-        duration: '10min',
-        description: '掌握连平板、调焦与截图流程。',
+        title: '30-55min 改一改提示词，再画自己的版本',
+        duration: '25min',
+        description: '看看别人是怎么写提示词的，把地点和主角改成你的内容，再回到画板画出自己的版本。',
         knowledgePoints: [
-          '显微观察先低倍定位，再高倍细看',
-          '对焦失败常见原因是样本厚度和光线不足',
+          '可以保留句子骨架，只换地方和主角。',
+          '把“未来、清澈、绿色、白鹭、小桥”这些词拼起来，AI 更容易懂。',
+          '画板能帮你先把主角和位置想清楚。',
         ],
-        tasks: ['连接显微镜与平板', '完成1张清晰显微图', '记录放大倍数'],
+        tasks: ['圈出提示词里最有用的 3 个词', '改出自己的 1 句提示词', '在画板上画出主角'],
       },
       {
-        title: '50-65min 双探究：羽毛+气孔',
+        title: '55-75min AI 帮我把画补完整',
+        duration: '20min',
+        description: '让 AI 读你的画和短句，挑 1 到 2 个建议再补进海报。',
+        knowledgePoints: [
+          'AI 给的是灵感（líng gǎn），不一定全都要照着做。',
+          '只选你最喜欢的 1 到 2 个建议，画面会更清楚。',
+        ],
+        tasks: ['点一次 AI 灵感', '选 1 条最喜欢的建议', '把画再补完整一点'],
+      },
+      {
+        title: '75-90min 小小首映礼',
         duration: '15min',
-        description: '观察羽毛微结构与叶片气孔，形成双证据对照。',
+        description: '把你的画面和海报分享给大家，说说你最想一起守护什么。',
         knowledgePoints: [
-          '羽毛微观钩羽结构可解释“入水不湿”',
-          '羽绒多生长在腹部和翅窝，通常只占全身羽毛总量约8%~12%',
-          '羽绒为球状纤维体，细小气孔结构有助于锁住空气并维持保暖',
-          '叶片气孔与植物呼吸、蒸腾密切相关',
+          '分享时可以说“我画了什么、我为什么这样画”。',
+          '别人听懂你的画，就是一次很棒的表达。',
         ],
-        tasks: ['标注羽毛关键结构', '截图1处气孔区域', '写下两项观察的生态意义'],
-      },
-      {
-        title: '65-75min 一滴河水的世界',
-        duration: '10min',
-        description: '对原水样本做滴片观察并识别微小目标。',
-        knowledgePoints: [
-          '可结合中华鲟、松江鲈鱼等鱼类需求，推断水体环境质量线索',
-          '浮游生物和微粒多样性能反映水体状态',
-          '显微结果需要与宏观水质数据联读',
-        ],
-        tasks: ['完成滴片并观察', '记录至少1种微观目标', '关联上一主题的水质数据'],
-      },
-      {
-        title: '75-90min 探究报告发布',
-        duration: '15min',
-        description: '整理微观证据并完成“水林生态链”报告发布。',
-        knowledgePoints: [
-          '结论应对应证据，避免“只有观点没有图证”',
-          '建议采用“现象-解释-倡议”结构进行表达',
-        ],
-        tasks: ['整理3张关键显微图', '完成结论-证据对应', '展示1条保护建议'],
-        submission: '写下：最震撼的微观发现、它说明了什么、你想提醒同伴保护什么。',
+        tasks: ['展示自己的作品', '说 1 句讲解词', '给同伴送 1 个小点赞'],
+        submission: '写一写：你的画里有什么？你最想和大家一起守护什么？',
       },
     ],
     resources: [
       {
-        title: '拓展知识：认识羽绒',
-        url: 'https://www.pacificfeather.com.tw/zh-Hans/downs_feathers',
-        note: '了解羽绒与羽毛结构、保暖机理及常见名词。',
-        image: '/activity-assets/feather-closeup.jpg',
+        title: '即梦AI官方首页',
+        url: 'https://jimeng.jianying.com/',
+        note: '先搜关键词，再找最像的灵感图',
+        image: '/activity-assets/tangqiao-aerial.jpg',
       },
       {
-        title: '样本采集规范卡',
-        url: '/activity-assets/water-sampling.jpg',
-        note: '采样、编号、返场流程',
-        image: '/activity-assets/water-sampling.jpg',
+        title: '即梦AI图片生成页',
+        url: 'https://jimeng.jianying.com/ai-tool/home?category=11222',
+        note: '看看别人怎么写提示词（tí shì cí）',
+        image: '/activity-assets/zhangjiabang-river-1.png',
       },
       {
-        title: '显微观察记录模板',
-        url: '/activity-assets/tangqiao-water-area.jpg',
-        note: '图像+结论+证据对应表',
-        image: '/activity-assets/tangqiao-water-area.jpg',
-      },
-      {
-        title: '水林生态链报告模板',
-        url: '/activity-assets/tangqiao-park.jpg',
-        note: '可直接用于成果展示',
+        title: 'B站·即梦如何写提示词',
+        url: 'https://www.bilibili.com/video/BV1tsgtzKEhB/',
+        note: '学会把地点、主角和风格换成自己的内容',
         image: '/activity-assets/tangqiao-park.jpg',
+      },
+      {
+        title: 'B站·即梦AI海报实战',
+        url: 'https://www.bilibili.com/video/BV1oZTszNEWV/',
+        note: '看看怎么从灵感图走到海报',
+        image: '/activity-assets/tangqiao-aerial.jpg',
       },
     ],
   },
   {
     id: 'A3',
-    phase: '主题三：AI创想水岸',
-    moduleTitle: '仿生飞行与未来动画海报',
-    lessonTitle: 'AI创想水岸：仿生飞行与未来动画海报',
-    icon: 'animation',
+    phase: '活动三：微观水滴纪元',
+    moduleTitle: '显微镜里的水滴小宇宙',
+    lessonTitle: '微观水滴纪元：水生标本采集与显微科学实验',
+    icon: 'biotech',
     tone: 'slate',
     duration: '90min',
     objectives: [
-      '理解仿生启发与科技创作关系',
-      '会使用AI生成未来生态场景',
-      '完成情景化动画海报并展播',
+      '认识显微镜（xiǎn wēi jìng）怎么用',
+      '看见羽毛（yǔ máo）、叶子和水滴里的小秘密',
+      '完成 1 份《水生态健康报告》',
     ],
-    tools: ['仿生蝴蝶套件', 'AI工具', '剪映'],
-    lessonDescription: '把前两次探究证据转化为数字创作成果，让学生完成“生态倡议的可视化表达”。',
+    tools: ['采样小盒', '显微镜（xiǎn wēi jìng）', '观察记录卡'],
+    lessonDescription: '把水滴、羽毛和叶子放到显微镜下，看看平时看不见的微观世界。',
     slots: [
       {
-        title: '00-10min 仿生启示观察',
-        duration: '10min',
-        description: '观察仿生扑翼演示，提取自然到工程的迁移线索。',
-        knowledgePoints: [
-          '仿生技术是“先观察自然，再转化为工程方案”',
-          '扑翼运动中的频率与角度影响飞行稳定性',
-        ],
-        tasks: ['记录1条仿生启发', '画出1个扑翼动作草图', '组内讨论可借鉴点'],
-      },
-      {
-        title: '10-20min 证据回看',
-        duration: '10min',
-        description: '提取前两主题数据与图像，确定创作主线。',
-        knowledgePoints: [
-          '好作品要有“数据证据+微观证据”双支撑',
-          '主线应回答“我们想改变什么”',
-        ],
-        tasks: ['选1条巡检数据', '选1张显微图', '确定海报主线句'],
-      },
-      {
-        title: '20-35min AI提示词构建',
+        title: '00-15min 收集今天的小样本',
         duration: '15min',
-        description: '组装包含本土元素与未来愿景的提示词。',
+        description: '把今天要观察的水样、羽毛和叶片准备好，轻轻放进采样盒。',
         knowledgePoints: [
-          '提示词公式：本土元素+未来时间+视觉风格+倡议目标',
-          '提示词越具体，生成结果越可控',
+          '样本要轻轻拿，不能弄坏。',
+          '每个小组的样本都要贴上自己的名字。',
+          '看得清楚，先要整理好。',
         ],
-        tasks: ['加入夜鹭/落羽杉等本土元素', '加入“10年后水岸愿景”', '完成首版提示词'],
+        tasks: ['放好水样', '放好羽毛或叶子', '贴好小组标签'],
       },
       {
-        title: '35-45min 未来水岸筛选',
-        duration: '10min',
-        description: '生成候选图并筛选最能表达主题的版本。',
+        title: '15-35min 认识显微镜',
+        duration: '20min',
+        description: '跟着老师一起学会开灯、对焦，把画面调清楚。',
         knowledgePoints: [
-          '筛选标准：主题清晰、元素完整、视觉层次明确',
-          '保留失败样本有助于后续迭代',
+          '显微镜（xiǎn wēi jìng）能把小东西放大很多倍。',
+          '先慢慢对焦，清楚了再截图。',
+          '光线太亮太暗，都会看不清。',
         ],
-        tasks: ['生成至少2版图像', '按标准打分对比', '确定主视觉版本'],
+        tasks: ['打开显微镜', '调出清楚画面', '截 1 张图'],
       },
       {
-        title: '45-60min 动画海报合成 I',
+        title: '35-55min 羽毛为什么不怕水',
+        duration: '20min',
+        description: '看看羽毛（yǔ máo）表面有什么，猜一猜它为什么不容易被水打湿。',
+        knowledgePoints: [
+          '羽毛表面有很细很细的小结构。',
+          '这些小结构会帮它挡住一部分水。',
+          '先观察，再大胆猜想。',
+        ],
+        tasks: ['看清羽毛纹路', '说 1 个你的猜想', '把图贴到记录卡上'],
+      },
+      {
+        title: '55-75min 叶子怎么呼吸',
+        duration: '20min',
+        description: '把叶片放大来看看，找到气孔（qì kǒng）的小开口。',
+        knowledgePoints: [
+          '叶子上有气孔（qì kǒng），像会呼吸的小门。',
+          '植物也要呼吸，也要喝水晒太阳。',
+          '看见气孔，就是一个很棒的发现。',
+        ],
+        tasks: ['找到 1 处气孔', '截 1 张图', '说说它像什么'],
+      },
+      {
+        title: '75-90min 完成健康报告',
         duration: '15min',
-        description: '在剪映搭建5秒海报分镜与节奏。',
+        description: '把今天看到的图和发现排一排，完成你的第一份《水生态健康报告》。',
         knowledgePoints: [
-          '5秒动画建议采用“开场-强调-收束”节奏',
-          '文字出现时机要与视觉焦点错开',
+          '报告里可以放“我看见了什么”和“我知道了什么”。',
+          '图片和文字一起放，更容易说明白。',
         ],
-        tasks: ['导入主视觉', '完成片头片尾文案', '设置关键帧节奏'],
-      },
-      {
-        title: '60-75min 动画海报合成 II',
-        duration: '15min',
-        description: '添加动效与倡议标语并导出成片。',
-        knowledgePoints: [
-          '动效服务叙事，避免过多特效分散注意',
-          '倡议标语应短、准、可行动',
-        ],
-        tasks: ['添加至少2种动态特效', '加入生态倡议标语', '导出5秒成片'],
-      },
-      {
-        title: '75-90min 首映礼与认证',
-        duration: '15min',
-        description: '现场展播、互评问答并完成“数字双长”认证。',
-        knowledgePoints: [
-          '成果发布应说明“证据来源-创意表达-行动倡议”',
-          '同伴提问能帮助作品再次迭代',
-        ],
-        tasks: ['完成现场展播', '回答1个同伴提问', '领取数字双长聘书'],
-        submission: '写下：你们的海报最想影响谁？想让TA做出哪一个具体环保行动？',
+        tasks: ['选 2 张最喜欢的图', '写 1 句发现', '完成今天报告'],
+        submission: '写一写：你今天在显微镜里看到了什么？这说明张家浜里藏着什么小秘密？',
       },
     ],
     resources: [
       {
-        title: 'AI提示词拼装卡',
-        url: '/activity-assets/tangqiao-aerial.jpg',
-        note: '本土生态元素+愿景+倡议句式',
-        image: '/activity-assets/tangqiao-aerial.jpg',
+        title: 'B站·显微镜的构造',
+        url: 'https://www.bilibili.com/video/BV138HSzhERa/',
+        note: '先认识显微镜（xiǎn wēi jìng）各部分是做什么的',
+        image: '/activity-assets/water-sampling.jpg',
       },
       {
-        title: '动画海报制作模板',
-        url: '/activity-assets/zhangjiabang-river-1.png',
-        note: '5秒分镜建议与转场参数',
-        image: '/activity-assets/zhangjiabang-river-1.png',
+        title: 'B站·观察叶片结构',
+        url: 'https://www.bilibili.com/video/BV1T34y1N74n/',
+        note: '看看叶片在镜头里是什么样',
+        image: '/activity-assets/tangqiao-water-area.jpg',
       },
       {
-        title: '首映讲解词模板',
-        url: '/activity-assets/tangqiao-park.jpg',
-        note: '30秒成果发布结构',
+        title: 'B站·显微镜下的叶面气孔',
+        url: 'https://www.bilibili.com/video/BV1kT411V7NJ/',
+        note: '看看气孔（qì kǒng）像不像小门',
+        image: '/activity-assets/tangqiao-water-area.jpg',
+      },
+      {
+        title: 'B站·水世界（中文配音）',
+        url: 'https://www.bilibili.com/video/BV1ya411V7Qn/',
+        note: '想继续看水和湿地世界，可以课后慢慢看',
         image: '/activity-assets/tangqiao-park.jpg',
       },
     ],
@@ -687,6 +902,8 @@ const ACTIVITY_THEME_LIBRARY: ActivityThemeTemplate[] = [
 ];
 
 const makeBilibiliVideoUrl = (bvid: string) => `https://www.bilibili.com/video/${bvid}`;
+const makeBilibiliSearchUrl = (query: string) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(query)}`;
+const makeBaiduImageSearchUrl = (query: string) => `https://image.baidu.com/search/index?tn=baiduimage&word=${encodeURIComponent(query)}`;
 
 const MEDIA_THEME_PALETTE: Record<string, { start: string; end: string; accent: string }> = {
   A1: { start: '#0f172a', end: '#0369a1', accent: '#7dd3fc' },
@@ -705,10 +922,157 @@ const escapeSvgText = (value: string) => value
   .replace(/"/gu, '&quot;')
   .replace(/'/gu, '&#39;');
 
+const makeKnowledgeFooterLabel = (title: string, subtitle?: string) => {
+  const source = `${title} ${subtitle || ''}`.toLowerCase();
+  if (/(河|水|湿地|鸟|白鹭|夜鹭|树|植物|显微|羽毛|样本|张家浜)/u.test(source)) return '生态观察图卡 · FutureIDE';
+  if (/(海报|提示词|灵感|画板|分镜|动效|标语|发布)/u.test(source)) return '创意灵感图卡 · FutureIDE';
+  if (/(机器人|机械|六足|舵机|扑翼|结构|工程|步态)/u.test(source)) return '工程结构图卡 · FutureIDE';
+  if (/(校园|教室|步道|空间|场景|社区|公园|建筑)/u.test(source)) return '空间设计图卡 · FutureIDE';
+  return '学习图卡 · FutureIDE';
+};
+
+const makeKnowledgeSceneSvg = (title: string, subtitle: string, accent: string) => {
+  const source = `${title} ${subtitle}`.toLowerCase();
+
+  if (/(河|水|湿地|张家浜)/u.test(source)) {
+    return `
+      <g>
+        <circle cx='565' cy='116' r='42' fill='${accent}' fill-opacity='0.24' />
+        <path d='M96 284 C172 232 240 332 320 284 C392 240 454 322 536 276 C584 248 628 256 664 274 L664 368 L96 368 Z' fill='rgba(255,255,255,0.18)' />
+        <path d='M104 310 C182 266 246 344 324 302 C394 264 468 334 548 300 C592 282 630 288 664 304' fill='none' stroke='white' stroke-opacity='0.72' stroke-width='10' stroke-linecap='round'/>
+        <path d='M152 208 C178 180 194 154 202 126 C226 154 242 188 248 218' fill='none' stroke='white' stroke-opacity='0.78' stroke-width='10' stroke-linecap='round'/>
+        <path d='M196 216 C210 184 228 162 252 144' fill='none' stroke='white' stroke-opacity='0.48' stroke-width='8' stroke-linecap='round'/>
+        <path d='M482 166 C510 146 538 146 566 166' fill='none' stroke='white' stroke-opacity='0.86' stroke-width='8' stroke-linecap='round'/>
+        <path d='M496 186 C520 172 544 172 568 186' fill='none' stroke='white' stroke-opacity='0.64' stroke-width='7' stroke-linecap='round'/>
+      </g>`;
+  }
+
+  if (/(鸟|白鹭|夜鹭|羽毛)/u.test(source)) {
+    return `
+      <g>
+        <circle cx='564' cy='114' r='44' fill='${accent}' fill-opacity='0.22' />
+        <path d='M188 270 C224 214 282 192 336 220 C376 240 398 278 390 320 C344 332 300 322 262 296 C232 276 206 278 188 270 Z' fill='rgba(255,255,255,0.2)' />
+        <path d='M220 248 C260 208 330 196 382 222' fill='none' stroke='white' stroke-opacity='0.92' stroke-width='10' stroke-linecap='round'/>
+        <path d='M284 222 C330 170 400 164 452 204' fill='none' stroke='white' stroke-opacity='0.78' stroke-width='10' stroke-linecap='round'/>
+        <path d='M426 212 L474 204 L444 228 Z' fill='white' fill-opacity='0.86'/>
+        <circle cx='232' cy='316' r='40' fill='rgba(255,255,255,0.18)' />
+        <circle cx='488' cy='308' r='34' fill='rgba(255,255,255,0.14)' />
+      </g>`;
+  }
+
+  if (/(树|植物|病害|气孔|叶)/u.test(source)) {
+    return `
+      <g>
+        <rect x='180' y='248' width='64' height='82' rx='16' fill='rgba(255,255,255,0.18)' />
+        <path d='M212 248 C180 214 182 170 218 146 C250 124 286 134 298 170 C318 160 342 164 356 188 C374 220 360 260 324 272 C300 280 274 278 246 272 C230 268 220 260 212 248 Z' fill='white' fill-opacity='0.84' />
+        <path d='M268 268 C264 232 270 196 292 160' fill='none' stroke='${accent}' stroke-width='10' stroke-linecap='round' stroke-opacity='0.8'/>
+        <circle cx='498' cy='196' r='64' fill='rgba(255,255,255,0.14)' stroke='white' stroke-opacity='0.34' stroke-width='6'/>
+        <circle cx='478' cy='188' r='10' fill='white' fill-opacity='0.86'/>
+        <circle cx='520' cy='212' r='12' fill='white' fill-opacity='0.68'/>
+        <circle cx='506' cy='168' r='8' fill='white' fill-opacity='0.54'/>
+      </g>`;
+  }
+
+  if (/(显微|样本|镜)/u.test(source)) {
+    return `
+      <g>
+        <rect x='184' y='286' width='196' height='24' rx='12' fill='rgba(255,255,255,0.18)' />
+        <path d='M250 164 L308 164 L348 238 L304 260 Z' fill='white' fill-opacity='0.86'/>
+        <rect x='302' y='132' width='40' height='48' rx='10' fill='rgba(255,255,255,0.72)' />
+        <circle cx='268' cy='254' r='42' fill='none' stroke='white' stroke-opacity='0.9' stroke-width='14'/>
+        <path d='M324 252 L384 224' stroke='white' stroke-opacity='0.84' stroke-width='12' stroke-linecap='round'/>
+        <rect x='446' y='176' width='126' height='88' rx='18' fill='rgba(255,255,255,0.16)' stroke='white' stroke-opacity='0.34'/>
+        <circle cx='486' cy='220' r='16' fill='white' fill-opacity='0.86'/>
+        <circle cx='534' cy='220' r='12' fill='white' fill-opacity='0.58'/>
+      </g>`;
+  }
+
+  if (/(海报|标语|发布)/u.test(source)) {
+    return `
+      <g>
+        <rect x='174' y='126' width='192' height='248' rx='24' fill='rgba(255,255,255,0.16)' stroke='white' stroke-opacity='0.34'/>
+        <rect x='198' y='154' width='144' height='96' rx='18' fill='white' fill-opacity='0.82'/>
+        <rect x='198' y='272' width='92' height='14' rx='7' fill='white' fill-opacity='0.86'/>
+        <rect x='198' y='300' width='136' height='12' rx='6' fill='white' fill-opacity='0.58'/>
+        <rect x='198' y='324' width='116' height='12' rx='6' fill='white' fill-opacity='0.46'/>
+        <path d='M454 186 L490 220 L560 150' stroke='white' stroke-opacity='0.9' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/>
+        <circle cx='522' cy='280' r='52' fill='${accent}' fill-opacity='0.2'/>
+      </g>`;
+  }
+
+  if (/(提示词|搜图|灵感|筛选|关键词)/u.test(source)) {
+    return `
+      <g>
+        <rect x='146' y='148' width='270' height='58' rx='29' fill='rgba(255,255,255,0.16)' stroke='white' stroke-opacity='0.34'/>
+        <circle cx='190' cy='177' r='18' fill='none' stroke='white' stroke-opacity='0.9' stroke-width='8'/>
+        <path d='M204 191 L222 209' stroke='white' stroke-opacity='0.9' stroke-width='8' stroke-linecap='round'/>
+        <rect x='146' y='236' width='154' height='84' rx='20' fill='rgba(255,255,255,0.16)' />
+        <rect x='316' y='236' width='154' height='84' rx='20' fill='rgba(255,255,255,0.2)' />
+        <rect x='486' y='236' width='88' height='84' rx='20' fill='${accent}' fill-opacity='0.2' />
+        <rect x='170' y='258' width='102' height='12' rx='6' fill='white' fill-opacity='0.84'/>
+        <rect x='340' y='258' width='92' height='12' rx='6' fill='white' fill-opacity='0.84'/>
+        <rect x='506' y='258' width='48' height='12' rx='6' fill='white' fill-opacity='0.94'/>
+      </g>`;
+  }
+
+  if (/(蝴蝶|扑翼)/u.test(source)) {
+    return `
+      <g>
+        <ellipse cx='274' cy='216' rx='88' ry='66' fill='rgba(255,255,255,0.84)' transform='rotate(-18 274 216)'/>
+        <ellipse cx='446' cy='216' rx='88' ry='66' fill='rgba(255,255,255,0.66)' transform='rotate(18 446 216)'/>
+        <ellipse cx='294' cy='286' rx='64' ry='48' fill='rgba(255,255,255,0.62)' transform='rotate(12 294 286)'/>
+        <ellipse cx='426' cy='286' rx='64' ry='48' fill='rgba(255,255,255,0.5)' transform='rotate(-12 426 286)'/>
+        <rect x='344' y='154' width='30' height='154' rx='15' fill='${accent}' fill-opacity='0.8'/>
+        <path d='M358 154 C342 126 326 114 312 108' stroke='white' stroke-opacity='0.86' stroke-width='6' stroke-linecap='round'/>
+        <path d='M360 154 C378 124 394 114 408 108' stroke='white' stroke-opacity='0.86' stroke-width='6' stroke-linecap='round'/>
+      </g>`;
+  }
+
+  if (/(机器人|机械|六足|舵机|步态|结构|工程)/u.test(source)) {
+    return `
+      <g>
+        <rect x='246' y='146' width='232' height='110' rx='34' fill='rgba(255,255,255,0.18)' stroke='white' stroke-opacity='0.32'/>
+        <rect x='296' y='168' width='132' height='66' rx='24' fill='white' fill-opacity='0.84'/>
+        <circle cx='328' cy='202' r='10' fill='${accent}' fill-opacity='0.9'/>
+        <circle cx='396' cy='202' r='10' fill='${accent}' fill-opacity='0.9'/>
+        <path d='M268 262 L214 320' stroke='white' stroke-opacity='0.9' stroke-width='12' stroke-linecap='round'/>
+        <path d='M322 262 L276 330' stroke='white' stroke-opacity='0.76' stroke-width='12' stroke-linecap='round'/>
+        <path d='M398 262 L444 330' stroke='white' stroke-opacity='0.76' stroke-width='12' stroke-linecap='round'/>
+        <path d='M454 262 L508 320' stroke='white' stroke-opacity='0.9' stroke-width='12' stroke-linecap='round'/>
+      </g>`;
+  }
+
+  if (/(校园|教室|步道|空间|社区|公园|建筑)/u.test(source)) {
+    return `
+      <g>
+        <rect x='170' y='188' width='194' height='146' rx='22' fill='rgba(255,255,255,0.16)' stroke='white' stroke-opacity='0.28'/>
+        <rect x='390' y='146' width='142' height='188' rx='22' fill='rgba(255,255,255,0.22)' stroke='white' stroke-opacity='0.32'/>
+        <rect x='210' y='224' width='44' height='34' rx='8' fill='white' fill-opacity='0.78'/>
+        <rect x='274' y='224' width='44' height='34' rx='8' fill='white' fill-opacity='0.56'/>
+        <rect x='422' y='184' width='34' height='34' rx='8' fill='white' fill-opacity='0.8'/>
+        <rect x='474' y='184' width='34' height='34' rx='8' fill='white' fill-opacity='0.62'/>
+        <path d='M124 340 C190 302 242 306 304 340' fill='none' stroke='white' stroke-opacity='0.8' stroke-width='12' stroke-linecap='round'/>
+        <circle cx='584' cy='110' r='38' fill='${accent}' fill-opacity='0.22' />
+      </g>`;
+  }
+
+  return `
+    <g>
+      <rect x='158' y='142' width='404' height='132' rx='28' fill='rgba(255,255,255,0.16)' stroke='white' stroke-opacity='0.34'/>
+      <rect x='186' y='174' width='188' height='22' rx='11' fill='white' fill-opacity='0.82'/>
+      <rect x='186' y='214' width='262' height='16' rx='8' fill='white' fill-opacity='0.58'/>
+      <rect x='186' y='248' width='224' height='16' rx='8' fill='white' fill-opacity='0.42'/>
+      <circle cx='584' cy='126' r='42' fill='${accent}' fill-opacity='0.22' />
+      <circle cx='560' cy='296' r='56' fill='rgba(255,255,255,0.14)' />
+    </g>`;
+};
+
 const makeKnowledgeDiagramUrl = (themeId: string, title: string, subtitle?: string) => {
   const palette = MEDIA_THEME_PALETTE[themeId] || MEDIA_THEME_PALETTE.A1;
   const safeTitle = escapeSvgText(title).slice(0, 32);
-  const safeSubtitle = escapeSvgText(subtitle || '点击查看知识示意图').slice(0, 40);
+  const safeSubtitle = escapeSvgText(subtitle || '点击查看学习图卡').slice(0, 40);
+  const footerLabel = escapeSvgText(makeKnowledgeFooterLabel(title, subtitle));
+  const scene = makeKnowledgeSceneSvg(title, subtitle || '', palette.accent);
   const svg = `
 <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 420'>
   <defs>
@@ -716,277 +1080,526 @@ const makeKnowledgeDiagramUrl = (themeId: string, title: string, subtitle?: stri
       <stop offset='0%' stop-color='${palette.start}' />
       <stop offset='100%' stop-color='${palette.end}' />
     </linearGradient>
+    <linearGradient id='panel' x1='0' x2='1' y1='0' y2='1'>
+      <stop offset='0%' stop-color='rgba(255,255,255,0.18)' />
+      <stop offset='100%' stop-color='rgba(255,255,255,0.08)' />
+    </linearGradient>
   </defs>
-  <rect width='720' height='420' fill='url(#bg)' />
-  <circle cx='640' cy='72' r='96' fill='${palette.accent}' fill-opacity='0.16' />
-  <circle cx='88' cy='352' r='120' fill='${palette.accent}' fill-opacity='0.12' />
-  <rect x='52' y='120' width='616' height='186' rx='22' fill='rgba(255,255,255,0.10)' stroke='rgba(255,255,255,0.35)' />
-  <text x='76' y='186' fill='white' font-size='34' font-family='PingFang SC, Noto Sans SC, sans-serif' font-weight='700'>${safeTitle}</text>
-  <text x='76' y='232' fill='rgba(255,255,255,0.9)' font-size='22' font-family='PingFang SC, Noto Sans SC, sans-serif'>${safeSubtitle}</text>
-  <text x='76' y='278' fill='${palette.accent}' font-size='18' font-family='PingFang SC, Noto Sans SC, sans-serif'>上海湿地学习卡 · FutureIDE</text>
+  <rect width='720' height='420' rx='32' fill='url(#bg)' />
+  <circle cx='636' cy='74' r='96' fill='${palette.accent}' fill-opacity='0.15' />
+  <circle cx='80' cy='350' r='116' fill='${palette.accent}' fill-opacity='0.1' />
+  <rect x='48' y='42' width='624' height='336' rx='30' fill='url(#panel)' stroke='rgba(255,255,255,0.18)' />
+  ${scene}
+  <rect x='74' y='302' width='572' height='52' rx='20' fill='rgba(7,12,28,0.18)' />
+  <text x='94' y='334' fill='white' font-size='28' font-family='PingFang SC, Noto Sans SC, sans-serif' font-weight='700'>${safeTitle}</text>
+  <text x='94' y='362' fill='rgba(255,255,255,0.88)' font-size='16' font-family='PingFang SC, Noto Sans SC, sans-serif'>${safeSubtitle}</text>
+  <text x='94' y='390' fill='${palette.accent}' font-size='16' font-family='PingFang SC, Noto Sans SC, sans-serif'>${footerLabel}</text>
 </svg>
   `;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
-const ACTIVITY_MEDIA_TOPICS: Record<string, Array<{ visual: string; videoTitle: string; bvid: string }>> = {
+type CourseSubject = 'math' | 'science' | 'technology' | 'art' | 'language' | 'integrated';
+type CourseDomain = 'robotics' | 'ecology' | 'campus' | 'ai' | 'culture' | 'maker' | 'data' | 'general';
+type CourseArchetype = 'engineering' | 'inquiry' | 'design' | 'analysis' | 'expression' | 'general';
+
+interface CourseContentProfile {
+  subject: CourseSubject;
+  domain: CourseDomain;
+  supportDomains: CourseDomain[];
+  archetype: CourseArchetype;
+  primaryLabel: string;
+  searchQuery: string;
+  visualThemeId: string;
+}
+
+const COURSE_SUBJECT_RULES: Array<{ id: CourseSubject; keywords: string[] }> = [
+  { id: 'math', keywords: ['数学', '几何', '函数', '方程', '统计', '测量', '建模', '概率'] },
+  { id: 'science', keywords: ['科学', '物理', '化学', '生物', '实验', '观察', '探究', '显微', '材料'] },
+  { id: 'technology', keywords: ['信息', '技术', '编程', '人工智能', 'ai', '算法', '机器人', '工程', '结构', '传感器'] },
+  { id: 'art', keywords: ['美术', '艺术', '设计', '视觉', '品牌', '海报', '审美', '色彩', '文创'] },
+  { id: 'language', keywords: ['语文', '英语', '历史', '故事', '表达', '写作', '阅读', '叙事', '演讲'] },
+  { id: 'integrated', keywords: ['综合', '项目化', '实践', '跨学科', '社团', '活动'] },
+];
+
+const COURSE_DOMAIN_RULES: Array<{
+  id: CourseDomain;
+  archetype: CourseArchetype;
+  visualThemeId: string;
+  keywords: string[];
+}> = [
+  { id: 'robotics', archetype: 'engineering', visualThemeId: 'P1', keywords: ['机器人', '机械', '六足', '仿生', '电机', '舵机', '步态', '结构', '机甲'] },
+  { id: 'ecology', archetype: 'inquiry', visualThemeId: 'A2', keywords: ['生态', '湿地', '水质', '鸟类', '河流', '河道', '自然', '环境', '样本'] },
+  { id: 'campus', archetype: 'design', visualThemeId: 'P2', keywords: ['校园', '建筑', '空间', '场地', '未来校园', '园林', '城市更新', '社区'] },
+  { id: 'ai', archetype: 'analysis', visualThemeId: 'A3', keywords: ['人工智能', 'ai', '提示词', '模型', '数据', '智能体', '算法', '机器学习'] },
+  { id: 'culture', archetype: 'expression', visualThemeId: 'P3', keywords: ['文创', '美食', '品牌', '海报', '传播', '故事', '展陈', '非遗', '影像'] },
+  { id: 'maker', archetype: 'engineering', visualThemeId: 'P4', keywords: ['创客', '原型', '打样', '制造', '模型', '工具', '制作', '装配'] },
+  { id: 'data', archetype: 'analysis', visualThemeId: 'A1', keywords: ['统计', '图表', '数据分析', '调查', '证据', '问卷', '记录', '对比'] },
+  { id: 'general', archetype: 'general', visualThemeId: 'P4', keywords: [] },
+];
+
+const scoreRule = (text: string, keywords: string[]) =>
+  keywords.reduce((sum, keyword) => (text.includes(keyword.toLowerCase()) ? sum + 1 : sum), 0);
+
+const buildPrimaryLabel = (draft: CourseDraft) => {
+  const candidates = [
+    draft.basicInfo.title,
+    draft.typedQuickDesign.standard.unitTopic,
+    draft.typedQuickDesign.activity.experienceTheme,
+    draft.typedQuickDesign.club.clubTopic,
+    draft.coreDesign.drivingQuestion,
+    draft.quickDesign.coreTask,
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const selected = candidates[0] || '课程主题';
+  return selected.replace(/[“”"'《》]/g, '').slice(0, 24);
+};
+
+const analyzeCourseProfile = (draft: CourseDraft): CourseContentProfile => {
+  const source = [
+    draft.basicInfo.title,
+    draft.basicInfo.subject,
+    draft.basicInfo.summary,
+    draft.basicInfo.objectives,
+    draft.coreDesign.drivingQuestion,
+    draft.coreDesign.scenario,
+    draft.coreDesign.milestones,
+    draft.quickDesign.coreTask,
+    draft.quickDesign.activityFlow,
+    draft.quickDesign.expectedOutcome,
+    draft.typedQuickDesign.standard.unitTopic,
+    draft.typedQuickDesign.standard.keyKnowledge,
+    draft.typedQuickDesign.activity.experienceTheme,
+    draft.typedQuickDesign.activity.challengeTask,
+    draft.typedQuickDesign.club.clubTopic,
+    draft.typedQuickDesign.club.creationSprint,
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const subjectHit = COURSE_SUBJECT_RULES
+    .map((rule) => ({ ...rule, score: scoreRule(source, rule.keywords) }))
+    .sort((a, b) => b.score - a.score)[0];
+
+  const domainHits = COURSE_DOMAIN_RULES
+    .map((rule) => ({ ...rule, score: scoreRule(source, rule.keywords) }))
+    .sort((a, b) => b.score - a.score);
+
+  const primaryDomain = domainHits.find((item) => item.score > 0) ?? COURSE_DOMAIN_RULES[COURSE_DOMAIN_RULES.length - 1];
+  const supportDomains = domainHits.filter((item) => item.score > 0).slice(1, 3).map((item) => item.id);
+  const primaryLabel = buildPrimaryLabel(draft);
+  const subject = subjectHit && subjectHit.score > 0 ? subjectHit.id : (
+    draft.courseType === 'standard'
+      ? 'math'
+      : draft.courseType === 'activity'
+        ? 'science'
+        : draft.courseType === 'club'
+          ? 'art'
+          : 'integrated'
+  );
+
+  return {
+    subject,
+    domain: primaryDomain.id,
+    supportDomains,
+    archetype: primaryDomain.archetype,
+    primaryLabel,
+    searchQuery: `${primaryLabel} ${draft.basicInfo.subject || typeLabels[draft.courseType]}`.trim(),
+    visualThemeId: primaryDomain.visualThemeId,
+  };
+};
+
+const COURSE_STANDARD_LIBRARY = {
+  moe_curriculum_scheme_2022: {
+    id: 'moe_curriculum_scheme_2022',
+    title: '《义务教育课程方案和课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调核心素养导向、真实情境学习、教-学-评一致与跨学科综合实践。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_math_2022: {
+    id: 'moe_math_2022',
+    title: '《义务教育数学课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调数感、符号意识、模型观念、几何直观与解决真实问题的应用能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_science_2022: {
+    id: 'moe_science_2022',
+    title: '《义务教育科学课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调从现象出发开展观察、实验、解释与证据论证，形成探究实践能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620258.html',
+  },
+  moe_it_2022: {
+    id: 'moe_it_2022',
+    title: '《义务教育信息科技课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调数字化工具应用、计算思维、系统意识与利用技术解决问题的能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_art_2022: {
+    id: 'moe_art_2022',
+    title: '《义务教育艺术课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调审美感知、艺术表现、创意实践与文化理解，鼓励跨媒介表达。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  moe_language_2022: {
+    id: 'moe_language_2022',
+    title: '《义务教育语文课程标准（2022年版）》',
+    source: '教育部（2022）',
+    keyPoint: '强调真实情境中的阅读、表达、思辨与综合运用，形成有效沟通能力。',
+    url: 'https://www.moe.gov.cn/fbh/live/2022/54382/zjwz/202204/t20220421_620103.html',
+  },
+  sh_project_based_2023: STANDARD_LIBRARY.sh_project_based_2023,
+  sh_course_implementation_2026: STANDARD_LIBRARY.sh_course_implementation_2026,
+} satisfies Record<string, StandardReference>;
+
+const buildProfileStandards = (draft: CourseDraft, profile: CourseContentProfile): StandardReference[] => {
+  const picks: StandardReference[] = [COURSE_STANDARD_LIBRARY.moe_curriculum_scheme_2022];
+
+  const subjectRef: Record<CourseSubject, StandardReference> = {
+    math: COURSE_STANDARD_LIBRARY.moe_math_2022,
+    science: COURSE_STANDARD_LIBRARY.moe_science_2022,
+    technology: COURSE_STANDARD_LIBRARY.moe_it_2022,
+    art: COURSE_STANDARD_LIBRARY.moe_art_2022,
+    language: COURSE_STANDARD_LIBRARY.moe_language_2022,
+    integrated: COURSE_STANDARD_LIBRARY.sh_project_based_2023,
+  };
+
+  picks.push(subjectRef[profile.subject]);
+
+  if (
+    draft.courseType === 'pbl'
+    || profile.archetype === 'engineering'
+    || profile.archetype === 'inquiry'
+    || profile.domain === 'campus'
+  ) {
+    picks.push(COURSE_STANDARD_LIBRARY.sh_project_based_2023);
+  }
+
+  if (draft.courseType !== 'activity') {
+    picks.push(COURSE_STANDARD_LIBRARY.sh_course_implementation_2026);
+  }
+
+  const deduped = Array.from(new Map(picks.map((item) => [item.id, item])).values()).slice(0, 4);
+  return deduped.map((item) => ({
+    ...item,
+    image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.keyPoint),
+  }));
+};
+
+const buildProfileResourcePool = (draft: CourseDraft, profile: CourseContentProfile): SegmentResource[] => {
+  const topic = profile.primaryLabel;
+  const baseResources: SegmentResource[] = [
+    {
+      title: `课程标准检索：${topic}`,
+      url: 'https://www.moe.gov.cn/srcsite/A26/s8001/',
+      note: '优先核对课程标准、核心素养与实施要求。',
+    },
+    {
+      title: `国家中小学智慧教育平台：${topic}`,
+      url: 'https://basic.smartedu.cn/',
+      note: '查找与本课主题相关的公开课、案例与数字资源。',
+    },
+    {
+      title: `B站检索：${profile.searchQuery}`,
+      url: makeBilibiliSearchUrl(`${profile.searchQuery} 课程 案例`),
+      note: '快速匹配演示视频、实验过程或案例讲解。',
+    },
+    {
+      title: `图片参考：${topic}`,
+      url: makeBaiduImageSearchUrl(`${topic} 场景 结构 设计`),
+      note: '抓取视觉参考、结构草图或现场图片素材。',
+    },
+  ];
+
+  if (profile.domain === 'ecology') {
+    baseResources.splice(2, 1, {
+      title: `生态案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 湿地 观察 实验`),
+      note: '补充生态观察、样本实验与环境行动案例。',
+    });
+  }
+
+  if (profile.domain === 'robotics' || profile.domain === 'maker') {
+    baseResources.splice(2, 1, {
+      title: `工程案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 结构 原型 演示`),
+      note: '查看原型制作、结构设计与调试演示。',
+    });
+  }
+
+  if (profile.domain === 'campus' || profile.domain === 'culture') {
+    baseResources.splice(2, 1, {
+      title: `设计案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} 设计 展示 案例`),
+      note: '补充空间设计、品牌表达与展陈案例。',
+    });
+  }
+
+  if (profile.domain === 'ai' || profile.domain === 'data') {
+    baseResources.splice(2, 1, {
+      title: `AI案例检索：${topic}`,
+      url: makeBilibiliSearchUrl(`${topic} AI 提示词 数据 分析`),
+      note: '查找 AI 协作、数据分析和数字产品案例。',
+    });
+  }
+
+  return baseResources.map((item) => ({
+    ...item,
+    image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.note),
+  }));
+};
+
+const buildCourseHeroImage = (profile: CourseContentProfile, draft: CourseDraft) => {
+  const subtitle = `${draft.basicInfo.subject || typeLabels[draft.courseType]} · ${draft.basicInfo.grade || '课程生成预览'}`;
+  return makeKnowledgeDiagramUrl(profile.visualThemeId, profile.primaryLabel, subtitle);
+};
+
+const buildModuleCardImage = (profile: CourseContentProfile, title: string, phase: string) =>
+  makeKnowledgeDiagramUrl(profile.visualThemeId, title, phase);
+
+const buildLessonCardImage = (profile: CourseContentProfile, title: string, duration: string) =>
+  makeKnowledgeDiagramUrl(profile.visualThemeId, title, duration);
+
+const makeTangqiaoParkImageUrl = (filename: string) => encodeURI(`/塘桥公园/${filename}`);
+
+const TANGQIAO_PARK_ACTIVITY_IMAGES: Record<string, string[]> = {
   A1: [
-    { visual: '河长制与林长制协同治理示意图', videoTitle: '通州湾观鸟——水鸟篇（3）', bvid: 'BV1bN4y1y7KX' },
-    { visual: '湿地水鸟观测记录图', videoTitle: '教你辨别最常见的四种白鹭（上）', bvid: 'BV1xT4y137P4' },
-    { visual: '树木病害识别图谱', videoTitle: '教你给花看病：叶片病害表现', bvid: 'BV16h4y1p7Kr' },
-    { visual: 'pH试纸判读示意图', videoTitle: 'AZ酸度pH笔开箱与测量演示', bvid: 'BV1ug411C72N' },
-    { visual: '溶解氧检测流程图', videoTitle: '多参数水质分析仪操作视频', bvid: 'BV1gWZEYpE1J' },
-    { visual: '历年水质趋势对比图', videoTitle: '水位水质实时采集与监控演示', bvid: 'BV1JLetz1E4L' },
-    { visual: '发现-证据-建议表达模板', videoTitle: '观鸟记录与分享案例', bvid: 'BV11r421W7nU' },
+    '6张家浜河.png',
+    '观鸟.JPG',
+    '巡河.JPG',
+    '试纸对比.JPG',
+    '水质监测.JPG',
+    '水质观察.JPG',
+    '填写学习单.JPG',
   ],
   A2: [
-    { visual: '生态样本采集规范卡', videoTitle: '显微镜下美妙的植物细胞', bvid: 'BV1n7411a7GR' },
-    { visual: '样本编号与记录流程图', videoTitle: '显微镜下美妙的植物细胞', bvid: 'BV1n7411a7GR' },
-    { visual: '实验室返场与防污染流程', videoTitle: '电子显微镜基础操作示例', bvid: 'BV18A411u74P' },
-    { visual: '显微镜调焦分步图', videoTitle: '电子显微镜基础操作示例', bvid: 'BV18A411u74P' },
-    { visual: '羽毛结构与叶片气孔示意图', videoTitle: '羽毛“耐撕不坏”结构奥秘', bvid: 'BV1oH8Uz4ESY' },
-    { visual: '一滴水微观观察图谱', videoTitle: '污水实验：水微生物镜检合集', bvid: 'BV18Z4y1q766' },
-    { visual: '水林生态链报告模板图', videoTitle: '显微观察与结论表达示例', bvid: 'BV1n7411a7GR' },
+    '仿生蝴蝶1.jpg',
+    '俯瞰塘桥公园全景.JPG',
+    '张家浜河故事.JPG',
+    '科普画廊.JPG',
+    '填写学习单.JPG',
   ],
   A3: [
-    { visual: '仿生扑翼运动结构图', videoTitle: 'Festo 仿生蝴蝶', bvid: 'BV1qW41157ah' },
-    { visual: '证据驱动创意模型图', videoTitle: 'Festo eMotionButterflies 英文演示', bvid: 'BV1Mg4y1D7C9' },
-    { visual: 'AI提示词拼装公式卡', videoTitle: 'AI大模型 Prompt 提示词工程教程', bvid: 'BV1StLJzfEJD' },
-    { visual: '图像筛选评分表', videoTitle: '15分钟提示词写作入门', bvid: 'BV1ww4m1y7sV' },
-    { visual: '5秒动画分镜图', videoTitle: '剪映关键帧卡点教程', bvid: 'BV1faG1z3Evs' },
-    { visual: '动效与标语排布示意图', videoTitle: '剪映关键帧推拉镜头教程', bvid: 'BV1rR4y1X7fQ' },
-    { visual: '发布路演表达流程图', videoTitle: '剪映关键帧转场教程', bvid: 'BV13MG1zfEiF' },
+    '仿生蝴蝶1.jpg',
+    '提问河长.JPG',
+    '张家浜河故事.JPG',
+    '科普画廊.JPG',
+    '填写学习单.JPG',
+    '1.塘桥公园全景.jpg',
+    '填写学习单.JPG',
+  ],
+};
+
+const ACTIVITY_MEDIA_TOPICS: Record<string, Array<{ visual: string; videoTitle: string; bvid: string }>> = {
+  A1: [
+    { visual: '河道治理观察卡', videoTitle: '通州湾观鸟——水鸟篇（3）', bvid: 'BV1bN4y1y7KX' },
+    { visual: '湿地水鸟观察卡', videoTitle: '教你辨别最常见的四种白鹭（上）', bvid: 'BV1xT4y137P4' },
+    { visual: '树木体检观察卡', videoTitle: '教你给花看病：叶片病害表现', bvid: 'BV16h4y1p7Kr' },
+    { visual: 'pH试纸比色卡', videoTitle: 'AZ酸度pH笔开箱与测量演示', bvid: 'BV1ug411C72N' },
+    { visual: '溶解氧检测卡', videoTitle: '多参数水质分析仪操作视频', bvid: 'BV1gWZEYpE1J' },
+    { visual: '水质变化对比卡', videoTitle: '水位水质实时采集与监控演示', bvid: 'BV1JLetz1E4L' },
+    { visual: '发现与建议表达卡', videoTitle: '观鸟记录与分享案例', bvid: 'BV11r421W7nU' },
+  ],
+  A2: [
+    { visual: '机器蝴蝶观察卡', videoTitle: 'Festo 仿生蝴蝶', bvid: 'BV1qW41157ah' },
+    { visual: '灵感搜图卡', videoTitle: '即梦如何写提示词-方法一', bvid: 'BV1tsgtzKEhB' },
+    { visual: '提示词改写卡', videoTitle: '即梦AI海报实战', bvid: 'BV1oZTszNEWV' },
+    { visual: 'AI 补画灵感卡', videoTitle: '用即梦AI+神提示词搞分镜', bvid: 'BV1rRM2z6E8C' },
+    { visual: '海报收尾卡', videoTitle: '剪映关键帧卡点教程', bvid: 'BV1faG1z3Evs' },
+  ],
+  A3: [
+    { visual: '扑翼结构观察卡', videoTitle: 'Festo 仿生蝴蝶', bvid: 'BV1qW41157ah' },
+    { visual: '证据驱动创意卡', videoTitle: 'Festo eMotionButterflies 英文演示', bvid: 'BV1Mg4y1D7C9' },
+    { visual: 'AI提示词拼装卡', videoTitle: 'AI大模型 Prompt 提示词工程教程', bvid: 'BV1StLJzfEJD' },
+    { visual: '图像筛选评分卡', videoTitle: '15分钟提示词写作入门', bvid: 'BV1ww4m1y7sV' },
+    { visual: '5秒动画分镜卡', videoTitle: '剪映关键帧卡点教程', bvid: 'BV1faG1z3Evs' },
+    { visual: '动效与标语排布卡', videoTitle: '剪映关键帧推拉镜头教程', bvid: 'BV1rR4y1X7fQ' },
+    { visual: '发布路演表达卡', videoTitle: '剪映关键帧转场教程', bvid: 'BV13MG1zfEiF' },
   ],
 };
 
 const ACTIVITY_PRACTICE_LIBRARY: Record<string, SegmentPracticeCard[]> = {
   A1: [
     {
-      mode: 'worksheet',
-      title: '学习单：出征任务单',
-      guide: '填写出征学习单，确保小组目标与安全规则一致。',
-      worksheetPrompts: [
-        '采集表单：本组巡检路线、观察点位与潮沟位置是？',
-        '采集表单：本组要优先追踪的本地目标（如夜鹭/白鹭/落羽杉）有哪些？',
-        '本组安全口令与分工安排是？',
-      ],
-    },
-    {
       mode: 'game',
-      title: '闯关：水鸟线索挑战',
-      guide: '根据线索选择最可靠的观察记录方式。',
+      title: '闯关：出发安全挑战',
+      guide: '选出更像小河长的出发方式。',
       game: {
-        question: '记录水鸟出现信息时，哪组数据最完整？',
-        options: ['只写“看到了鸟”', '记录时间+位置+行为+现场照片', '只拍一张照片不标注', '只记数量不记地点'],
+        question: '巡河开始前，哪种做法更好？',
+        options: ['不听分工自己跑', '先听规则，再拿好装备排队出发', '边走边打闹', '看见水边就靠过去'],
         answerIndex: 1,
-        explanation: '完整记录才能支持后续生态分析和趋势判断。',
-      },
-    },
-    {
-      mode: 'annotate',
-      title: '标注任务：树木病害圈注单',
-      guide: '上传树叶或树干照片，用画笔圈出疑似病斑区域并写下说明。',
-      annotate: {
-        noteLabel: '病害判断说明',
-        notePlaceholder: '写下：你圈出的部位、AI诊断关键词、你们的护绿建议。',
-        targetHints: [
-          '圈出黄化、斑点或卷曲区域',
-          '在说明中写明“证据-判断-建议”',
-        ],
-        requireText: true,
-        requireImage: true,
-        minStrokes: 1,
+        explanation: '先听规则、再出发，才更安全。',
       },
     },
     {
       mode: 'game',
-      title: '闯关：pH判读快问快答',
-      guide: '选择最合理的pH判读结论。',
+      title: '闯关：夜鹭观察挑战',
+      guide: '选出更像小河长的观察方法。',
       game: {
-        question: '若水体pH接近7，通常说明什么？',
-        options: ['强酸环境', '酸碱接近中性', '强碱环境', '无法判断'],
+        question: '看到夜鹭（yè lù）时，怎么记录更好？',
+        options: ['只说“我看到了”', '记下地点、动作，再拍一张照片', '只拍远远的一张图', '跟着鸟一直跑'],
         answerIndex: 1,
-        explanation: 'pH接近7通常表示接近中性，更适合多数水生生物。',
+        explanation: '会观察、会记录，才是真正的小河长。',
+      },
+    },
+    {
+      mode: 'game',
+      title: '闯关：试纸颜色挑战',
+      guide: '试纸变色后，下一步要做什么？',
+      game: {
+        question: '看到试纸（shì zhǐ）变色后，最该做哪一步？',
+        options: ['马上丢掉不管', '和色卡比一比，再记下来', '随便猜一个颜色', '只问别人答案'],
+        answerIndex: 1,
+        explanation: '比色再记录，结果才更清楚。',
       },
     },
     {
       mode: 'worksheet',
-      title: '学习单：溶解氧解释单',
-      guide: '把检测结果转成可解释的科学结论。',
+      title: '学习单：植物小医生卡',
+      guide: '让 AI 帮你认植物，再写一句自己的想法。',
       worksheetPrompts: [
-        '采集表单：本组溶解氧结果与其他组相比如何？',
-        '采集表单：你们推测导致差异的2个原因是什么？',
-        '采集表单：该结果可能影响哪类水生生物（如松江鲈鱼）？',
+        '这株植物哪里看起来不太舒服？你想帮它做什么？',
       ],
     },
     {
-      mode: 'game',
-      title: '闯关：趋势判断赛',
-      guide: '依据数据证据完成“变好/变差”判断。',
-      game: {
-        question: '进行年度水质趋势判断时，最关键的依据是？',
-        options: ['个人印象', '同点位历史数据对比', '网络热帖观点', '只看一次测量'],
-        answerIndex: 1,
-        explanation: '同点位历史数据是趋势判断的核心证据。',
-      },
-    },
-    {
-      mode: 'homework',
-      title: '作业上传：主题发布成果',
-      guide: '提交汇报稿并上传发布现场照片。',
-      homework: {
-        textLabel: '60秒汇报稿',
-        textPlaceholder: '按“发现-证据-建议”写出你们的小组汇报稿。',
-        requirePhoto: true,
-        photoLabel: '上传发布会现场照片',
-      },
+      mode: 'worksheet',
+      title: '学习单：分享小卡',
+      guide: '用一句话说出你的护水心愿。',
+      worksheetPrompts: [
+        '我今天最想保护张家浜的什么？',
+      ],
     },
   ],
   A2: [
     {
-      mode: 'worksheet',
-      title: '学习单：采样计划单',
-      guide: '先写计划再采样，减少遗漏。',
-      worksheetPrompts: [
-        '采集表单：三类目标样本（落叶/羽毛或替代样本/原水）分别由谁负责？',
-        '采集表单：记录到哪些典型植物线索（如芦苇、海三棱藨草、落羽杉）？',
-        '采集表单：本组样本编号规则（组号-地点-时间）怎么写？',
-      ],
-    },
-    {
-      mode: 'homework',
-      title: '作业上传：样本原位证据',
-      guide: '上传原位照片并简述样本来源。',
-      homework: {
-        textLabel: '样本来源说明',
-        textPlaceholder: '写下每个样本的采集位置、时间、选择理由与可能反映的生态信息。',
-        requirePhoto: true,
-        photoLabel: '上传样本原位照片',
+      mode: 'game',
+      title: '闯关：蝴蝶灵感挑战',
+      guide: '选出最适合画进海报的观察点。',
+      game: {
+        question: '看到机器蝴蝶后，哪一句最适合带进你的海报？',
+        options: ['我什么都没看见', '它拍动翅膀，像真的蝴蝶在河边飞', '它只是一个玩具', '我只想画天空，不要主角'],
+        answerIndex: 1,
+        explanation: '抓住动作和样子，灵感会更清楚。',
       },
-    },
-    {
-      mode: 'worksheet',
-      title: '学习单：返场操作单',
-      guide: '完成返场与防污染流程记录。',
-      worksheetPrompts: ['你们做了哪些防污染动作？', '样本摆放顺序如何安排？'],
     },
     {
       mode: 'game',
-      title: '闯关：显微镜调焦挑战',
-      guide: '选择更科学的显微镜操作顺序。',
+      title: '闯关：关键词选择',
+      guide: '选出更容易找到灵感图的一组关键词。',
       game: {
-        question: '显微观察最推荐的操作是？',
-        options: ['先高倍再低倍', '先低倍定位再高倍细看', '直接最大放大', '不用调光'],
+        question: '想搜“未来张家浜”，哪组关键词更容易找到接近的图？',
+        options: ['好看、漂亮、喜欢', '张家浜、白鹭、未来步道、清清的河水', '随便搜一搜', '只写未来'],
         answerIndex: 1,
-        explanation: '低倍先定位更容易快速找到目标并保持清晰。',
+        explanation: '地方、主角和画面一起写，AI 才更容易懂。',
       },
     },
     {
-      mode: 'annotate',
-      title: '标注任务：羽毛与气孔证据板',
-      guide: '上传收集到的羽毛/叶片照片，用画笔标注关键结构并写生态意义。',
-      annotate: {
-        noteLabel: '结构标注说明',
-        notePlaceholder: '写下：你标注的羽毛结构、气孔区域，以及两项生态意义。',
-        targetHints: [
-          '至少圈出1处羽毛关键结构（如钩羽）',
-          '至少圈出1处叶片气孔区域',
-          '写下两项观察的生态意义',
+      mode: 'canvas',
+      title: '未来张家浜画板',
+      guide: '先搜一张像的图，再回到空白画板上画出来，最后写一句话，请 AI 帮你接着想。',
+      canvas: {
+        textLabel: '给你的画写一句话',
+        textPlaceholder: '比如：10 年后，张家浜有会发光的步道、很多白鹭，还有会自己浇水的小花园。',
+        inspirationPrompts: ['清清的河水', '很多白鹭', '会发光的步道', '会开花的小桥', '会呼吸的树', '会提醒大家保护环境的小机器人'],
+        aiActionLabel: 'AI 看看我的画',
+      },
+    },
+    {
+      mode: 'prompt_builder',
+      title: '提示词拼装台',
+      guide: '点一点场景和主角，系统就会帮你拼出一版提示词。',
+      promptBuilder: {
+        searchSuggestions: ['未来城中公园', '世界水日海报', '未来河道', '白鹭 湿地 海报', '未来生态社区'],
+        categories: [
+          {
+            id: 'scene',
+            label: '先选场景',
+            options: ['未来张家浜', '未来城中公园', '会发光的河边步道'],
+          },
+          {
+            id: 'subject',
+            label: '再选主角',
+            options: ['白鹭和小朋友', '护水小机器人', '很多树和小桥'],
+          },
+          {
+            id: 'mood',
+            label: '再选感觉',
+            options: ['清清的、明亮的', '绿色很多、很温暖', '像未来电影海报'],
+          },
+          {
+            id: 'detail',
+            label: '最后加细节',
+            options: ['蓝绿色河水', '会开花的小路', '世界水日海报'],
+          },
         ],
-        requireText: true,
-        requireImage: true,
-        minStrokes: 2,
+        noteLabel: '再补 1 句你的想法',
+        notePlaceholder: '比如：我想让大家一看就觉得这里很干净、很想来保护它。',
       },
     },
     {
-      mode: 'game',
-      title: '闯关：微观识别赛',
-      guide: '根据显微特征完成目标识别。',
-      game: {
-        question: '以下哪项最能支持“微观观察需与宏观数据联读”？',
-        options: ['只看显微图就下结论', '显微结果与水质数据一起解释', '忽略样本来源', '每组标准不同'],
-        answerIndex: 1,
-        explanation: '微观与宏观证据结合，结论才更可靠。',
-      },
-    },
-    {
-      mode: 'homework',
-      title: '作业上传：生态链报告',
-      guide: '提交报告摘要并上传关键显微图。',
-      homework: {
-        textLabel: '报告摘要',
-        textPlaceholder: '写下：你们的结论、对应显微证据、涉及的本地物种（鸟类/鱼类/植物）与保护倡议。',
-        requirePhoto: true,
-        photoLabel: '上传关键显微图截图',
-      },
+      mode: 'worksheet',
+      title: '学习单：分享邀请卡',
+      guide: '用一句话说出你的环保邀请。',
+      worksheetPrompts: [
+        '我想让大家一起做的一件护水小事是什么？',
+      ],
     },
   ],
   A3: [
     {
       mode: 'game',
-      title: '闯关：仿生启发赛',
-      guide: '选择最合理的“自然到工程”迁移思路。',
+      title: '闯关：样本准备挑战',
+      guide: '选出更好的样本准备方法。',
       game: {
-        question: '仿生设计的正确起点是？',
-        options: ['先想特效再找原理', '先观察自然机制再转化设计', '只复制外观即可', '先做动画后补逻辑'],
+        question: '准备样本时，哪种做法更好？',
+        options: ['所有样本混在一起', '轻轻放好，并贴上小组名字', '随手一放就开始看', '不记样本从哪里来'],
         answerIndex: 1,
-        explanation: '仿生的核心是机制迁移，不只是外形模仿。',
+        explanation: '整理好、贴好名字，后面观察才不会乱。',
+      },
+    },
+    {
+      mode: 'game',
+      title: '闯关：显微镜小挑战',
+      guide: '选出更正确的观察顺序。',
+      game: {
+        question: '用显微镜（xiǎn wēi jìng）时，先做哪一步更好？',
+        options: ['先把画面调清楚', '直接乱按放大', '不看光线', '随便放样本'],
+        answerIndex: 0,
+        explanation: '先把画面调清楚，再慢慢观察，就更容易发现小秘密。',
       },
     },
     {
       mode: 'worksheet',
-      title: '学习单：证据主线卡',
-      guide: '把前两主题证据整理为创作主线。',
+      title: '学习单：羽毛发现卡',
+      guide: '用一句话写下你的发现。',
       worksheetPrompts: [
-        '你们选了哪条数据证据？',
-        '你们选了哪张微观图证据？',
-        '你们将突出哪种上海湿地动植物（如黑脸琵鹭/松江鲈鱼/海三棱藨草）？',
+        '羽毛看起来像什么？你觉得它为什么不太怕水？',
       ],
     },
     {
-      mode: 'worksheet',
-      title: '学习单：提示词拼装单',
-      guide: '按公式写出可执行提示词。',
-      worksheetPrompts: ['提示词中的本土元素是什么？', '你们的未来愿景与行动倡议是什么？'],
-    },
-    {
       mode: 'game',
-      title: '闯关：主视觉筛选赛',
-      guide: '根据评分标准选择最优方案。',
+      title: '闯关：气孔小门挑战',
+      guide: '选出最像气孔（qì kǒng）的说法。',
       game: {
-        question: '筛选主视觉时，优先标准应是？',
-        options: ['颜色最亮', '主题清晰且证据元素完整', '随机选择', '只看个人喜好'],
-        answerIndex: 1,
-        explanation: '主题表达与证据完整性决定作品教育价值。',
+        question: '叶子上的气孔（qì kǒng）更像什么？',
+        options: ['会呼吸的小门', '一块石头', '一条大马路', '一根羽毛'],
+        answerIndex: 0,
+        explanation: '气孔像小门，能帮植物呼吸和交换空气。',
       },
     },
     {
       mode: 'worksheet',
-      title: '学习单：分镜节奏单',
-      guide: '把5秒分成清晰的叙事段落。',
-      worksheetPrompts: ['开场2秒呈现什么？', '收束结尾如何落到行动倡议？'],
-    },
-    {
-      mode: 'game',
-      title: '闯关：动效排布赛',
-      guide: '判断哪种动效组合更服务叙事。',
-      game: {
-        question: '下列哪种动效策略更合适？',
-        options: ['每秒都换特效', '关键画面配少量动效并突出标语', '只用炫光不加文字', '无节奏随机切换'],
-        answerIndex: 1,
-        explanation: '动效要服务信息传达，而不是淹没信息。',
-      },
-    },
-    {
-      mode: 'homework',
-      title: '作业上传：首映路演包',
-      guide: '提交路演讲解词并上传海报成片截图。',
-      homework: {
-        textLabel: '30秒讲解词',
-        textPlaceholder: '写下：证据来源、创意表达、希望观众采取的环保行动。',
-        requirePhoto: true,
-        photoLabel: '上传动画海报截图或海报封面',
-      },
+      title: '学习单：健康报告卡',
+      guide: '留下你今天看到的一个小秘密。',
+      worksheetPrompts: [
+        '我在显微镜里看到的一个小秘密是什么？',
+      ],
     },
   ],
 };
@@ -998,19 +1611,19 @@ const buildActivityKnowledgeMedia = (
 ): SegmentKnowledgeMedia[] => {
   const topic = ACTIVITY_MEDIA_TOPICS[themeId]?.[slotIndex];
   if (!topic) return [];
+  const localImage = TANGQIAO_PARK_ACTIVITY_IMAGES[themeId]?.[slotIndex];
   return [
     {
       type: 'image',
-      title: `${topic.visual}（示意图）`,
-      url: makeKnowledgeDiagramUrl(themeId, topic.visual, slotTitle),
-      note: `对应环节：${slotTitle}`,
+      title: topic.visual,
+      url: localImage ? makeTangqiaoParkImageUrl(localImage) : makeKnowledgeDiagramUrl(themeId, topic.visual, slotTitle),
     },
     {
       type: 'video',
-      title: `${topic.videoTitle}（B站）`,
+      title: topic.videoTitle,
       url: makeBilibiliVideoUrl(topic.bvid),
-      thumbnail: makeKnowledgeDiagramUrl(themeId, topic.videoTitle, `固定视频编号：${topic.bvid}`),
-      note: `固定视频编号：${topic.bvid}`,
+      thumbnail: makeKnowledgeDiagramUrl(themeId, topic.videoTitle, '点开看看老师怎么做'),
+      note: '点开视频，跟着一起学。',
     },
   ];
 };
@@ -1075,6 +1688,21 @@ const buildActivityMinimalTemplate = (
   };
 };
 
+const ACTIVITY_SUBMISSION_UPLOAD_CONFIG: Record<string, { uploadLabel: string; helperText: string }> = {
+  A1: {
+    uploadLabel: '上传巡河照片或记录卡',
+    helperText: '上传 1 张巡河照片、观察卡或小组记录。',
+  },
+  A2: {
+    uploadLabel: '上传海报作品或画板截图',
+    helperText: '上传 1 张最终海报、参考生成图或画板截图。',
+  },
+  A3: {
+    uploadLabel: '上传显微观察图或健康报告',
+    helperText: '上传 1 张显微图、叶片图或你的健康报告。',
+  },
+};
+
 const buildActivityThemeSegments = (
   theme: ActivityThemeTemplate,
   lessonOrder: number,
@@ -1104,8 +1732,12 @@ const buildActivityThemeSegments = (
       } : undefined,
       submission: slot.submission
         ? {
-          label: '本段学习打卡',
+          label: '上传我的作品',
           placeholder: slot.submission,
+          allowUpload: true,
+          requireUpload: true,
+          uploadLabel: ACTIVITY_SUBMISSION_UPLOAD_CONFIG[theme.id]?.uploadLabel || '上传作品',
+          helperText: ACTIVITY_SUBMISSION_UPLOAD_CONFIG[theme.id]?.helperText || '上传 1 份你的课堂作品。',
         }
         : undefined,
       resources: isLast ? mergedResources : undefined,
@@ -1115,45 +1747,99 @@ const buildActivityThemeSegments = (
 
 const buildSegments = (
   draft: CourseDraft,
+  profile: CourseContentProfile,
   courseType: CourseType,
   lessonTitle: string,
   lessonOrder: number,
+  enhancement?: TemplateGenerationEnhancement,
 ): LessonSegmentTemplate[] => {
   const level = draft.preferences.entryDifficulty;
   const segments: LessonSegmentTemplate[] = [];
+  const recommendedResources = [
+    ...(enhancement?.extraResources ?? []),
+    ...buildProfileResourcePool(draft, profile),
+  ].filter((item, index, list) => list.findIndex((candidate) => candidate.title === item.title && candidate.url === item.url) === index);
+  const knowledgePoints = buildLessonKnowledgePoints(profile, draft, lessonTitle);
+  const practiceCard = buildSegmentPracticeCard(profile, courseType, lessonTitle, lessonOrder);
+  const taskChecklist = [
+    `明确本课任务：${lessonTitle}`,
+    profile.archetype === 'engineering'
+      ? '记录结构、材料或数据证据'
+      : profile.archetype === 'inquiry'
+        ? '记录观察现象与关键证据'
+        : profile.archetype === 'design' || profile.archetype === 'expression'
+          ? '完成构思、草图或作品表达'
+          : '整理思路并完成过程记录',
+    level === 'advanced' ? '写出1条可执行的升级方案' : '完成小组汇报或结果整理',
+  ];
 
   segments.push({
     id: `lesson-${lessonOrder}-kickoff`,
-    title: '任务起跑',
+    title: profile.archetype === 'inquiry' ? '观察起步' : '任务起跑',
     duration: '6-8min',
-    description: '用最少步骤完成分组和目标确认，快速进入挑战。',
+    description: profile.archetype === 'inquiry'
+      ? '先看现象、定问题，再进入探究任务。'
+      : '用最少步骤完成分工和目标确认，快速进入挑战。',
     checklist: {
       title: '学生行动卡',
       note: '完成前 2 项即可解锁本课主任务。',
+      items: taskChecklist,
+    },
+  });
+
+  segments.push({
+    id: `lesson-${lessonOrder}-core`,
+    title: profile.archetype === 'engineering'
+      ? '工程工坊'
+      : profile.archetype === 'inquiry'
+        ? '核心探究'
+        : profile.archetype === 'design' || profile.archetype === 'expression'
+          ? '创意工坊'
+          : '核心练习',
+    duration: '15-20min',
+    description: `围绕“${lessonTitle}”完成本课的核心互动与过程记录。`,
+    knowledgeCard: {
+      title: '本课知识卡',
+      points: knowledgePoints,
+      media: [
+        {
+          type: 'image',
+          title: `${lessonTitle}学习图卡`,
+          url: makeKnowledgeDiagramUrl(profile.visualThemeId, lessonTitle, profile.primaryLabel),
+          note: '按图理解任务，再进入实践。',
+        },
+      ],
+    },
+    practiceCard,
+    checklist: {
+      title: '执行步骤',
+      note: '先完成互动任务，再整理本课结果。',
       items: [
-        `读懂本课挑战：${lessonTitle}`,
-        '完成组内角色分工（组长/记录员/发言人）',
-        level === 'advanced' ? '选择基础线或挑战线任务路径' : '确认基础任务路径并开始执行',
+        `理解“${lessonTitle}”的关键要求`,
+        profile.archetype === 'analysis'
+          ? '整理思路、方法和判断依据'
+          : '记录关键证据或中间过程',
+        '完成本段输出并准备反馈',
       ],
     },
   });
 
-  if (level !== 'easy') {
+  if (level !== 'easy' && practiceCard.mode !== 'game') {
     segments.push({
       id: `lesson-${lessonOrder}-qa`,
-      title: '情境闯关问答',
-      duration: '5min',
-      description: '先做策略选择，再进入下一步实践。',
+      title: '策略判断',
+      duration: '4-5min',
+      description: '用一个关键问题帮助学生快速校准方向。',
       qa: {
-        question: `面对“${lessonTitle}”任务，哪种行动更能帮助你完成高质量成果？`,
+        question: `围绕“${lessonTitle}”，哪种做法更有助于完成高质量成果？`,
         options: [
-          '等老师逐条告诉答案，再开始',
-          '按真实问题动手，边做边留下过程证据',
-          '只追求画面好看，不记录过程',
-          '先跳过协作讨论，直接个人完成',
+          '只看最后结果，不记录过程',
+          '先明确目标，再保留证据并边做边调整',
+          '只凭感觉推进，不和同伴交流',
+          '遇到问题马上放弃当前方案',
         ],
         answerIndex: 1,
-        explanation: '高质量学习要在真实情境中行动、协作，并保留可展示的证据。',
+        explanation: '高质量学习要明确目标、保留证据、及时调整，并通过协作提升结果。',
       },
     });
   }
@@ -1177,7 +1863,7 @@ const buildSegments = (
       title: '拓展资源',
       duration: '课后 10min',
       description: '按需分层，确保不同水平学生都能继续推进。',
-      resources: pickResources(draft.resources),
+      resources: pickResources(draft.resources, recommendedResources),
     });
   }
 
@@ -1629,13 +2315,13 @@ const buildPblAestheticMedia = (chapter: PblAestheticChapterSeed): SegmentKnowle
   return [
     {
       type: 'image',
-      title: `${chapter.visualTopic}（识图卡）`,
+      title: `${chapter.visualTopic}观察卡`,
       url: makeKnowledgeDiagramUrl(themeId, chapter.visualTopic, chapter.title),
-      note: '先看图，再行动。',
+      note: '先看重点，再行动。',
     },
     {
       type: 'image',
-      title: `${chapter.visualAction}（步骤图）`,
+      title: `${chapter.visualAction}行动卡`,
       url: makeKnowledgeDiagramUrl(themeId, chapter.visualAction, '1识图 2动手 3上墙'),
       note: '按步骤完成小组任务。',
     },
@@ -1741,17 +2427,104 @@ const buildPblAppliedAestheticsModules = (draft: CourseDraft): WaterfallModule[]
   })).filter((module) => module.lessons.length > 0);
 };
 
-const buildPblModules = (draft: CourseDraft): WaterfallModule[] => {
-  if (shouldUseAppliedAestheticsPbl(draft)) {
-    return buildPblAppliedAestheticsModules(draft);
+const distributeLessonsByModule = (lessonCount: number, moduleCount: number) => {
+  const base = Math.floor(lessonCount / moduleCount);
+  const remainder = lessonCount % moduleCount;
+  return Array.from({ length: moduleCount }, (_, index) => base + (index < remainder ? 1 : 0));
+};
+
+const buildPblModuleDescriptors = (profile: CourseContentProfile): Array<Omit<WaterfallModule, 'lessons'>> => {
+  const library: Record<CourseArchetype, Array<Omit<WaterfallModule, 'lessons'>>> = {
+    engineering: [
+      { id: 'P1', phase: '第一阶段：任务拆解', title: '真实需求与任务定义', icon: 'travel_explore', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '真实需求与任务定义', '任务拆解'), tools: ['场景观察卡', '任务拆解表'], objectives: ['看懂真实需求', '明确约束条件'] },
+      { id: 'P2', phase: '第二阶段：方案设计', title: '结构方案与工程验证', icon: 'architecture', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '结构方案与工程验证', '方案设计'), tools: ['结构草图', '验证清单'], objectives: ['提出可行方案', '完成一次验证'] },
+      { id: 'P3', phase: '第三阶段：原型迭代', title: '原型制作与数据优化', icon: 'build', tone: 'slate', duration: '2课时', image: buildModuleCardImage(profile, '原型制作与数据优化', '原型迭代'), tools: ['制作记录单', '测试数据表'], objectives: ['形成阶段原型', '根据证据优化'] },
+      { id: 'P4', phase: '第四阶段：发布答辩', title: '成果发布与迁移应用', icon: 'rocket_launch', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '成果发布与迁移应用', '发布答辩'), tools: ['路演稿', '答辩板'], objectives: ['完成公开表达', '形成迁移建议'] },
+    ],
+    inquiry: [
+      { id: 'P1', phase: '第一阶段：现象观察', title: '情境观察与问题提出', icon: 'visibility', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '情境观察与问题提出', '现象观察'), tools: ['观察记录单', '问题清单'], objectives: ['识别真实现象', '提出探究问题'] },
+      { id: 'P2', phase: '第二阶段：证据采集', title: '实验探究与证据整理', icon: 'science', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '实验探究与证据整理', '证据采集'), tools: ['实验流程卡', '数据记录表'], objectives: ['完成证据采集', '形成初步解释'] },
+      { id: 'P3', phase: '第三阶段：方案形成', title: '结论表达与行动方案', icon: 'fact_check', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '结论表达与行动方案', '方案形成'), tools: ['证据图谱', '表达模板'], objectives: ['形成解释结论', '提出行动建议'] },
+      { id: 'P4', phase: '第四阶段：展示迁移', title: '公开分享与迁移应用', icon: 'campaign', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '公开分享与迁移应用', '展示迁移'), tools: ['展示海报', '反思单'], objectives: ['完成公开分享', '形成迁移计划'] },
+    ],
+    design: [
+      { id: 'P1', phase: '第一阶段：用户洞察', title: '场景观察与需求发现', icon: 'travel_explore', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '场景观察与需求发现', '用户洞察'), tools: ['用户访谈卡', '观察清单'], objectives: ['看懂对象与场景', '明确设计问题'] },
+      { id: 'P2', phase: '第二阶段：概念生成', title: '创意构思与方案打样', icon: 'design_services', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '创意构思与方案打样', '概念生成'), tools: ['概念板', '草图模板'], objectives: ['提出多版方案', '完成初轮打样'] },
+      { id: 'P3', phase: '第三阶段：细节优化', title: '视觉完善与交互校准', icon: 'palette', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '视觉完善与交互校准', '细节优化'), tools: ['配色板', '互评表'], objectives: ['优化细节层级', '提升表达清晰度'] },
+      { id: 'P4', phase: '第四阶段：展陈发布', title: '展示表达与答辩复盘', icon: 'slideshow', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '展示表达与答辩复盘', '展陈发布'), tools: ['展板模板', '答辩脚本'], objectives: ['完成展陈表达', '形成迭代复盘'] },
+    ],
+    analysis: [
+      { id: 'P1', phase: '第一阶段：问题建模', title: '任务界定与变量识别', icon: 'rule', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '任务界定与变量识别', '问题建模'), tools: ['变量表', '任务说明卡'], objectives: ['明确关键变量', '形成判断标准'] },
+      { id: 'P2', phase: '第二阶段：数据整理', title: '信息采集与模型搭建', icon: 'monitoring', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '信息采集与模型搭建', '数据整理'), tools: ['数据表', '分析框架'], objectives: ['整理有效数据', '搭建分析模型'] },
+      { id: 'P3', phase: '第三阶段：结果优化', title: '方案比选与结果优化', icon: 'tune', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '方案比选与结果优化', '结果优化'), tools: ['比选表', '优化记录'], objectives: ['比较方案优劣', '提出优化动作'] },
+      { id: 'P4', phase: '第四阶段：成果沟通', title: '表达发布与迁移应用', icon: 'forum', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '表达发布与迁移应用', '成果沟通'), tools: ['汇报稿', '应用建议卡'], objectives: ['清晰表达结果', '迁移到新情境'] },
+    ],
+    expression: [
+      { id: 'P1', phase: '第一阶段：素材收集', title: '主题理解与素材整理', icon: 'collections_bookmark', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '主题理解与素材整理', '素材收集'), tools: ['素材卡', '主题说明单'], objectives: ['明确表达主题', '完成素材整理'] },
+      { id: 'P2', phase: '第二阶段：创意制作', title: '内容创作与作品成形', icon: 'brush', tone: 'emerald', duration: '2课时', image: buildModuleCardImage(profile, '内容创作与作品成形', '创意制作'), tools: ['创作板', '互评清单'], objectives: ['形成阶段作品', '完成一轮修订'] },
+      { id: 'P3', phase: '第三阶段：发布反馈', title: '公开展示与反馈优化', icon: 'campaign', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '公开展示与反馈优化', '发布反馈'), tools: ['发布稿', '反馈记录'], objectives: ['完成公开表达', '根据反馈优化'] },
+      { id: 'P4', phase: '第四阶段：成长复盘', title: '成果归档与迁移复盘', icon: 'history_edu', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '成果归档与迁移复盘', '成长复盘'), tools: ['作品档案', '成长记录单'], objectives: ['沉淀成长证据', '形成迁移建议'] },
+    ],
+    general: [
+      { id: 'P1', phase: '第一阶段：问题定义', title: '真实情境与驱动问题', icon: 'lightbulb', tone: 'teal', duration: '1-2课时', image: buildModuleCardImage(profile, '真实情境与驱动问题', '问题定义'), tools: ['问题链', '分组协作'], objectives: ['明确驱动问题', '完成项目分工'] },
+      { id: 'P2', phase: '第二阶段：方案实践', title: '方案设计与迭代验证', icon: 'build', tone: 'emerald', duration: '2-3课时', image: buildModuleCardImage(profile, '方案设计与迭代验证', '方案实践'), tools: ['任务单', '阶段复盘'], objectives: ['完成方案打样', '形成可改进证据'] },
+      { id: 'P3', phase: '第三阶段：成果发布', title: '展示表达与反思迁移', icon: 'rocket_launch', tone: 'amber', duration: '1课时', image: buildModuleCardImage(profile, '展示表达与反思迁移', '成果发布'), tools: ['展示答辩', '同伴反馈'], objectives: ['完成成果发布', '形成迁移计划'] },
+      { id: 'P4', phase: '第四阶段：延展深化', title: '应用拓展与持续改进', icon: 'update', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '应用拓展与持续改进', '延展深化'), tools: ['升级清单', '反思卡'], objectives: ['形成升级方向', '完成复盘闭环'] },
+    ],
+  };
+
+  return library[profile.archetype];
+};
+
+const buildNonPblModuleDescriptors = (
+  courseType: Exclude<CourseType, 'pbl'>,
+  profile: CourseContentProfile,
+): Array<Omit<WaterfallModule, 'lessons'>> => {
+  if (courseType === 'activity') {
+    return [
+      { id: 'A1', phase: '第一阶段：情境导入', title: '热身体验与任务发布', icon: 'celebration', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '热身体验与任务发布', '情境导入'), tools: ['热身卡', '任务卡'], objectives: ['激活参与兴趣', '明确活动目标'] },
+      { id: 'A2', phase: '第二阶段：实践挑战', title: '协作体验与过程记录', icon: 'groups', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '协作体验与过程记录', '实践挑战'), tools: ['协作脚手架', '记录单'], objectives: ['完成体验任务', '保留过程证据'] },
+      { id: 'A3', phase: '第三阶段：成果发布', title: '分享表达与反思迁移', icon: 'forum', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '分享表达与反思迁移', '成果发布'), tools: ['展示模板', '反思清单'], objectives: ['完成公开展示', '形成迁移建议'] },
+    ];
   }
 
-  const defaults = [
-    '问题导入与分组',
-    '方案设计与验证',
-    '制作与迭代',
-    '展示与反思',
+  if (profile.subject === 'math' || profile.archetype === 'analysis') {
+    return [
+      { id: 'S1', phase: '第一阶段：概念建模', title: '概念理解与方法建构', icon: 'function', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '概念理解与方法建构', '概念建模'), tools: ['示例拆解', '建模框架'], objectives: ['建立核心概念', '形成解题方法'] },
+      { id: 'S2', phase: '第二阶段：变式训练', title: '策略练习与即时反馈', icon: 'fact_check', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '策略练习与即时反馈', '变式训练'), tools: ['迁移任务', '反馈单'], objectives: ['完成变式训练', '修正关键误区'] },
+      { id: 'S3', phase: '第三阶段：综合迁移', title: '综合应用与挑战提升', icon: 'auto_awesome', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '综合应用与挑战提升', '综合迁移'), tools: ['挑战任务', '同伴讲解'], objectives: ['完成综合应用', '沉淀解题策略'] },
+    ];
+  }
+
+  if (profile.subject === 'science' || profile.archetype === 'inquiry') {
+    return [
+      { id: 'S1', phase: '第一阶段：现象导入', title: '现象观察与问题聚焦', icon: 'visibility', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '现象观察与问题聚焦', '现象导入'), tools: ['观察单', '问题卡'], objectives: ['锁定关键现象', '提出探究问题'] },
+      { id: 'S2', phase: '第二阶段：实验探究', title: '证据采集与结果解释', icon: 'science', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '证据采集与结果解释', '实验探究'), tools: ['实验步骤卡', '数据表'], objectives: ['完成实验探究', '形成证据解释'] },
+      { id: 'S3', phase: '第三阶段：表达应用', title: '结论表达与迁移应用', icon: 'campaign', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '结论表达与迁移应用', '表达应用'), tools: ['解释模板', '迁移任务'], objectives: ['完成结论表达', '链接真实应用'] },
+    ];
+  }
+
+  if (profile.subject === 'art' || profile.archetype === 'design' || profile.archetype === 'expression') {
+    return [
+      { id: 'S1', phase: '第一阶段：审美观察', title: '素材理解与方向确定', icon: 'palette', tone: 'amber', duration: '1-2课时', image: buildModuleCardImage(profile, '素材理解与方向确定', '审美观察'), tools: ['素材板', '方向卡'], objectives: ['识别审美元素', '明确创作方向'] },
+      { id: 'S2', phase: '第二阶段：创意制作', title: '方案打样与作品优化', icon: 'brush', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '方案打样与作品优化', '创意制作'), tools: ['草图板', '互评单'], objectives: ['完成作品打样', '优化表达层级'] },
+      { id: 'S3', phase: '第三阶段：展示表达', title: '公开展示与反馈复盘', icon: 'slideshow', tone: 'slate', duration: '1课时', image: buildModuleCardImage(profile, '公开展示与反馈复盘', '展示表达'), tools: ['展示脚本', '反馈卡'], objectives: ['清晰表达作品', '完成复盘优化'] },
+    ];
+  }
+
+  return [
+    { id: 'S1', phase: '第一阶段：任务理解', title: '知识主线与任务入口', icon: 'menu_book', tone: 'slate', duration: '1-2课时', image: buildModuleCardImage(profile, '知识主线与任务入口', '任务理解'), tools: ['任务说明', '结构化板书'], objectives: ['明确学习主线', '理解任务要求'] },
+    { id: 'S2', phase: '第二阶段：实践推进', title: '任务练习与过程反馈', icon: 'fact_check', tone: 'teal', duration: '2课时', image: buildModuleCardImage(profile, '任务练习与过程反馈', '实践推进'), tools: ['练习单', '反馈单'], objectives: ['完成课堂任务', '修正关键问题'] },
+    { id: 'S3', phase: '第三阶段：结果沉淀', title: '表达整理与迁移应用', icon: 'auto_awesome', tone: 'emerald', duration: '1课时', image: buildModuleCardImage(profile, '表达整理与迁移应用', '结果沉淀'), tools: ['总结单', '迁移任务'], objectives: ['沉淀学习结果', '形成迁移建议'] },
   ];
+};
+
+const buildPblModules = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): WaterfallModule[] => {
+  const defaults = getArchetypeLessonFallbacks('pbl', profile);
   const milestones = splitText(draft.coreDesign.milestones).map(normalizeLessonTitle);
   const lessonCount = getLessonCount(draft);
   const lessonTitles = [...milestones, ...defaults].slice(0, lessonCount);
@@ -1762,57 +2535,26 @@ const buildPblModules = (draft: CourseDraft): WaterfallModule[] => {
     title: title || `第${index + 1}课时`,
     duration: '45min',
     description: `围绕“${title || `第${index + 1}课时`}”推进项目任务。`,
+    image: buildLessonCardImage(profile, title || `第${index + 1}课时`, '45min'),
     minimalTemplate: buildMinimalTemplate(draft, title || `第${index + 1}课时`, 'pbl'),
-    segments: buildSegments(draft, 'pbl', title || `第${index + 1}课时`, index + 1),
+    segments: buildSegments(draft, profile, 'pbl', title || `第${index + 1}课时`, index + 1, enhancement),
   }));
 
-  const firstCut = Math.max(1, Math.round(lessonSeeds.length * 0.34));
-  const secondCut = Math.max(firstCut + 1, Math.round(lessonSeeds.length * 0.75));
+  const descriptors = buildPblModuleDescriptors(profile);
+  const counts = distributeLessonsByModule(lessonSeeds.length, descriptors.length).filter((count) => count > 0);
 
-  const groups = [
-    lessonSeeds.slice(0, firstCut),
-    lessonSeeds.slice(firstCut, secondCut),
-    lessonSeeds.slice(secondCut),
-  ];
-
-  const descriptors: Omit<WaterfallModule, 'lessons'>[] = [
-    {
-      id: 'P1',
-      phase: '第一阶段：问题定义',
-      title: '真实情境与驱动问题',
-      icon: 'lightbulb',
-      tone: 'teal',
-      duration: '1-2 课时',
-      tools: ['问题链', '分组协作'],
-      objectives: ['明确驱动问题', '完成项目分工'],
-    },
-    {
-      id: 'P2',
-      phase: '第二阶段：方案实践',
-      title: '方案设计与迭代验证',
-      icon: 'build',
-      tone: 'emerald',
-      duration: '2-3 课时',
-      tools: ['任务单', '阶段复盘'],
-      objectives: ['完成方案打样', '形成可改进证据'],
-    },
-    {
-      id: 'P3',
-      phase: '第三阶段：成果发布',
-      title: '展示表达与反思迁移',
-      icon: 'rocket_launch',
-      tone: 'amber',
-      duration: '1 课时',
-      tools: ['展示答辩', '同伴反馈'],
-      objectives: ['完成成果发布', '形成迁移计划'],
-    },
-  ];
-
+  let cursor = 0;
   return descriptors
-    .map((descriptor, index) => ({
-      ...descriptor,
-      lessons: groups[index] ?? [],
-    }))
+    .slice(0, counts.length)
+    .map((descriptor, index) => {
+      const nextCursor = cursor + counts[index];
+      const lessons = lessonSeeds.slice(cursor, nextCursor);
+      cursor = nextCursor;
+      return {
+        ...descriptor,
+        lessons,
+      };
+    })
     .filter((module) => module.lessons.length > 0);
 };
 
@@ -1927,19 +2669,24 @@ const NON_PBL_BLUEPRINT: Record<Exclude<CourseType, 'pbl'>, {
   },
 };
 
-const buildNonPblModules = (draft: CourseDraft): WaterfallModule[] => {
-  if (draft.courseType === 'activity') {
+const buildNonPblModules = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): WaterfallModule[] => {
+  if (draft.courseType === 'activity' && profile.domain === 'ecology') {
     return buildActivityStudentModules(draft);
   }
 
-  const blueprint = NON_PBL_BLUEPRINT[draft.courseType as Exclude<CourseType, 'pbl'>];
   const lessonCount = getLessonCount(draft);
   const seed = buildNonPblSeed(draft);
   const flowTitles = splitText(seed.lessonFlowSeed).map(normalizeLessonTitle);
-  const lessonTitles = [...flowTitles, ...blueprint.lessonFallbacks].slice(0, lessonCount);
+  const fallbackTitles = getArchetypeLessonFallbacks(draft.courseType, profile);
+  const lessonTitles = [...flowTitles, ...fallbackTitles].slice(0, lessonCount);
+  const descriptors = buildNonPblModuleDescriptors(draft.courseType as Exclude<CourseType, 'pbl'>, profile);
   const activeModules = draft.preferences.entryDifficulty === 'advanced'
-    ? blueprint.moduleDescriptors
-    : blueprint.moduleDescriptors.slice(0, 2);
+    ? descriptors
+    : descriptors.slice(0, 2);
 
   let cursor = 0;
   const lessonsPerModule = Math.ceil(lessonCount / activeModules.length);
@@ -1955,8 +2702,9 @@ const buildNonPblModules = (draft: CourseDraft): WaterfallModule[] => {
         title: title || `第${order}课时`,
         duration: '40-45min',
         description: `围绕“${title || `第${order}课时`}”推进课堂任务。`,
+        image: buildLessonCardImage(profile, title || `第${order}课时`, '40-45min'),
         minimalTemplate: buildMinimalTemplate(draft, title || `第${order}课时`, draft.courseType),
-        segments: buildSegments(draft, draft.courseType, title || `第${order}课时`, order),
+        segments: buildSegments(draft, profile, draft.courseType, title || `第${order}课时`, order, enhancement),
       };
     });
 
@@ -2059,15 +2807,17 @@ const buildBlankModules = (courseType: CourseType): WaterfallModule[] => {
   }];
 };
 
-const buildBlankCourseTemplate = (draft: CourseDraft): CourseWaterfallTemplate => {
+const buildBlankCourseTemplate = (draft: CourseDraft, enhancement?: TemplateGenerationEnhancement): CourseWaterfallTemplate => {
   const title = draft.basicInfo.title.trim() || '空白课程模板';
   const grade = draft.basicInfo.grade.trim() || '待填写学段';
   const subject = draft.basicInfo.subject.trim() || '待填写学科';
+  const profile = analyzeCourseProfile(draft);
 
   return {
     title,
     subtitle: `${grade} · ${subject} · ${typeLabels[draft.courseType]}`,
-    summary: '当前为新建课题的空白模板，请先填写课程内容，再生成完整学习页面。',
+    summary: enhancement?.summary || '当前为新建课题的空白模板，请先填写课程内容，再生成完整学习页面。',
+    heroImage: buildCourseHeroImage(profile, draft),
     courseTypeLabel: typeLabels[draft.courseType],
     difficultyLabel: modeLabels[draft.preferences.entryDifficulty],
     standards: [],
@@ -2075,26 +2825,20 @@ const buildBlankCourseTemplate = (draft: CourseDraft): CourseWaterfallTemplate =
   };
 };
 
-const buildStandards = (courseType: CourseType): StandardReference[] => {
-  if (courseType === 'pbl') {
-    return [
-      STANDARD_LIBRARY.sh_project_based_2023,
-      STANDARD_LIBRARY.cn_curriculum_2022,
-      STANDARD_LIBRARY.sh_course_implementation_2026,
-    ];
-  }
-
-  if (courseType === 'standard') {
-    return [
-      STANDARD_LIBRARY.cn_curriculum_2022,
-      STANDARD_LIBRARY.sh_course_implementation_2026,
-    ];
-  }
-
-  return [
-    STANDARD_LIBRARY.sh_project_based_2023,
-    STANDARD_LIBRARY.cn_curriculum_2022,
-  ];
+const buildStandards = (
+  draft: CourseDraft,
+  profile: CourseContentProfile,
+  enhancement?: TemplateGenerationEnhancement,
+): StandardReference[] => {
+  const base = buildProfileStandards(draft, profile);
+  const merged = [...base, ...(enhancement?.standards ?? [])];
+  return merged
+    .filter((item, index, list) => list.findIndex((candidate) => candidate.title === item.title) === index)
+    .map((item) => ({
+      ...item,
+      image: item.image || makeKnowledgeDiagramUrl(profile.visualThemeId, item.title, item.keyPoint),
+    }))
+    .slice(0, 6);
 };
 
 const applyOverrides = (
@@ -2141,26 +2885,29 @@ export const mergeTemplateOverrides = (
 export function buildCourseWaterfallTemplate(
   draft: CourseDraft,
   overrides?: TemplateOverrides,
+  enhancement?: TemplateGenerationEnhancement,
 ): CourseWaterfallTemplate {
   if (!hasDraftContent(draft)) {
-    return applyOverrides(buildBlankCourseTemplate(draft), overrides);
+    return applyOverrides(buildBlankCourseTemplate(draft, enhancement), overrides);
   }
 
   const title = draft.basicInfo.title || '未命名课程';
   const grade = draft.basicInfo.grade || '待补充学段';
   const subject = draft.basicInfo.subject || '综合实践';
+  const profile = analyzeCourseProfile(draft);
 
   const modules = draft.courseType === 'pbl'
-    ? buildPblModules(draft)
-    : buildNonPblModules(draft);
+    ? buildPblModules(draft, profile, enhancement)
+    : buildNonPblModules(draft, profile, enhancement);
 
   const template: CourseWaterfallTemplate = {
     title,
     subtitle: `${grade} · ${subject} · ${typeLabels[draft.courseType]}`,
-    summary: draft.basicInfo.summary || `围绕“${title}”生成的互动式课程瀑布流，支持课堂实施与过程证据沉淀。`,
+    summary: enhancement?.summary || draft.basicInfo.summary || `围绕“${title}”生成的互动式课程瀑布流，支持课堂实施与过程证据沉淀。`,
+    heroImage: buildCourseHeroImage(profile, draft),
     courseTypeLabel: typeLabels[draft.courseType],
     difficultyLabel: modeLabels[draft.preferences.entryDifficulty],
-    standards: buildStandards(draft.courseType),
+    standards: buildStandards(draft, profile, enhancement),
     modules: withLessonIndex(modules),
   };
 

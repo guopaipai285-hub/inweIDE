@@ -1,0 +1,1 @@
+ALTER TYPE "CourseVisibility" ADD VALUE IF NOT EXISTS 'SCHOOL';

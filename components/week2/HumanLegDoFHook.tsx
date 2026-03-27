@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { HexapodGlossaryTerm } from '../HexapodGlossary';
 
 const JointDot: React.FC<{ active: boolean }> = ({ active }) => (
   <span
@@ -24,7 +25,7 @@ export const HumanLegDoFHook: React.FC = () => {
           <div className="text-xs font-black text-slate-500">钩子（从你自己开始）</div>
           <div className="text-lg font-black text-slate-900 mt-1">数一数：你一条腿有几个关节？</div>
           <div className="text-sm text-slate-600 mt-1">
-            我们先用最熟悉的例子（胯/膝/踝），再把它翻译成机器人里的“自由度（DOF）”。
+            我们先用最熟悉的例子（胯/膝/踝），再把它翻译成机器人里的“<HexapodGlossaryTerm term="自由度（DOF）" />”。
           </div>
         </div>
         <button
@@ -149,7 +150,7 @@ export const HumanLegDoFHook: React.FC = () => {
             </div>
             <div className="mt-2 rounded-xl bg-cyan-50 border border-cyan-100 p-3 flex items-center justify-between">
               <div className="text-sm text-cyan-900">
-                需要多少个舵机（≈ DOF）= <span className="font-black">{legs}</span> ×{' '}
+                需要多少个<HexapodGlossaryTerm term="舵机" />（≈ DOF）= <span className="font-black">{legs}</span> ×{' '}
                 <span className="font-black">{jointsPerLeg}</span>
               </div>
               <div className="text-2xl font-black text-cyan-700">{servos}</div>
@@ -175,4 +176,3 @@ export const HumanLegDoFHook: React.FC = () => {
     </div>
   );
 };
-
