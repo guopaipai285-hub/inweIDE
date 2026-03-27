@@ -154,6 +154,35 @@ export class AuthService {
     };
   }
 
+  // 管理员修改密码
+  async changePassword(userId: string, oldPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user || user.role !== UserRole.ADMIN) {
+      throw new UnauthorizedException('仅管理员可修改密码');
+    }
+    if (!user.passwordHash) {
+      throw new UnauthorizedException('当前账号未设置密码');
+    }
+
+    const isValid = await bcrypt.compare(oldPassword, user.passwordHash);
+    if (!isValid) {
+      throw new UnauthorizedException('原密码错误');
+    }
+
+    if (newPassword.length < 6) {
+      throw new UnauthorizedException('新密码至少 6 位');
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newHash },
+    });
+
+    return { success: true, message: '密码修改成功' };
+  }
+
   // 验证 Token
   async validateUser(userId: string) {
     return this.prisma.user.findUnique({
