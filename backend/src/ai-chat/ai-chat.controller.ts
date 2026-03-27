@@ -1,27 +1,102 @@
 import { Controller, Post, Body, Res } from '@nestjs/common';
 import { AiChatService } from './ai-chat.service';
+import { AiPromptsService } from '../ai-prompts/ai-prompts.service';
+import { DoubaoImageService } from './doubao-image.service';
+import { createImageTools } from './tools/image-generation.tool';
 import { Response } from 'express';
-
-const COURSE_ASSISTANT_SYSTEM_PROMPT = `你是一个专业的课程设计助手，帮助老师设计和优化 STEAM 教育课程内容。
-
-你的能力：
-1. 理解老师的教学需求，提供专业的教学设计建议
-2. 生成具体的课程内容（教学目标、引入活动、互动环节、作业等）
-3. 优化课程描述和教学流程
-4. 确保内容符合教学规律和学生认知水平
-5. 建议适合的教学方法和评估方式
-
-回复要求：
-- 使用中文回复
-- 内容具体、可操作
-- 适合 K12 阶段的 STEAM 教育
-- 每个建议都要考虑课堂时间限制（每课时 45 分钟）`;
+import { type ModelMessage } from 'ai';
 
 @Controller()
 export class AiChatController {
-  constructor(private aiChatService: AiChatService) {}
+  constructor(
+    private aiChatService: AiChatService,
+    private aiPromptsService: AiPromptsService,
+    private doubaoImageService: DoubaoImageService,
+  ) {}
 
-  // 通用 AI 对话（IDE 和其他场景使用）
+  // ─── 新统一端点 ────────────────────────────────────────────
+
+  @Post('ai-chat')
+  async aiChat(
+    @Body()
+    body: {
+      scene?: string;
+      messages: Array<{ role: string; content: string }>;
+      context?: Record<string, string>;
+      model?: string;
+      temperature?: number;
+      stream?: boolean;
+      /** 是否启用工具（如生图），默认 false */
+      enableTools?: boolean;
+      /** 用户 ID（用于生图额度控制） */
+      userId?: string;
+      /** 用户角色：student / teacher / admin */
+      userRole?: string;
+    },
+    @Res() res: Response,
+  ) {
+    const {
+      scene, messages, context, model, temperature,
+      stream = true, enableTools = false,
+      userId = 'anonymous', userRole = 'student',
+    } = body;
+
+    // 构建完整消息列表：系统提示词 + 用户消息
+    const fullMessages: ModelMessage[] = [];
+
+    if (scene) {
+      const systemPrompt = this.aiPromptsService.getPrompt(scene, context);
+      if (systemPrompt) {
+        fullMessages.push({ role: 'system', content: systemPrompt });
+      }
+    }
+
+    fullMessages.push(
+      ...(messages.map((m) => ({
+        role: m.role,
+        content: m.content,
+      })) as ModelMessage[]),
+    );
+
+    // 构建工具集（仅在 enableTools 时注入）
+    const tools = enableTools
+      ? createImageTools(this.doubaoImageService, userId, userRole)
+      : undefined;
+
+    if (stream) {
+      try {
+        const result = await this.aiChatService.chatStream(fullMessages, {
+          model,
+          temperature,
+          tools,
+        });
+
+        // 使用 Vercel AI SDK 的流式传输
+        result.pipeTextStreamToResponse(res);
+      } catch (error: any) {
+        console.error('AI Chat Stream Error:', error.message);
+        if (!res.headersSent) {
+          res.status(500).json({ error: '系统服务错误，请稍后重试' });
+        } else {
+          res.end();
+        }
+      }
+    } else {
+      try {
+        const result = await this.aiChatService.chat(fullMessages, model, temperature);
+        res.json({
+          content: result.text,
+          usage: result.usage,
+        });
+      } catch (error: any) {
+        console.error('AI Chat Error:', error.message);
+        res.status(500).json({ error: '系统服务错误，请稍后重试' });
+      }
+    }
+  }
+
+  // ─── 旧端点（兼容，待前端迁移后删除） ─────────────────────
+
   @Post('qwen-chat')
   async qwenChat(
     @Body() body: { messages: any[]; model?: string; temperature?: number; stream?: boolean },
@@ -29,15 +104,29 @@ export class AiChatController {
   ) {
     const { messages, model, temperature = 0.7, stream = false } = body;
 
-    if (stream) {
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Connection', 'keep-alive');
+    const fullMessages: ModelMessage[] = messages.map((m) => ({
+      role: m.role as ModelMessage['role'],
+      content: m.content,
+    }));
 
+    if (stream) {
       try {
-        const completion = await this.aiChatService.chatStream(messages, model, temperature);
-        for await (const chunk of completion) {
-          res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        const result = await this.aiChatService.chatStream(fullMessages, {
+          model,
+          temperature,
+        });
+
+        // 旧格式 SSE：保持与前端 qwenChatStream 解析器兼容
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+
+        for await (const chunk of result.textStream) {
+          // 模拟 OpenAI 格式的 SSE chunk
+          const data = {
+            choices: [{ delta: { content: chunk } }],
+          };
+          res.write(`data: ${JSON.stringify(data)}\n\n`);
         }
         res.write('data: [DONE]\n\n');
         res.end();
@@ -48,8 +137,11 @@ export class AiChatController {
       }
     } else {
       try {
-        const result = await this.aiChatService.chat(messages, model, temperature);
-        res.json(result);
+        const result = await this.aiChatService.chat(fullMessages, model, temperature);
+        // 模拟 OpenAI 格式响应
+        res.json({
+          choices: [{ message: { role: 'assistant', content: result.text } }],
+        });
       } catch (error: any) {
         console.error('AI Chat Error:', error.message);
         res.status(500).json({ error: '系统服务错误，请稍后重试' });
@@ -57,7 +149,6 @@ export class AiChatController {
     }
   }
 
-  // 课程编辑器 AI 助手
   @Post('ai-assistant')
   async aiAssistant(
     @Body()
@@ -75,20 +166,26 @@ export class AiChatController {
   ) {
     const { messages, context } = body;
 
-    const contextPrompt = `当前课程上下文：
-- 课程名称：${context.courseTitle}
-- 课程分类：${context.courseCategory}
-- 当前编辑：第 ${context.selectedWeek} 周「${context.weekTitle}」· 第 ${context.selectedLesson} 课时「${context.lessonTitle}」`;
+    const systemPrompt = this.aiPromptsService.getPrompt('COURSE_EDITOR', {
+      courseTitle: context.courseTitle,
+      courseCategory: context.courseCategory,
+      selectedWeek: String(context.selectedWeek),
+      selectedLesson: String(context.selectedLesson),
+      weekTitle: context.weekTitle,
+      lessonTitle: context.lessonTitle,
+    });
 
     const fullMessages = [
-      { role: 'system' as const, content: COURSE_ASSISTANT_SYSTEM_PROMPT + '\n\n' + contextPrompt },
-      ...messages,
-    ];
+      { role: 'system' as const, content: systemPrompt || '' },
+      ...messages.map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })),
+    ] satisfies ModelMessage[];
 
     try {
       const result = await this.aiChatService.chat(fullMessages, undefined, 0.8);
-      const aiContent = result.choices[0]?.message?.content || '抱歉，未能生成回复。';
-      return { message: aiContent };
+      return { message: result.text || '抱歉，未能生成回复。' };
     } catch (error: any) {
       return { message: '抱歉，AI 助手遇到了问题，请稍后重试。' };
     }

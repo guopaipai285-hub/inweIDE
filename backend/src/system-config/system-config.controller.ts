@@ -49,4 +49,66 @@ export class SystemConfigController {
     await this.systemConfigService.setConfig('qwen', body, req.user.id);
     return { success: true, message: '配置已保存' };
   }
+
+  // ─── 豆包图片生成配置 ────────────────────────────────────
+
+  @Get('doubao')
+  @UseGuards(JwtAuthGuard)
+  async getDoubaoConfig() {
+    const config = await this.systemConfigService.getConfig('doubao') as any;
+    if (!config) return { configured: false };
+    return {
+      configured: !!config.apiKey,
+      model: config.model || 'doubao-seedream-5-0-260128',
+      size: config.size || '1920x1920',
+    };
+  }
+
+  @Get('doubao/full')
+  @UseGuards(JwtAuthGuard)
+  async getDoubaoConfigFull(@Request() req: any) {
+    if (req.user.role !== 'ADMIN') {
+      throw new ForbiddenException('仅管理员可查看完整配置');
+    }
+    const config = await this.systemConfigService.getConfig('doubao') as any;
+    if (!config) {
+      return { apiKey: '', model: 'doubao-seedream-5-0-260128', size: '1920x1920' };
+    }
+    return config;
+  }
+
+  @Put('doubao')
+  @UseGuards(JwtAuthGuard)
+  async setDoubaoConfig(
+    @Request() req: any,
+    @Body() body: { apiKey: string; model: string; size: string },
+  ) {
+    if (req.user.role !== 'ADMIN') {
+      throw new ForbiddenException('仅管理员可修改配置');
+    }
+    await this.systemConfigService.setConfig('doubao', body, req.user.id);
+    return { success: true, message: '豆包配置已保存' };
+  }
+
+  // ─── 生图额度配置 ────────────────────────────────────────
+
+  @Get('image-quota')
+  @UseGuards(JwtAuthGuard)
+  async getImageQuota() {
+    const config = await this.systemConfigService.getConfig('image_quota') as any;
+    return config || { student: 3, teacher: 10, admin: -1 };
+  }
+
+  @Put('image-quota')
+  @UseGuards(JwtAuthGuard)
+  async setImageQuota(
+    @Request() req: any,
+    @Body() body: { student: number; teacher: number; admin: number },
+  ) {
+    if (req.user.role !== 'ADMIN') {
+      throw new ForbiddenException('仅管理员可修改额度配置');
+    }
+    await this.systemConfigService.setConfig('image_quota', body, req.user.id);
+    return { success: true, message: '生图额度已更新' };
+  }
 }

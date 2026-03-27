@@ -3,107 +3,52 @@ import fs from 'fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-function apiProxyPlugin() {
+/** Bing 图片搜索代理（直接抓取 Bing，不走后端） */
+function bingImageProxyPlugin() {
   return {
-    name: 'api-proxy',
+    name: 'bing-image-proxy',
     configureServer(server: any) {
       server.middlewares.use(async (req: any, res: any, next: any) => {
+        if (!req?.url?.startsWith('/api/bing-images')) return next();
         try {
-          // Bing Images API
-          if (req?.url?.startsWith('/api/bing-images')) {
-            const u = new URL(req.url, 'http://localhost');
-            const q = (u.searchParams.get('q') ?? '').trim();
-            const count = Math.max(1, Math.min(24, Number(u.searchParams.get('count') ?? '8') || 8));
-            const offset = Math.max(0, Number(u.searchParams.get('offset') ?? '0') || 0);
-            if (!q) {
-              res.statusCode = 400;
-              res.setHeader('Content-Type', 'application/json; charset=utf-8');
-              res.end(JSON.stringify({ images: [], error: 'missing q' }));
-              return;
-            }
-
-            const target = `https://www.bing.com/images/search?q=${encodeURIComponent(q)}&first=${offset + 1}&count=${count}&FORM=HDRSC2`;
-            const r = await fetch(target, {
-              headers: {
-                'User-Agent':
-                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
-                'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.6',
-              },
-            });
-            const html = await r.text();
-
-            const urls: string[] = [];
-            const seen = new Set<string>();
-            const re = /"murl":"(https?:\\\\\/\\\\\/[^"]+)"/g;
-            let m: RegExpExecArray | null;
-            while ((m = re.exec(html)) && urls.length < count) {
-              const raw = m[1].replace(/\\\\\//g, '/');
-              if (!seen.has(raw)) {
-                seen.add(raw);
-                urls.push(raw);
-              }
-            }
-
-            res.statusCode = 200;
+          const u = new URL(req.url, 'http://localhost');
+          const q = (u.searchParams.get('q') ?? '').trim();
+          const count = Math.max(1, Math.min(24, Number(u.searchParams.get('count') ?? '8') || 8));
+          const offset = Math.max(0, Number(u.searchParams.get('offset') ?? '0') || 0);
+          if (!q) {
+            res.statusCode = 400;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ images: urls, source: 'bing', q, count, offset }));
+            res.end(JSON.stringify({ images: [], error: 'missing q' }));
             return;
           }
 
-          // Qwen Chat API
-          if (req?.url?.startsWith('/api/qwen-chat') && req.method === 'POST') {
-            const { POST } = await import('./api/qwen-chat.js');
-            let body = '';
-            req.on('data', (chunk: any) => { body += chunk.toString(); });
-            req.on('end', async () => {
-              const request = new Request('http://localhost/api/qwen-chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body
-              });
-              const response = await POST(request);
-              res.statusCode = response.status;
-              response.headers.forEach((value: string, key: string) => {
-                res.setHeader(key, value);
-              });
-              const reader = response.body?.getReader();
-              if (reader) {
-                while (true) {
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  res.write(value);
-                }
-              }
-              res.end();
-            });
-            return;
+          const target = `https://www.bing.com/images/search?q=${encodeURIComponent(q)}&first=${offset + 1}&count=${count}&FORM=HDRSC2`;
+          const r = await fetch(target, {
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+              'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.6',
+            },
+          });
+          const html = await r.text();
+
+          const urls: string[] = [];
+          const seen = new Set<string>();
+          const re = /"murl":"(https?:\\\\\/\\\\\/[^"]+)"/g;
+          let m: RegExpExecArray | null;
+          while ((m = re.exec(html)) && urls.length < count) {
+            const raw = m[1].replace(/\\\\\//g, '/');
+            if (!seen.has(raw)) {
+              seen.add(raw);
+              urls.push(raw);
+            }
           }
 
-          // AI Assistant API (课程编辑器 AI 助手)
-          if (req?.url?.startsWith('/api/ai-assistant') && req.method === 'POST') {
-            const { POST } = await import('./api/ai-assistant.js');
-            let body = '';
-            req.on('data', (chunk: any) => { body += chunk.toString(); });
-            req.on('end', async () => {
-              const request = new Request('http://localhost/api/ai-assistant', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body
-              });
-              const response = await POST(request);
-              res.statusCode = response.status;
-              response.headers.forEach((value: string, key: string) => {
-                res.setHeader(key, value);
-              });
-              const text = await response.text();
-              res.end(text);
-            });
-            return;
-          }
-
-          next();
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ images: urls, source: 'bing', q, count, offset }));
         } catch (error) {
-          console.error('API Proxy Error:', error);
+          console.error('Bing Image Proxy Error:', error);
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.end(JSON.stringify({ error: 'Internal server error' }));
@@ -120,10 +65,18 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port: 3000,
       host: '0.0.0.0',
+      proxy: {
+        // /api/* 请求转发到后端（排除 bing-images，由 bingImageProxyPlugin 处理）
+        '^/api/(?!bing-images)': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+          rewrite: (path: string) => path,
+        },
+      },
     },
     plugins: [
       react(),
-      apiProxyPlugin(),
+      bingImageProxyPlugin(),
       {
         name: 'image-resize-compress',
         apply: 'build',

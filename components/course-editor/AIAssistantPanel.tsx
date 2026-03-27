@@ -81,18 +81,17 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
       const weekTitle = course.weeks[selectedWeek - 1]?.title || '';
       const lessonTitle = course.weeks[selectedWeek - 1]?.lessons[selectedLesson - 1]?.title || '';
 
-      const systemPrompt = `你是一个专业的课程设计助手，帮助老师设计和优化 STEAM 教育课程内容。
-你的能力：理解教学需求、生成课程内容（教学目标、引入活动、互动环节、作业等）、优化教学流程。
-回复要求：使用中文、内容具体可操作、适合 K12 STEAM 教育、考虑 45 分钟课时限制。
-
-当前课程上下文：
-- 课程名称：${course.title}
-- 课程分类：${course.category}
-- 当前编辑：第 ${selectedWeek} 周「${weekTitle}」· 第 ${selectedLesson} 课时「${lessonTitle}」`;
-
       const reply = await sendToAI({
         messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-        systemPrompt,
+        scene: 'COURSE_EDITOR',
+        context: {
+          courseTitle: course.title,
+          courseCategory: course.category,
+          selectedWeek: String(selectedWeek),
+          selectedLesson: String(selectedLesson),
+          weekTitle,
+          lessonTitle,
+        },
         temperature: 0.8,
       });
 

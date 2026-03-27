@@ -41,30 +41,24 @@ function createAssistantIntro(draft: CourseDraft): AssistantMessage {
   };
 }
 
-function buildAssistantSystemPrompt(draft: CourseDraft, mode: EntryDifficulty) {
-  const lines = [
-    '你是“Aike教研中心”的课程设计 AI 助手。',
-    '你的任务是帮助老师完善“项目执行表（标准）”相关内容。',
-    '回答要直接、可执行、面向老师，不要解释模型原理，不要出现开发者语气。',
-    '优先输出可以直接粘贴进表单的内容。',
-    '如果老师的问题不完整，请基于当前课程信息先给出一个可用版本。',
-    `当前模式：${modeLabel[mode]}。`,
-    `课程标题：${draft.basicInfo.title || '未填写'}。`,
-    `学科：${draft.basicInfo.subject || '未填写'}。`,
-    `年级：${draft.basicInfo.grade || '未填写'}。`,
-    `课程概述：${draft.basicInfo.summary || '未填写'}。`,
-    `课程目标：${draft.basicInfo.objectives || '未填写'}。`,
-    `驱动问题：${draft.coreDesign.drivingQuestion || '未填写'}。`,
-    `真实情境：${draft.coreDesign.scenario || '未填写'}。`,
-    `最终产品：${draft.coreDesign.finalProduct || '未填写'}。`,
-    `里程碑：${draft.coreDesign.milestones || '未填写'}。`,
-    `已写核心任务：${draft.quickDesign.coreTask || '未填写'}。`,
-    `已写活动流程：${draft.quickDesign.activityFlow || '未填写'}。`,
-    `已写预期成果：${draft.quickDesign.expectedOutcome || '未填写'}。`,
-    `已写评价量规：${draft.quickDesign.assessment || '未填写'}。`,
-  ];
-
-  return lines.join('\n');
+function buildAssistantContext(draft: CourseDraft, mode: EntryDifficulty): Record<string, string> {
+  const ctx: Record<string, string> = {
+    mode: modeLabel[mode],
+  };
+  if (draft.basicInfo.title) ctx.courseTitle = draft.basicInfo.title;
+  if (draft.basicInfo.subject) ctx.subject = draft.basicInfo.subject;
+  if (draft.basicInfo.grade) ctx.grade = draft.basicInfo.grade;
+  if (draft.basicInfo.summary) ctx.summary = draft.basicInfo.summary;
+  if (draft.basicInfo.objectives) ctx.objectives = draft.basicInfo.objectives;
+  if (draft.coreDesign.drivingQuestion) ctx.drivingQuestion = draft.coreDesign.drivingQuestion;
+  if (draft.coreDesign.scenario) ctx.scenario = draft.coreDesign.scenario;
+  if (draft.coreDesign.finalProduct) ctx.finalProduct = draft.coreDesign.finalProduct;
+  if (draft.coreDesign.milestones) ctx.milestones = draft.coreDesign.milestones;
+  if (draft.quickDesign.coreTask) ctx.coreTask = draft.quickDesign.coreTask;
+  if (draft.quickDesign.activityFlow) ctx.activityFlow = draft.quickDesign.activityFlow;
+  if (draft.quickDesign.expectedOutcome) ctx.expectedOutcome = draft.quickDesign.expectedOutcome;
+  if (draft.quickDesign.assessment) ctx.assessment = draft.quickDesign.assessment;
+  return ctx;
 }
 
 function buildAssistantFallbackReply(input: string, draft: CourseDraft) {
@@ -182,7 +176,8 @@ export default function CoreDesignPage() {
         projectId: draft.integration.projectId || `course-creator-${draft.basicInfo.title.trim() || 'pbl'}`,
         stage: 'engineering',
         messages: nextMessages.map(({ role, text: messageText }) => ({ role, text: messageText })),
-        systemPrompt: buildAssistantSystemPrompt(draft, mode),
+        scene: 'COURSE_CREATOR_DESIGN',
+        context: buildAssistantContext(draft, mode),
       });
 
       setAssistantMessages([

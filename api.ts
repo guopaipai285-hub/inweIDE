@@ -2,11 +2,6 @@ import { IDEChatMessage, IDEStage } from './types';
 import { getSystemConfig } from './services/configService';
 import { getAuthHeaders } from './utils/authToken';
 
-type BackendChatMessage = {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-};
-
 export type IDETelemetryPayload = {
   currentStage: IDEStage;
   designGenerated: boolean;
@@ -38,38 +33,64 @@ export async function requestIDETextChat(options: {
   stage: IDEStage;
   messages: IDEChatMessage[];
   model?: string;
+  /** 新方式：后端场景标识符 */
+  scene?: string;
+  /** 新方式：动态上下文 */
+  context?: Record<string, string>;
+  /** @deprecated 使用 scene + context 代替 */
   systemPrompt?: string;
 }) {
-  // 构建通义千问消息格式
-  const qwenMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
+  const base = getApiBaseUrl();
 
-  // 添加系统提示
-  if (options.systemPrompt) {
-    qwenMessages.push({
-      role: 'system',
-      content: options.systemPrompt
+  // 转换消息格式：IDE 的 ai/user → API 的 assistant/user
+  const apiMessages = options.messages.map(msg => ({
+    role: msg.role === 'ai' ? 'assistant' : 'user',
+    content: msg.text,
+  }));
+
+  // 新方式：使用 /api/ai-chat
+  if (options.scene) {
+    const response = await fetch(`${base}/api/ai-chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scene: options.scene,
+        messages: apiMessages,
+        context: options.context,
+        ...(options.model ? { model: options.model } : {}),
+        temperature: 0.7,
+        stream: false,
+      }),
     });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: '未知错误' }));
+      throw new Error(`请求失败：${error.error || `HTTP ${response.status}`}`);
+    }
+
+    const data = await response.json();
+    const text = data?.content;
+    if (!text || typeof text !== 'string') {
+      throw new Error('AI 响应格式异常');
+    }
+    return { text, model: options.model || 'default' };
   }
 
-  // 转换消息格式
-  options.messages.forEach(msg => {
-    qwenMessages.push({
-      role: msg.role === 'ai' ? 'assistant' : 'user',
-      content: msg.text
-    });
-  });
+  // 旧方式：回退到 /api/qwen-chat（兼容未迁移的调用）
+  const qwenMessages: Array<{ role: string; content: string }> = [];
+  if (options.systemPrompt) {
+    qwenMessages.push({ role: 'system', content: options.systemPrompt });
+  }
+  qwenMessages.push(...apiMessages);
 
-  // 调用通义千问 API（通过 NestJS 后端）
-  const response = await fetch(`${getApiBaseUrl()}/api/qwen-chat`, {
+  const response = await fetch(`${base}/api/qwen-chat`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       messages: qwenMessages,
       model: options.model || getSystemConfig().qwen.model,
       temperature: 0.7,
-      stream: false
+      stream: false,
     }),
   });
 
@@ -79,17 +100,11 @@ export async function requestIDETextChat(options: {
   }
 
   const data = await response.json();
-  // OpenAI 兼容格式
   const text = data?.choices?.[0]?.message?.content;
-
   if (!text || typeof text !== 'string') {
     throw new Error('AI 响应格式异常');
   }
-
-  return {
-    text,
-    model: data?.model || options.model || getSystemConfig().qwen.model,
-  };
+  return { text, model: data?.model || options.model || getSystemConfig().qwen.model };
 }
 
 export async function fetchProjectProgress(_userId: string, courseId: string) {

@@ -833,15 +833,13 @@ export const IDEView: React.FC<{
     ].join('\n');
   }, [blueprint.learningBridge, blueprint.summary, blueprint.title, completedWeeks, currentStage, evidenceCards, lessonCount, submissionEntries.length]);
 
-  const stagePrompts = useMemo<Record<ProjectStage, string>>(
-    () => ({
-      brainstorm: `你是课程深化型开题助手。\n${courseContextText}\n任务：帮助学生把课程中的观察和提交，进一步整理成 IDE 里可继续执行的立项、需求、边界和优先级。回复简洁、具体、结构化，使用中文。`,
-      modeling: `你是课程驱动的工业设计助手。\n${courseContextText}\n任务：把课程中的灵感和结构认知，继续转成造型方向、模块拆分、三视图重点、材质与配色建议。回复要具体可执行，使用中文。`,
-      engineering: `你是课程深化型工程助手。\n${courseContextText}\n任务：先判断这门课程属于哪一种实战方式，再输出对应的落地方案。如果是机器人、硬件或设备联动课程，就推进控制逻辑、模块映射、调试步骤和检查清单；如果是空间设计课程，就推进光影脚本、场景分区、展示机制和模拟参数；如果是交互体验课程，就推进对话流程、反馈逻辑、界面节点和体验脚本；如果课程不以代码为主，就明确无代码实施步骤、材料、分工和验证项。不要把所有课程都写成六足机器人。使用中文，条目直接可执行。`,
-      simulation: `你是课程深化型仿真助手。\n${courseContextText}\n任务：根据当前课程类型和模拟设置输出结果。如果是机器人课程，就分析步态、载荷、稳定性和下一步调参；如果是空间课程，就分析光影、分区、活动体验和展示效果；如果是交互课程，就分析用户理解、反馈节奏和沉浸体验；如果是不以代码为主的课程，就分析实施流程、材料可行性和互动完成度。结论必须对应当前课程，不能套用六足机器人的表述。使用中文。`,
-    }),
-    [courseContextText],
-  );
+  /** IDE 阶段 → 后端 scene 映射 */
+  const stageSceneMap: Record<ProjectStage, string> = {
+    brainstorm: 'IDE_BRAINSTORM',
+    modeling: 'IDE_MODELING',
+    engineering: 'IDE_ENGINEERING',
+    simulation: 'IDE_SIMULATION',
+  };
 
   useEffect(() => {
     const remoteSnapshot = serializeTelemetryState(projectData);
@@ -1661,7 +1659,8 @@ export const classroomLightingPresets = presets;
       conversation.push({ role: 'user', content });
       const reply = await sendToAI({
         messages: conversation,
-        systemPrompt: stagePrompts[stage],
+        scene: stageSceneMap[stage],
+        context: { courseContextText },
       });
 
       if (stage === 'brainstorm') {

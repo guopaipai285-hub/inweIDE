@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
 import { loadConfigFromBackend, saveSystemConfig, testQwenConnection } from '../services/configService';
 
+function getApiBase() {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+  if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost')) return '';
+  return 'http://localhost:8000';
+}
+
 interface SystemConfigViewProps {
   onBack: () => void;
   user: User;
@@ -18,8 +24,30 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // 豆包配置
+  const [doubaoApiKey, setDoubaoApiKey] = useState('');
+  const [doubaoModel, setDoubaoModel] = useState('doubao-seedream-5-0-260128');
+  const [doubaoSize, setDoubaoSize] = useState('1920x1920');
+  const [showDoubaoKey, setShowDoubaoKey] = useState(false);
+  const [doubaoSaving, setDoubaoSaving] = useState(false);
+  const [doubaoSaveSuccess, setDoubaoSaveSuccess] = useState(false);
+
+  // 生图额度配置
+  const [quotaStudent, setQuotaStudent] = useState(3);
+  const [quotaTeacher, setQuotaTeacher] = useState(10);
+  const [quotaAdmin, setQuotaAdmin] = useState(-1);
+  const [maxRoundsPerChat, setMaxRoundsPerChat] = useState(3);
+  const [quotaSaving, setQuotaSaving] = useState(false);
+  const [quotaSaveSuccess, setQuotaSaveSuccess] = useState(false);
+
   // 从后端加载配置
   useEffect(() => {
+    const base = getApiBase();
+    const token = localStorage.getItem('futureide_auth_token');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    // 加载千问配置
     loadConfigFromBackend().then((config) => {
       if (config) {
         setApiKey(config.apiKey || '');
@@ -28,6 +56,31 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
       }
       setLoading(false);
     });
+
+    // 加载豆包配置
+    fetch(`${base}/api/system-config/doubao/full`, { headers })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) {
+          setDoubaoApiKey(data.apiKey || '');
+          setDoubaoModel(data.model || 'doubao-seedream-5-0-260128');
+          setDoubaoSize(data.size || '1920x1920');
+        }
+      })
+      .catch(() => {});
+
+    // 加载生图额度
+    fetch(`${base}/api/system-config/image-quota`, { headers })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) {
+          setQuotaStudent(data.student ?? 3);
+          setQuotaTeacher(data.teacher ?? 10);
+          setQuotaAdmin(data.admin ?? -1);
+          setMaxRoundsPerChat(data.maxRoundsPerChat ?? 3);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // 权限检查
@@ -222,6 +275,187 @@ export default function SystemConfigView({ onBack, user }: SystemConfigViewProps
             <li>建议先测试连接，确认 API Key 有效后再保存</li>
             <li>配置更新后立即生效，无需重启应用</li>
           </ul>
+        </div>
+
+        {/* ─── 豆包图片生成配置 ─── */}
+        <div className="mt-8 bg-white rounded-2xl shadow-xl p-8 space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-gray-200">
+            <div className="text-4xl">🎨</div>
+            <div>
+              <h2 className="text-2xl font-bold text-gray-800">豆包图片生成配置</h2>
+              <p className="text-sm text-gray-600">配置火山引擎豆包 Seedream 文生图服务</p>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              API Key <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showDoubaoKey ? 'text' : 'password'}
+                value={doubaoApiKey}
+                onChange={(e) => setDoubaoApiKey(e.target.value)}
+                className="w-full px-4 py-3 pr-24 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                placeholder="火山引擎 API Key"
+              />
+              <button
+                type="button"
+                onClick={() => setShowDoubaoKey(!showDoubaoKey)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+              >
+                {showDoubaoKey ? '隐藏' : '显示'}
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              在 <a href="https://console.volcengine.com/ark" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline">火山方舟控制台</a> 获取 API Key
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">模型</label>
+              <input
+                type="text"
+                value={doubaoModel}
+                onChange={(e) => setDoubaoModel(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">默认尺寸</label>
+              <select
+                value={doubaoSize}
+                onChange={(e) => setDoubaoSize(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              >
+                <option value="1920x1920">1920x1920（1:1 方形）</option>
+                <option value="2560x1440">2560x1440（16:9 宽屏）</option>
+                <option value="1440x2560">1440x2560（9:16 竖屏）</option>
+                <option value="2K">2K（2048x2048）</option>
+              </select>
+            </div>
+          </div>
+
+          {doubaoSaveSuccess && (
+            <div className="p-4 rounded-lg bg-green-50 border border-green-200 text-green-700">
+              豆包配置已保存
+            </div>
+          )}
+
+          <button
+            onClick={async () => {
+              if (!doubaoApiKey.trim()) return;
+              setDoubaoSaving(true);
+              try {
+                const base = getApiBase();
+                const token = localStorage.getItem('futureide_auth_token');
+                const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const r = await fetch(`${base}/api/system-config/doubao`, {
+                  method: 'PUT', headers,
+                  body: JSON.stringify({ apiKey: doubaoApiKey.trim(), model: doubaoModel, size: doubaoSize }),
+                });
+                if (r.ok) {
+                  setDoubaoSaveSuccess(true);
+                  setTimeout(() => setDoubaoSaveSuccess(false), 3000);
+                }
+              } finally { setDoubaoSaving(false); }
+            }}
+            disabled={doubaoSaving || !doubaoApiKey.trim()}
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {doubaoSaving ? '保存中...' : '保存豆包配置'}
+          </button>
+        </div>
+
+        {/* ─── 生图额度配置 ─── */}
+        <div className="mt-8 bg-white rounded-2xl shadow-xl p-8 space-y-6">
+          <div className="flex items-center gap-3 pb-4 border-b border-gray-200">
+            <div className="text-4xl">📊</div>
+            <div>
+              <h2 className="text-2xl font-bold text-gray-800">生图额度管理</h2>
+              <p className="text-sm text-gray-600">按角色设置每人每天可生成的图片数量（-1 = 不限）</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">学生（张/天）</label>
+              <input
+                type="number"
+                value={quotaStudent}
+                onChange={(e) => setQuotaStudent(Number(e.target.value))}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={-1}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">教师（张/天）</label>
+              <input
+                type="number"
+                value={quotaTeacher}
+                onChange={(e) => setQuotaTeacher(Number(e.target.value))}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={-1}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">管理员（张/天）</label>
+              <input
+                type="number"
+                value={quotaAdmin}
+                onChange={(e) => setQuotaAdmin(Number(e.target.value))}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={-1}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">每次对话生图轮数</label>
+              <input
+                type="number"
+                value={maxRoundsPerChat}
+                onChange={(e) => setMaxRoundsPerChat(Number(e.target.value))}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={1}
+                max={10}
+              />
+            </div>
+          </div>
+
+          <p className="text-xs text-gray-500">
+            单价约 ¥0.25/张。学生 3 张/天 × 100 人 = 最多 ¥75/天。每日额度设为 -1 表示不限制。每次对话轮数限制生图对话框中单次任务的迭代次数（不满意可以微调再生成）。
+          </p>
+
+          {quotaSaveSuccess && (
+            <div className="p-4 rounded-lg bg-green-50 border border-green-200 text-green-700">
+              额度配置已保存
+            </div>
+          )}
+
+          <button
+            onClick={async () => {
+              setQuotaSaving(true);
+              try {
+                const base = getApiBase();
+                const token = localStorage.getItem('futureide_auth_token');
+                const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const r = await fetch(`${base}/api/system-config/image-quota`, {
+                  method: 'PUT', headers,
+                  body: JSON.stringify({ student: quotaStudent, teacher: quotaTeacher, admin: quotaAdmin, maxRoundsPerChat }),
+                });
+                if (r.ok) {
+                  setQuotaSaveSuccess(true);
+                  setTimeout(() => setQuotaSaveSuccess(false), 3000);
+                }
+              } finally { setQuotaSaving(false); }
+            }}
+            disabled={quotaSaving}
+            className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {quotaSaving ? '保存中...' : '保存额度配置'}
+          </button>
         </div>
       </div>
     </div>

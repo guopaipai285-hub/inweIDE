@@ -12,6 +12,8 @@ type StudentAIAssistantContextValue = {
   enabled: boolean;
   activeField: AssistantField | null;
   isOpen: boolean;
+  courseName: string;
+  subject: string;
   openAssistant: (field: AssistantField) => void;
   closeAssistant: () => void;
 };
@@ -20,6 +22,8 @@ const StudentAIAssistantContext = createContext<StudentAIAssistantContextValue>(
   enabled: false,
   activeField: null,
   isOpen: false,
+  courseName: '',
+  subject: '',
   openAssistant: () => undefined,
   closeAssistant: () => undefined,
 });
@@ -29,18 +33,16 @@ const buildWelcomeMessage = (field: AssistantField | null) =>
     ? `你好，我是 AI 助教。现在我们一起看这道学习任务：${field.label}。你可以问我怎么理解、怎么组织答案，或者让我帮你把想法说得更清楚。`
     : '你好，我是 AI 助教。你可以直接问我这节课里不理解的概念、思路和表达方式。';
 
-const buildSystemPrompt = (field: AssistantField | null) =>
-  [
-    '你是六足机器人实战营里的 AI 学习助教。',
-    '你的回答对象是中小学生，语言要友好、具体、简短，避免生硬术语。',
-    '优先帮助学生理解任务、梳理思路、补充例子、优化表达，不要代替学生直接完成全部答案。',
-    '如果学生的问题不完整，先用一句话帮他聚焦，再给 2 到 4 条具体建议。',
-    `当前任务：${field?.label ?? '当前学习任务'}`,
-    field?.placeholder ? `输入框提示：${field.placeholder}` : '',
-    field?.draft?.trim() ? `学生当前已经写下的内容：${field.draft.trim()}` : '学生暂时还没有填写内容。',
-  ]
-    .filter(Boolean)
-    .join('\n');
+/** 构建传给后端的上下文（后端根据 scene 自动注入系统提示词） */
+const buildContext = (field: AssistantField | null, courseName?: string, subject?: string) => {
+  const ctx: Record<string, string> = {};
+  if (courseName) ctx.courseName = courseName;
+  if (subject) ctx.subject = subject;
+  if (field?.label) ctx.fieldLabel = field.label;
+  if (field?.placeholder) ctx.fieldPlaceholder = field.placeholder;
+  if (field?.draft?.trim()) ctx.studentDraft = field.draft.trim();
+  return ctx;
+};
 
 const assistantRobotIcon = (
   <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#ffd67a] text-[#14213d] shadow-[0_6px_14px_rgba(255,214,122,0.28)]">
@@ -48,9 +50,16 @@ const assistantRobotIcon = (
   </span>
 );
 
-export const StudentAIAssistantProvider: React.FC<{ children: React.ReactNode; enabled?: boolean }> = ({
+export const StudentAIAssistantProvider: React.FC<{
+  children: React.ReactNode;
+  enabled?: boolean;
+  courseName?: string;
+  subject?: string;
+}> = ({
   children,
   enabled = true,
+  courseName = '',
+  subject = '',
 }) => {
   const [activeField, setActiveField] = useState<AssistantField | null>(null);
 
@@ -69,13 +78,15 @@ export const StudentAIAssistantProvider: React.FC<{ children: React.ReactNode; e
       enabled,
       activeField,
       isOpen: enabled && Boolean(activeField),
+      courseName,
+      subject,
       openAssistant: (field) => {
         if (!enabled) return;
         setActiveField(field);
       },
       closeAssistant: () => setActiveField(null),
     }),
-    [enabled, activeField],
+    [enabled, activeField, courseName, subject],
   );
 
   return <StudentAIAssistantContext.Provider value={value}>{children}</StudentAIAssistantContext.Provider>;
@@ -112,7 +123,7 @@ export const StudentAIAssistant: React.FC<{
 export const StudentAIAssistantDockSpacer: React.FC = () => null;
 
 export const StudentAIAssistantDock: React.FC = () => {
-  const { enabled, activeField, isOpen, closeAssistant } = useContext(StudentAIAssistantContext);
+  const { enabled, activeField, isOpen, courseName, subject, closeAssistant } = useContext(StudentAIAssistantContext);
 
   return (
     <div className={`student-ai-dock-shell ${enabled && isOpen ? 'student-ai-dock-shell--open' : ''}`} aria-hidden={!isOpen}>
@@ -146,7 +157,8 @@ export const StudentAIAssistantDock: React.FC = () => {
                 title="AI 学习助教"
                 placeholder="把你的问题发给 AI 助教..."
                 welcomeMessage={buildWelcomeMessage(activeField)}
-                systemPrompt={buildSystemPrompt(activeField)}
+                scene="STUDENT_ASSISTANT"
+                context={buildContext(activeField, courseName, subject)}
                 className="h-full shadow-[0_24px_48px_rgba(15,23,42,0.12)]"
                 height="100%"
                 aiAvatar={assistantRobotIcon}

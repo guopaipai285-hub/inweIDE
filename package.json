@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@types/three": "^0.182.0",
+    "ai": "^6.0.140",
     "browser-image-compression": "^2.0.2",
     "framer-motion": "^12.27.1",
     "openai": "^6.32.0",
