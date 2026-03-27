@@ -66,12 +66,22 @@ export default defineConfig(({ command, mode }) => {
       port: 3000,
       host: '0.0.0.0',
       proxy: {
-        // /api/* 请求转发到后端（排除 bing-images，由 bingImageProxyPlugin 处理）
-        '^/api/(?!bing-images)': {
-          target: 'http://localhost:8000',
-          changeOrigin: true,
-          rewrite: (path: string) => path,
-        },
+        // 后端 API 端点转发（排除前端源码 api/*.ts 和 bing-images）
+        '/api/ai-chat': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/qwen-chat': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/ai-assistant': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/auth': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/users': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/progress': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/submissions': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/ide-progress': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/system-config': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/enrollments': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/ability-scores': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/ai-conversations': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/learning-events': { target: 'http://localhost:8000', changeOrigin: true },
+        '/api/user-memory': { target: 'http://localhost:8000', changeOrigin: true },
+        '/health': { target: 'http://localhost:8000', changeOrigin: true },
       },
     },
     plugins: [
