@@ -57,9 +57,14 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
   aiAvatar = '🤖',
   userAvatar = '🧑',
   // 以下透传给 useAIChat
+  scene,
+  context,
   systemPrompt,
   model,
   temperature,
+  enableTools,
+  userId,
+  userRole,
   initialMessages,
   onResponse,
   onError,
@@ -71,9 +76,14 @@ export const AIChatBox: React.FC<AIChatBoxProps> = ({
   }
 
   const { messages, send, isLoading } = useAIChat({
+    scene,
+    context,
     systemPrompt,
     model,
     temperature,
+    enableTools,
+    userId,
+    userRole,
     initialMessages: effectiveInitial,
     onResponse,
     onError,

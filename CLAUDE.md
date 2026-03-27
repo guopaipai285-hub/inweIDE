@@ -4,364 +4,163 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-FutureIDE V1.7 是一个基于 React + TypeScript + Vite 的教育平台，面向 STEAM 教育场景。项目包含：
-- 项目式学习系统（PBL）
-- 在线 IDE 环境
-- 课程创建与管理系统
-- 多角色权限系统（学生/教师/管理员）
-- AI 辅助功能（通义千问多模态大模型）
-- 系统配置管理（管理员专用）
+FutureIDE V1.7 — 基于 React + TypeScript + Vite 的 STEAM 教育平台，包含前端（SPA）和 NestJS 后端，使用 PostgreSQL 数据库，Docker Compose 编排部署。
+
+核心功能：项目式学习（PBL）、在线 IDE、课程创建与管理、多角色权限（学生/教师/管理员）、AI 辅助（通义千问）、系统配置管理。
 
 ## 开发命令
 
+### 前端（根目录）
+
 ```bash
-# 开发环境
+npm install          # 安装依赖
 npm run dev          # 启动开发服务器（端口 3000）
-
-# 构建
-npm run build        # 生产构建
-
-# 预览
-npm run preview      # 预览生产构建
+npm run build        # 生产构建（含图片压缩）
+npm run preview      # 预览生产构建（端口 4173）
 ```
 
-## 部署命令
+注意：`predev` 和 `prebuild` 钩子会自动执行 `npm run build:solo-theory-css` 构建 SOLO 理论页面的 Tailwind CSS。
+
+### 后端（backend/ 目录）
 
 ```bash
-# 本地部署
-./local-deploy.sh    # 本地 Docker 部署
+cd backend
+npm install          # 安装后端依赖
+npm run start:dev    # 开发模式（watch，端口 8000）
+npm run build        # NestJS 构建
+npm run start:prod   # 生产模式启动
 
-# 服务器部署
-./deploy.sh          # 完整部署脚本（需 root）
-./quick-deploy.sh    # 快速部署（更新代码）
-./update.sh          # 更新应用
-
-# 健康检查
-./check-deployment.sh  # 检查部署状态
-./healthcheck.sh       # 健康检查
-
-# 备份
-./backup.sh          # 备份数据
+# Prisma 数据库
+npm run prisma:generate   # 生成 Prisma Client
+npm run prisma:migrate    # 执行数据库迁移
+npm run prisma:studio     # 打开 Prisma Studio GUI
+npm run prisma:seed        # 运行种子数据
 ```
+
+### 部署
+
+```bash
+./deploy.sh          # 完整部署（需 root）
+./quick-deploy.sh    # 快速更新部署
+./local-deploy.sh    # 本地 Docker 部署
+./check-deployment.sh  # 检查部署状态
+```
+
+CI/CD：`.github/workflows/deploy.yml` — push 到 `main` 或每日定时触发，通过 rsync 增量同步 + `docker compose up -d --build` 部署到腾讯云。
+
+### 说明
+
+项目**没有**配置 ESLint、Prettier、测试框架（Jest/Vitest）或 pre-commit hooks。TypeScript 严格模式已启用（`noUnusedLocals`、`noUnusedParameters`、`strictNullChecks` 等）。
+
+## Git 协作规范
+
+- **禁止**直接在 `main` 分支开发或 force push
+- 开发前从最新 `main` 创建功能分支，使用前缀：`feat/`、`fix/`、`refactor/`、`docs/`、`codex/`
+- 自测后通过 Pull Request 合并到 `main`
+- 详见 `CONTRIBUTING.md`
 
 ## 核心架构
 
-### 1. 视图系统（View-based Architecture）
+### 前端：单页面多视图（View-based SPA）
 
-应用采用单页面多视图架构，所有视图通过 `ViewState` 类型管理：
+应用不使用路由库，而是通过 `ViewState` 类型 + `window.history.pushState` 管理视图切换：
 
-```typescript
-type ViewState = 'landing' | 'dashboard' | 'library' | 'ide' | 'project_detail' |
-                 'solo_theory' | 'campus_course' | 'course_editor' |
-                 'course_creator' | 'category_management' | 'system_config';
-```
+- **`App.tsx`**：根组件，管理视图状态（`view`）、用户会话（`user`）、数据同步
+- **`views/`**：各视图组件，全部通过 `React.lazy` 懒加载
+- **`components/Sidebar.tsx`**：持久化侧边栏，跨视图导航
 
-- **App.tsx**: 根组件，管理视图状态和用户会话
-- **views/**: 各个视图组件（懒加载）
-- **components/Sidebar.tsx**: 持久化侧边栏，跨视图导航
+`ViewState` 类型定义在 `types.ts` 中，添加新视图需同步修改 `types.ts` → `views/` → `App.tsx`（懒加载）→ `Sidebar.tsx`（导航）。
 
-### 2. 数据存储架构
+### 后端：NestJS 模块化架构
 
-使用 localStorage + 内存兜底的混合存储策略：
+位于 `backend/` 目录，使用 NestJS 11 + Prisma 7 + PostgreSQL 16。
 
-**核心存储键**：
-- `futureide_user_v2`: 用户信息（优先使用 v2）
-- `futureide_progress_v1`: 学习进度
-- `futureide_submissions_v1`: 作业提交
-- `futureide_ide_progress_v1`: IDE 状态
-- `futureide_categories_v1`: 课程分类
-- `futureide_courses_v1`: 课程数据
-- `futureide_system_config_v1`: 系统配置（API Key 等）
+关键模块：`auth`（JWT认证）、`users`、`courses`、`categories`、`enrollments`、`progress`、`submissions`、`ide-progress`、`ability-scores`、`ai-conversations`、`ai-chat`、`system-config`、`learning-events`。
 
-**存储工具**（storage.ts）：
-- `readJson<T>(key, fallback)`: 读取 JSON
-- `writeJson<T>(key, value)`: 写入 JSON（带内存兜底）
-- `useLocalStorageState<T>(key, fallback, debounceMs)`: 防抖 Hook（默认 500ms）
+数据库 Schema 定义在 `backend/prisma/schema.prisma`。
 
-### 3. 用户角色与权限系统
+### 数据存储：双层策略
 
-**角色枚举**（types.ts）：
-```typescript
-enum UserRole {
-  STUDENT = 'student',   // 学生：可提交作业、查看公开课程
-  TEACHER = 'teacher',   // 教师：可创建/编辑自己的课程
-  ADMIN = 'admin'        // 管理员：可管理所有课程和分类
-}
-```
+- **前端**：localStorage + 内存兜底（`storage.ts` 中的 `readJson`/`writeJson`/`useLocalStorageState`），所有写入经 500ms 防抖
+- **后端**：PostgreSQL via Prisma ORM
+- **数据同步**：App.tsx 在 mount 时从后端拉取进度/提交/IDE 状态，本地优先显示
 
-**权限检查**（utils/permissions.ts）：
-- `canEditCourse(user, course)`: 检查编辑权限
-- `canDeleteCourse(user, course)`: 检查删除权限
-- `canViewCourse(user, course)`: 检查查看权限
-- `canManageCategories(user)`: 检查分类管理权限
+核心 localStorage 键前缀：`futureide_`（如 `futureide_user_v2`、`futureide_courses_v1`、`futureide_system_config_v1`）。
 
-### 4. 课程系统架构
+### API 代理（开发环境）
 
-**课程数据结构**（types/course.ts）：
-```
-CourseConfig (课程)
-  └─ WeekConfig[] (周)
-      └─ LessonConfig[] (课时)
-          └─ sections[] (章节)
-              └─ CourseContentBlock[] (内容块)
-```
+`vite.config.ts` 中的 `apiProxyPlugin` 拦截前端 API 请求，在开发模式下充当 API 服务器：
 
-**内容块类型**：
-- `text`: 文本段落
-- `heading`: 标题（支持时间范围、徽章）
-- `link`: 外部链接
-- `image`: 图片
-- `video`: 视频
-- `textarea`: 文本输入框
-- `checkbox/radio`: 选择题
-- `upload`: 文件上传
-- `component`: 自定义组件
-- `divider/spacer`: 分隔符/间距
+| 端点 | 处理文件 | 说明 |
+|------|----------|------|
+| `/api/bing-images` | 内联 | Bing 图片搜索代理 |
+| `/api/qwen-chat` | `api/qwen-chat.ts` | 通义千问聊天（流式） |
+| `/api/ai-assistant` | `api/ai-assistant.ts` | 课程编辑器 AI 助手 |
 
-**课程可见性**：
-- `PRIVATE`: 私有（仅作者）
-- `PUBLIC`: 公开（所有人）
-- `DRAFT`: 草稿（仅作者）
+添加新 API 端点：在 `api/` 创建处理文件 → 在 `vite.config.ts` 的 `apiProxyPlugin` 中添加路由 → 在 `api.ts` 或 `apiClient.ts` 中添加客户端调用。
 
-### 5. API 代理架构
+### 用户角色与权限
 
-开发环境使用 Vite 插件代理 API 请求（vite.config.ts 中的 `apiProxyPlugin`）：
+三种角色：`student`、`teacher`、`admin`（定义在 `types.ts` 的 `UserRole` 枚举）。
 
-**代理端点**：
-- `/api/bing-images`: Bing 图片搜索
-- `/api/qwen-chat`: 通义千问聊天（流式）
-- `/api/ai-assistant`: 课程编辑器 AI 助手
+权限检查集中在 `utils/permissions.ts`（`canEditCourse`、`canDeleteCourse`、`canViewCourse`、`canManageCategories`）。
 
-**后端 API**（api.ts）：
-- `fetchProjectProgress(userId, projectId)`: 获取学习进度
-- `saveProjectProgress(userId, projectId, data)`: 保存进度
-- `fetchProjectSubmissions(userId, projectId)`: 获取提交记录
-- `saveProjectSubmissions(userId, projectId, data)`: 保存提交
-- `fetchIdeProgress(userId, projectId)`: 获取 IDE 状态
-- `saveIdeProgress(userId, projectId, data)`: 保存 IDE 状态
-- `requestIDETextChat(options)`: IDE AI 聊天（使用通义千问）
+管理员登录：用户名 `狮子乖乖`，默认密码 `admin123`（SHA-256 哈希，见 `utils/auth.ts`）。
 
-### 6. 管理员登录系统
+### 课程系统
 
-**管理员账号**：
-- 用户名：`狮子乖乖`
-- 默认密码：`admin123`（SHA-256 哈希存储）
-- 密码验证：`utils/auth.ts`
+层级结构：`CourseConfig` → `WeekConfig[]` → `LessonConfig[]` → `sections[]` → `CourseContentBlock[]`（类型定义在 `types/course.ts`）。
 
-**登录流程**：
-1. 用户选择"系统管理员"角色
-2. 输入用户名和密码
-3. 密码通过 SHA-256 哈希验证
-4. 创建管理员用户对象（包含 `passwordHash` 字段）
-5. 保存到 localStorage
+课程可见性：`PRIVATE`、`PUBLIC`、`DRAFT`。
 
-**关键文件**：
-- `components/AdminLoginForm.tsx` - 管理员登录表单
-- `components/RoleSelectionModal.tsx` - 角色选择（学生/教师/管理员）
-- `utils/auth.ts` - 密码哈希和验证
-- `utils/userFactory.ts` - `createAdminUser()` 函数
+添加新内容块类型：扩展 `types/course.ts` → `components/course/ContentBlockRenderer.tsx`（渲染）→ `components/course-editor/ContentBlockEditor.tsx`（编辑）。
 
-### 7. 系统配置管理
+### 系统配置
 
-**配置数据结构**（types/config.ts）：
-```typescript
-interface SystemConfig {
-  qwen: {
-    apiKey: string;
-    apiBase: string;
-    model: string; // 'qwen-turbo' | 'qwen-plus' | 'qwen-max'
-  };
-  updatedAt: number;
-  updatedBy: string;
-}
-```
+管理员通过 `views/SystemConfigView.tsx` 配置通义千问 API Key/Base/Model。
 
-**配置服务**（services/configService.ts）：
-- `getSystemConfig()`: 获取配置（优先 localStorage，回退到环境变量）
-- `saveSystemConfig(config, user)`: 保存配置（仅管理员）
-- `testQwenConnection(apiKey, apiBase)`: 测试 API 连接
+配置优先级：系统配置页面（localStorage `futureide_system_config_v1`）> `.env.local` 环境变量 > 默认配置。
 
-**配置页面**（views/SystemConfigView.tsx）：
-- 仅管理员可访问
-- API Key 输入（支持显示/隐藏）
-- API Base URL 配置
-- 默认模型选择
-- 测试连接功能
-- 保存配置功能
-
-**API 调用流程**：
-1. API 端点（`api/qwen-chat.ts`, `api/ai-assistant.ts`）调用 `getSystemConfig()`
-2. 优先使用 localStorage 中的配置
-3. 如果 localStorage 无配置，回退到 `.env.local` 环境变量
-4. 如果 API Key 缺失或为占位符，返回错误提示
-
-### 8. IDE 系统
-- `fetchProjectSubmissions(userId, projectId)`: 获取提交记录
-- `saveProjectSubmissions(userId, projectId, data)`: 保存提交
-- `fetchIdeProgress(userId, projectId)`: 获取 IDE 状态
-- `saveIdeProgress(userId, projectId, data)`: 保存 IDE 状态
-- `requestIDETextChat(options)`: IDE AI 聊天
-
-### 6. IDE 系统
-
-**IDE 阶段**（types.ts）：
-```typescript
-type IDEStage = 'brainstorm' | 'modeling' | 'engineering' | 'simulation';
-```
-
-**IDE 状态**：
-```typescript
-interface IDEProjectTelemetry {
-  currentStage: IDEStage;
-  designGenerated: boolean;
-  isRunning: boolean;
-  brainstormChats: IDEChatMessage[];
-  modelingMessages: IDEChatMessage[];
-  engineeringMessages: IDEChatMessage[];
-  updatedAt: number;
-}
-```
-
-### 7. 数据迁移系统
-
-**迁移工具**（utils/migration.ts）：
-- `migrateUserData()`: 从 v1 迁移到 v2
-- `migrateCourseData(userId)`: 迁移课程数据
-- `getUserStorageKey()`: 获取当前存储键（优先 v2）
-
-**分类迁移**（utils/categoryMigration.ts）：
-- `DEFAULT_CATEGORIES`: 默认分类列表
-- 自动初始化分类数据
-
-## 环境变量
-
-**.env.local**（可选，优先使用系统配置页面）：
-```bash
-# 通义千问 API 配置（可选）
-# 如果在系统配置页面设置了 API Key，将优先使用页面配置
-QWEN_API_KEY=your_key            # 通义千问 API 密钥
-QWEN_API_BASE=https://dashscope.aliyuncs.com/api/v1  # 通义千问 API 地址
-
-# 后端 API URL（如果需要）
-VITE_API_URL=http://localhost:8000
-```
-
-**配置优先级**：
-1. 系统配置页面（localStorage）- 最高优先级
-2. .env.local 环境变量 - 备用配置
-3. 默认配置 - 最低优先级
-
-**推荐配置方式**：
-- 生产环境：使用系统配置页面（管理员登录后配置）
-- 开发环境：可使用 .env.local 快速配置
-
-## 路径别名
-
-tsconfig.json 配置了路径别名：
-```json
-{
-  "paths": {
-    "@/*": ["./*"]
-  }
-}
-```
-
-使用示例：`import { User } from '@/types'`
-
-## 构建优化
-
-**代码分割**（vite.config.ts）：
-- `react-vendor`: React 核心库
-- `framer-motion`: 动画库
-- `image-compression`: 图片压缩
-- `three`: Three.js（自动分离）
-
-**优化配置**：
-- Chunk 大小警告限制：600KB
-- 生产环境关闭 sourcemap
-- 使用 esbuild 压缩
+配置服务：`services/configService.ts`（`getSystemConfig`、`saveSystemConfig`、`testQwenConnection`）。
 
 ## 部署架构
 
-**Docker 部署**：
-- 使用 Node.js 20 Alpine 镜像
-- 端口：3000
-- 使用 PM2 进程管理
-- Nginx 反向代理（80/443）
+Docker Compose 编排四个服务：
 
-**PM2 配置**（ecosystem.config.js）：
-- 单实例运行
-- 内存限制：1GB
-- 自动重启
-- 日志路径：`/var/log/futureide-*.log`
+| 服务 | 镜像/构建 | 端口 | 说明 |
+|------|-----------|------|------|
+| `postgres` | `postgres:16-alpine` | 5432 | PostgreSQL 数据库，持久化 volume |
+| `backend` | `./backend` Dockerfile | 8000 | NestJS API，启动时自动 `prisma migrate deploy` |
+| `frontend` | 根目录 Dockerfile | 3000 | Vite 构建的 React 应用 |
+| `nginx` | `nginx:alpine` | 80/443 | 反向代理，SSL 终端 |
 
-## 开发注意事项
+网络：`futureide-network`（bridge）。
 
-1. **防抖写入**：所有 localStorage 写入都经过 500ms 防抖，避免频繁写入
-2. **内存兜底**：localStorage 写入失败时自动使用内存存储
-3. **懒加载**：所有视图组件使用 React.lazy 懒加载
-4. **权限检查**：修改课程/分类前必须检查用户权限
-5. **数据迁移**：新用户自动从 v1 迁移到 v2
-6. **API 密钥安全**：API 密钥存储在 localStorage（管理员配置）或环境变量，不暴露到客户端代码
-7. **流式响应**：通义千问支持流式响应
-8. **TypeScript 严格模式**：启用所有严格检查选项
-9. **密码安全**：管理员密码使用 SHA-256 哈希存储，不存储明文
-10. **配置优先级**：系统配置页面 > 环境变量 > 默认配置
+## 路径别名
 
-## 常见任务
+```json
+{ "@/*": ["./*"] }
+```
 
-### 添加新视图
-1. 在 `types.ts` 中添加 `ViewState` 类型
-2. 在 `views/` 创建视图组件
-3. 在 `App.tsx` 中添加懒加载导入
-4. 在 `Sidebar.tsx` 中添加导航项
+示例：`import { User } from '@/types'`（`@` 映射到项目根目录）。
 
-### 添加新课程内容块类型
-1. 在 `types/course.ts` 中扩展 `CourseContentBlock` 类型
-2. 在 `components/course/ContentBlockRenderer.tsx` 中添加渲染逻辑
-3. 在 `components/course-editor/ContentBlockEditor.tsx` 中添加编辑器
+## 环境变量
 
-### 添加新 API 端点
-1. 在 `api/` 目录创建端点文件（如 `api/new-endpoint.ts`）
-2. 在 `vite.config.ts` 的 `apiProxyPlugin` 中添加代理规则
-3. 在 `api.ts` 中添加客户端调用函数
+**.env.local**（前端开发，可选）：
+```bash
+QWEN_API_KEY=your_key
+QWEN_API_BASE=https://dashscope.aliyuncs.com/api/v1
+VITE_API_URL=http://localhost:8000
+```
 
-### 修改用户权限
-1. 在 `types.ts` 中修改 `UserPermissions` 接口
-2. 在 `utils/permissions.ts` 中更新权限检查逻辑
-3. 在 `utils/userFactory.ts` 中更新默认权限
-
-### 配置通义千问 API（管理员）
-1. 使用管理员账号登录（用户名：狮子乖乖，密码：admin123）
-2. 在侧边栏点击"系统配置"
-3. 输入通义千问 API Key（从阿里云百炼平台获取）
-4. 可选：修改 API Base URL 和默认模型
-5. 点击"测试连接"验证配置
-6. 点击"保存配置"
-
-### 修改管理员密码
-1. 在 `utils/auth.ts` 中修改 `ADMIN_ACCOUNT.passwordHash`
-2. 使用以下代码生成新密码的哈希：
-```typescript
-import { hashPassword } from './utils/auth';
-const hash = await hashPassword('your_new_password');
-console.log(hash);
+**.env.production**（Docker Compose 使用）：
+```bash
+POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB
+JWT_SECRET / JWT_EXPIRES_IN
+QWEN_API_KEY
+VITE_API_URL=http://backend:8000
 ```
 
 ## 项目常量
 
-**项目 ID**（constants.ts）：
-```typescript
-PROJECT_IDS = {
-  SMART_GREENHOUSE: '1',      // 智能温室大棚
-  HEXAPOD_ROBOT: '2',         // 六足机器人（默认）
-  AI_ASSISTANT: '4',          // 友好型 AI 助手
-  CAMPUS_DESIGNER: '5',       // 未来校园设计师
-  STICKMAN_VISUALIZATION: '6', // 火柴人可视化思维
-  STEAM_PAINTING: '7',        // Steam创意绘画
-  PIY_DRONE: '8',             // Piy无人机智造
-  EMOTION_TREE: '9'           // 会呼吸的音乐情感树
-}
-```
-
-**默认项目**：`DEFAULT_PROJECT_ID = '2'`（六足机器人）
+定义在 `constants.ts`，`DEFAULT_PROJECT_ID = '2'`（六足机器人）。`PROJECT_IDS` 对象包含所有 PBL 项目 ID 映射。
