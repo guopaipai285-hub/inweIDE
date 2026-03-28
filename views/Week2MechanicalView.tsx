@@ -281,64 +281,6 @@ const KnowledgePointCard: React.FC<{
   );
 };
 
-const DoFCalculator: React.FC = () => {
-  const [legs, setLegs] = useState(6);
-  const [jointsPerLeg, setJointsPerLeg] = useState(3);
-  const total = useMemo(() => legs * jointsPerLeg, [legs, jointsPerLeg]);
-
-  return (
-    <div className="rounded-2xl bg-slate-900 border border-slate-700 p-4 text-white">
-      <div className="flex items-center justify-between mb-3">
-        <div className="font-black">DOF 计算器</div>
-        <Chip className="bg-white/10 text-white">交互练习</Chip>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div className="rounded-xl bg-slate-800 p-3">
-          <div className="text-xs text-slate-300 mb-2">腿的数量</div>
-          <input
-            type="range"
-            min={2}
-            max={8}
-            value={legs}
-            onChange={(e) => setLegs(Number(e.target.value))}
-            className="w-full"
-          />
-          <div className="flex justify-between text-[11px] text-slate-400 mt-1">
-            <span>2</span>
-            <span className="font-bold text-white">{legs}</span>
-            <span>8</span>
-          </div>
-        </div>
-        <div className="rounded-xl bg-slate-800 p-3">
-          <div className="text-xs text-slate-300 mb-2">每条腿关节数</div>
-          <input
-            type="range"
-            min={1}
-            max={4}
-            value={jointsPerLeg}
-            onChange={(e) => setJointsPerLeg(Number(e.target.value))}
-            className="w-full"
-          />
-          <div className="flex justify-between text-[11px] text-slate-400 mt-1">
-            <span>1</span>
-            <span className="font-bold text-white">{jointsPerLeg}</span>
-            <span>4</span>
-          </div>
-        </div>
-      </div>
-      <div className="mt-3 rounded-xl bg-slate-800 p-3 flex items-center justify-between">
-        <div className="text-sm text-slate-200">
-          总自由度（近似） = <span className="font-black">{legs}</span> × <span className="font-black">{jointsPerLeg}</span>
-        </div>
-        <div className="text-lg font-black text-cyan-300">{total} DOF</div>
-      </div>
-      <div className="text-[11px] text-slate-400 mt-2">
-        提示：DOF 是“能独立改变的运动方向/参数”的数量。机器人腿越多、关节越多，控制越复杂。
-      </div>
-    </div>
-  );
-};
-
 const PWMSignalExplorer: React.FC = () => {
   const [pulseUs, setPulseUs] = useState(1500); // microseconds
   const periodUs = 20000; // 50Hz
@@ -607,7 +549,7 @@ export const Week2MechanicalView: React.FC<{
 }> = ({
   storageKeyPrefix,
   onBackToWeek1,
-  onOpenIDE,
+  onOpenIDE: _onOpenIDE,
   onGoToWeek3,
   onExportLocalData,
   week3Unlocked,

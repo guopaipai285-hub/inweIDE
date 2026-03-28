@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { IDEStage } from '../types';
+import { IDEStage } from '../../types';
 
 const STAGES: { id: IDEStage; label: string; subLabel: string; icon: string; color: string }[] = [
   { id: 'brainstorm', label: '01. 头脑风暴', subLabel: '灵感与案例', icon: 'lightbulb', color: 'text-yellow-500' },

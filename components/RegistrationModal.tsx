@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User } from '../types';
+import { User, UserRole } from '../types';
 import RoleSelectionModal, { AuthSelection } from './RoleSelectionModal';
 import StudentRegistrationForm from './StudentRegistrationForm';
 import TeacherRegistrationForm from './TeacherRegistrationForm';
@@ -33,7 +33,7 @@ export const RegistrationModal: React.FC<{
   }
 
   if (step === 'student-login') {
-    return <UserLoginForm role="student" onSubmit={onSubmit} onBack={handleBack} />;
+    return <UserLoginForm role={UserRole.STUDENT} onSubmit={onSubmit} onBack={handleBack} />;
   }
 
   if (step === 'student-register') {
@@ -41,7 +41,7 @@ export const RegistrationModal: React.FC<{
   }
 
   if (step === 'teacher-login') {
-    return <UserLoginForm role="teacher" onSubmit={onSubmit} onBack={handleBack} />;
+    return <UserLoginForm role={UserRole.TEACHER} onSubmit={onSubmit} onBack={handleBack} />;
   }
 
   if (step === 'teacher-register') {

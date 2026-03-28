@@ -34,8 +34,8 @@ export const Background3D: React.FC = () => {
             container.appendChild(renderer.domElement);
 
             const textureLoader = new THREE.TextureLoader();
-            let bgGroup: THREE.Group;
-            let bgPlane: THREE.Mesh;
+            let bgGroup: InstanceType<typeof THREE.Group>;
+            let bgPlane: InstanceType<typeof THREE.Mesh>;
             let imageAspect = 1;
 
             const resizeBackground = () => {

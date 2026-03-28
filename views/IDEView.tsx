@@ -937,15 +937,15 @@ export const IDEView: React.FC<{
 
   const engineeringWorkspace = useMemo<EngineeringWorkspace>(() => {
     const completedSummary = completedWeeks.length > 0 ? completedWeeks.map((week) => `W${week}`).join(', ') : '尚未完成完整周次';
-    const isSystemProject = [
+    const isSystemProject = ([
       PROJECT_IDS.SMART_GREENHOUSE,
       PROJECT_IDS.PIY_DRONE,
       PROJECT_IDS.EMOTION_TREE,
-    ].includes(projectIdSafe as typeof PROJECT_IDS[keyof typeof PROJECT_IDS]);
-    const isInteractionProject = [
+    ] as string[]).includes(projectIdSafe);
+    const isInteractionProject = ([
       PROJECT_IDS.AI_ASSISTANT,
       PROJECT_IDS.STICKMAN_VISUALIZATION,
-    ].includes(projectIdSafe as typeof PROJECT_IDS[keyof typeof PROJECT_IDS]);
+    ] as string[]).includes(projectIdSafe);
 
     if (projectIdSafe === PROJECT_IDS.HEXAPOD_ROBOT) {
       return {
@@ -1371,7 +1371,7 @@ export const classroomLightingPresets = presets;
       };
     }
 
-    if ([PROJECT_IDS.SMART_GREENHOUSE, PROJECT_IDS.PIY_DRONE, PROJECT_IDS.EMOTION_TREE].includes(projectIdSafe as typeof PROJECT_IDS[keyof typeof PROJECT_IDS])) {
+    if (([PROJECT_IDS.SMART_GREENHOUSE, PROJECT_IDS.PIY_DRONE, PROJECT_IDS.EMOTION_TREE] as string[]).includes(projectIdSafe)) {
       return {
         mode: 'system',
         panelTitle: '联动模拟台',
@@ -1383,7 +1383,7 @@ export const classroomLightingPresets = presets;
       };
     }
 
-    if ([PROJECT_IDS.AI_ASSISTANT, PROJECT_IDS.STICKMAN_VISUALIZATION].includes(projectIdSafe as typeof PROJECT_IDS[keyof typeof PROJECT_IDS])) {
+    if (([PROJECT_IDS.AI_ASSISTANT, PROJECT_IDS.STICKMAN_VISUALIZATION] as string[]).includes(projectIdSafe)) {
       return {
         mode: 'interaction',
         panelTitle: '体验模拟台',

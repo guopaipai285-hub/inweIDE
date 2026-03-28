@@ -34,11 +34,8 @@ function ConfettiBurst() {
               backgroundColor: color,
               // @ts-expect-error CSS vars for animation
               ['--x']: `${x}px`,
-              // @ts-expect-error CSS vars for animation
               ['--dx']: `${dx}px`,
-              // @ts-expect-error CSS vars for animation
               ['--delay']: `${delay}ms`,
-              // @ts-expect-error CSS vars for animation
               ['--rot']: `${rot}deg`,
             }}
           />

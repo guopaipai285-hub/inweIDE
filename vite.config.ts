@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'fs';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /** Bing 图片搜索代理（直接抓取 Bing，不走后端） */
@@ -58,8 +58,7 @@ function bingImageProxyPlugin() {
   };
 }
 
-export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(({ command, mode: _mode }) => {
   return {
     base: command === 'build' ? './' : '/',
     server: {

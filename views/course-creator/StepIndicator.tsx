@@ -1,6 +1,5 @@
-import React from 'react';
 import { cn } from '../../utils/cn';
-import { COURSE_CREATOR_THEME, COURSE_CREATOR_WIDTHS } from './courseCreatorTheme';
+import { COURSE_CREATOR_WIDTHS } from './courseCreatorTheme';
 
 interface StepIndicatorProps {
   currentStep: number;

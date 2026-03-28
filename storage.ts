@@ -39,7 +39,7 @@ export function useLocalStorageState<T>(
     return readJson(key, fallback);
   });
 
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const latestValueRef = useRef(value);
   latestValueRef.current = value;
 

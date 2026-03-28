@@ -113,17 +113,23 @@ export const SegmentImageAnnotator: React.FC<SegmentImageAnnotatorProps> = ({ an
     }
   };
 
-  const handleUpload: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+  const handleUpload: React.ChangeEventHandler<HTMLInputElement> = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      if (!result) return;
-      setImageDataUrl(result);
-    };
-    reader.readAsDataURL(file);
     event.currentTarget.value = '';
+    try {
+      const { compressImage } = await import('../../utils/imageCompression');
+      const compressedDataUrl = await compressImage(file);
+      setImageDataUrl(compressedDataUrl);
+    } catch {
+      // 压缩失败时回退到原始读取
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        if (result) setImageDataUrl(result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleClearMarks = () => {

@@ -560,7 +560,7 @@ const createEcoActivityReferenceDraft = (runtime: RuntimeContext): CourseDraft =
     coreDesign: {
       drivingQuestion: '如果一滴河水被放大 1000 倍，里面会藏着怎样的宇宙？如果在张家浜的岸边，用 AI 画出 10 年后的绿水青山，会有多惊艳？',
       scenario: '2026 年 3 月 22 日起，孩子们化身“数字小河长”，在张家浜完成看、测、画、观察三次活动挑战。',
-      finalProduct: '水质观察记录 + 未来张家浜动态海报 + 水生态健康报告',
+      finalProduct: '水质观察记录 + 未来张家浜动态海报 + 水生态健康报告' as ProductType,
       milestones: '3 月 22 日 水网探护者\n3 月 28 日 世纪水网画卷\n3 月 29 日 微观水滴纪元',
     },
     quickDesign: {
@@ -596,31 +596,6 @@ const createEmptyStore = (): CourseDraftStore => ({
   topicsByType: createTypeRecord(() => []),
   draftsByType: createTypeRecord(() => ({})),
 });
-
-const parseRuntimeContext = (): RuntimeContext => {
-  if (typeof window === 'undefined') {
-    return { preset: '', bridgePatch: {} };
-  }
-  const params = new URLSearchParams(window.location.search);
-  const projectId = params.get('projectId') ?? '';
-  const projectTitle = params.get('projectTitle') ?? '';
-  const returnTo = params.get('returnTo') ?? '';
-  const userName = params.get('userName') ?? '';
-  const hasBridgeParams = Boolean(projectId || projectTitle || returnTo || userName);
-
-  return {
-    preset: (params.get('preset') ?? '').trim().toLowerCase(),
-    bridgePatch: hasBridgeParams
-      ? {
-          source: 'main-platform',
-          projectId,
-          projectTitle,
-          returnTo,
-          userName,
-        }
-      : {},
-  };
-};
 
 const toTopicSummary = (topicId: string, draft: CourseDraft): CourseTopicSummary => ({
   id: topicId,
@@ -840,12 +815,6 @@ const revertPublishedTopicInStore = (
 
   return upsertDraftInStore(store, { courseType, topicId }, nextDraft);
 };
-
-const hasTopicMatching = (
-  store: CourseDraftStore,
-  courseType: CourseType,
-  checker: (draft: CourseDraft) => boolean,
-) => Object.values(store.draftsByType[courseType]).some((draft) => checker(draft));
 
 const isEcoReferenceDraft = (draft: CourseDraft) => draft.basicInfo.title.includes('生态文明实践系列赛')
   || draft.basicInfo.title.includes('蓝脉绿网')

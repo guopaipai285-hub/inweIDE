@@ -1,4 +1,4 @@
-import { CourseConfig } from '../../types/course';
+import { CourseConfig, CourseVisibility } from '../../types/course';
 
 export const hexapodRobotCourse: CourseConfig = {
   id: '2',
@@ -11,6 +11,11 @@ export const hexapodRobotCourse: CourseConfig = {
   totalLessons: 16,
   estimatedHours: 12,
   author: 'PIY Studio',
+  authorId: 'system',
+  authorName: 'PIY Studio',
+  visibility: CourseVisibility.PUBLIC,
+  enrolledCount: 0,
+  viewCount: 0,
   createdAt: Date.now(),
   updatedAt: Date.now(),
   status: 'published',

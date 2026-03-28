@@ -10,7 +10,7 @@ type ViewState = import('../types').ViewState;
 
 const SOLO_LABELS = ['前结构', '单点结构', '多点结构', '关联结构', '拓展抽象'] as const;
 
-const createClassDraft = (user: User) => ({
+const createClassDraft = (_user: User) => ({
   name: '',
   grade: '',
   focus: '',
@@ -45,7 +45,7 @@ function toManagedClass(item: Partial<TeacherManagedClass> | Partial<TeacherDash
   };
 }
 
-function buildLocalDashboard(user: User, classes: TeacherManagedClass[], accountRequests: TeacherAccountRequest[]): TeacherDashboardData {
+function buildLocalDashboard(_user: User, classes: TeacherManagedClass[], accountRequests: TeacherAccountRequest[]): TeacherDashboardData {
   const managedClassNames = new Set(classes.map((item) => item.name));
   const accountOnlyStudents = getRegisteredUsersByRole(UserRole.STUDENT)
     .filter((item) => {
@@ -109,7 +109,7 @@ function buildLocalDashboard(user: User, classes: TeacherManagedClass[], account
 export const TeacherDashboard: React.FC<{
   user: User;
   setView?: (view: ViewState) => void;
-}> = ({ user, setView }) => {
+}> = ({ user, setView: _setView }) => {
   const storageKey = getTeacherDashboardStorageKey(user.id);
   const initialStored = readJson<{ classes: TeacherManagedClass[]; accountRequests: TeacherAccountRequest[] }>(storageKey, {
     classes: user.teacherProfile?.management?.classes || [],
@@ -119,7 +119,7 @@ export const TeacherDashboard: React.FC<{
   const [dashboard, setDashboard] = useState<TeacherDashboardData>(() =>
     buildLocalDashboard(user, initialStored.classes, initialStored.accountRequests)
   );
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [classFormNotice, setClassFormNotice] = useState('');
@@ -411,6 +411,8 @@ export const TeacherDashboard: React.FC<{
       users[targetAccount.studentId] = {
         ...localRegistered,
         studentProfile: {
+          grade: localRegistered.studentProfile?.grade ?? '',
+          major: localRegistered.studentProfile?.major ?? '',
           ...localRegistered.studentProfile,
           class: '',
         },

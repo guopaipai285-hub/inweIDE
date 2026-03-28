@@ -59,7 +59,7 @@ export default function QuickDesignPage() {
   } = useCourseDraft();
 
   React.useEffect(() => {
-    if (draft.courseType === 'pbl') navigate('/design', { replace: true });
+    if (draft.courseType === 'pbl') navigate('/design');
   }, [draft.courseType, navigate]);
 
   const courseType = draft.courseType as NonPblCourseType;

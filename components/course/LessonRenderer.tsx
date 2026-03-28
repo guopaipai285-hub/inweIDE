@@ -18,7 +18,7 @@ interface LessonRendererProps {
 
 export const LessonRenderer: React.FC<LessonRendererProps> = ({
   lesson,
-  weekNumber,
+  weekNumber: _weekNumber,
   lessonNumber,
   locked,
   completed,

@@ -366,7 +366,7 @@ export async function publishCourse(course: CourseConfig): Promise<PublishCourse
       ? {
           ...normalizedRemote,
           visibility: courseWithScope.visibility,
-          status: 'published',
+          status: 'published' as const,
           sourceTopicId: courseWithScope.sourceTopicId,
           sourceCourseType: courseWithScope.sourceCourseType,
           sourceViewPath: courseWithScope.sourceViewPath,
@@ -375,7 +375,7 @@ export async function publishCourse(course: CourseConfig): Promise<PublishCourse
       : {
           ...courseWithScope,
           id: serverCourseId,
-          status: 'published',
+          status: 'published' as const,
           visibility: normalizeCourseVisibility(courseWithScope.visibility),
         };
 
