@@ -1,6 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { IMAGES } from '../constants';
 import { ViewState } from '../types';
 import { Background3D } from '../components/Background3D';
 import { ParticleCursor } from '../components/ParticleCursor';

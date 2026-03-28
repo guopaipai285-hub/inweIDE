@@ -1,4 +1,4 @@
-import { Project, User } from './types';
+import { Project, User, UserRole } from './types';
 
 // 项目 ID 常量
 export const PROJECT_IDS = {
@@ -16,15 +16,25 @@ export const PROJECT_IDS = {
 export const DEFAULT_PROJECT_ID = PROJECT_IDS.HEXAPOD_ROBOT;
 
 export const CURRENT_USER: User = {
+  id: 'STU-0001',
   name: "Alex Smith",
   studentId: 'STU-0001',
   gender: '其他',
   age: 14,
   level: 5,
-  role: "初级 AI 架构师",
+  role: UserRole.STUDENT,
+  permissions: {
+    canCreateCourse: false,
+    canEditOwnCourse: false,
+    canViewPublicCourse: true,
+    canManageCategories: false,
+    canSubmitWork: true,
+  },
   avatar: "https://lh3.googleusercontent.com/aida-public/AB6AXuDO3ZarqdWLVQowpOzSaxe8p_K0heCMgAxFvHZ3a-m856UFGx5z9jOv5rlbAX9JT4k3m-JmEQBuMVrSCMSxEA8iz2y4GuCdn1AMNLkhfpWofqNhubN-jj7F6NlIVeoJ457VRpunB8ep1YfWnHnQ8HFLCU8VOxhTgzx_RAehQUYk1oKlEEVKsakc2Zjnq2ibiF41lzyT76YrVA9rrDB-xq8a2LnplYf_KdztXBZEmaLvFETRdzwt692yV-caIwwpIA1I_IDdDUQ5RXg",
   points: 850,
-  projectsCompleted: 12
+  projectsCompleted: 12,
+  createdAt: Date.now(),
+  updatedAt: Date.now(),
 };
 
 export const IMAGES = {

@@ -925,6 +925,7 @@ export const CURRICULUM_MODULES: Module[] = [
             id: 'l11-m2',
             title: '混元 3D：快速把想法变成模型',
             duration: '15min',
+            description: '使用混元 3D 或 TinkerCAD 对关键部件进行快速建模。',
             resources: [
               {
                 title: '混元 3D 建模（建筑改造案例）- B 站搜索',

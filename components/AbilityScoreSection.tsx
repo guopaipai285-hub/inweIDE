@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { calculateAbilityScore, fetchAbilityScore, fetchMyAbilityScores } from '../apiClient';
 import { AbilityScoreCard } from './AbilityScoreCard';
 import { StudentDashboardEvaluation } from '../types';

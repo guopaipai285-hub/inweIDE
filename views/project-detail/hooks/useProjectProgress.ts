@@ -72,7 +72,7 @@ export function useProjectProgress(
         if (data) {
           setProgressStore(prev => ({
             ...prev,
-            projects: { ...prev.projects, [projectId]: data as ProjectLearningProgress }
+            projects: { ...prev.projects, [projectId]: data as unknown as ProjectLearningProgress }
           }));
         }
         setSyncStatus('synced');
@@ -86,7 +86,7 @@ export function useProjectProgress(
     if (!projectData) return;
 
     const timer = setTimeout(() => {
-      saveProjectProgress(userId, projectId, projectData).catch(() => {
+      saveProjectProgress(userId, projectId, projectData as unknown as Record<string, unknown>).catch(() => {
         setSyncStatus('offline');
       });
     }, 2000);

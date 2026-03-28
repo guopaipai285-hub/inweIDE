@@ -24,7 +24,7 @@ export const CourseEditorView: React.FC<{
   courseId,
   mode = 'study',
   onBack,
-  userId,
+  userId: _userId,
   progressStore,
   setProgressStore,
   submissionsStore,

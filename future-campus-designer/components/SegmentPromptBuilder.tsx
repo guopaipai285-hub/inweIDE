@@ -73,22 +73,23 @@ export const SegmentPromptBuilder: React.FC<SegmentPromptBuilderProps> = ({ buil
     window.setTimeout(() => setCopied(false), 1200);
   };
 
-  const handleUploadResults: React.ChangeEventHandler<HTMLInputElement> = (event) => {
+  const handleUploadResults: React.ChangeEventHandler<HTMLInputElement> = async (event) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-        if (!dataUrl) return;
+    event.currentTarget.value = '';
+    const { compressImage } = await import('../../utils/imageCompression');
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      try {
+        const dataUrl = await compressImage(file);
         setResults((prev) => [
           ...prev,
           { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: file.name, dataUrl },
         ]);
-      };
-      reader.readAsDataURL(file);
-    });
-    event.currentTarget.value = '';
+      } catch {
+        console.error('图片压缩失败:', file.name);
+      }
+    }
   };
 
   const removeResult = (id: string) => {

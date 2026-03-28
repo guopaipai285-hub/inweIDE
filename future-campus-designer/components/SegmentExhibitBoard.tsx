@@ -68,16 +68,24 @@ export const SegmentExhibitBoard: React.FC<SegmentExhibitBoardProps> = ({ board 
     setValues((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleImageUpload = (slotId: string, file: File | null) => {
+  const handleImageUpload = async (slotId: string, file: File | null) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const base64 = typeof reader.result === 'string' ? reader.result : '';
-      if (!base64) return;
-      setImages((prev) => ({ ...prev, [slotId]: base64 }));
+    try {
+      const { compressImage } = await import('../../utils/imageCompression');
+      const compressed = await compressImage(file);
+      setImages((prev) => ({ ...prev, [slotId]: compressed }));
       setFileNames((prev) => ({ ...prev, [slotId]: file.name }));
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      // 压缩失败时回退到原始读取
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = typeof reader.result === 'string' ? reader.result : '';
+        if (!base64) return;
+        setImages((prev) => ({ ...prev, [slotId]: base64 }));
+        setFileNames((prev) => ({ ...prev, [slotId]: file.name }));
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const clearAll = () => {

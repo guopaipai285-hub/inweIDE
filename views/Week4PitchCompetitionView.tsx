@@ -84,26 +84,6 @@ const COMPETITIONS: {
   },
 ];
 
-const Chip: React.FC<{
-  children: React.ReactNode;
-  className?: string;
-  onClick?: React.MouseEventHandler<HTMLButtonElement>;
-}> = ({ children, className, onClick }) => {
-  const clickable = Boolean(onClick);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black transition-colors ${
-        clickable ? 'cursor-pointer hover:brightness-95 active:brightness-90' : 'cursor-default'
-      } ${className ?? ''}`}
-    >
-      {children}
-      {clickable && <span className="material-symbols-outlined text-[14px]">open_in_new</span>}
-    </button>
-  );
-};
-
 const LessonHeader: React.FC<{
   label: string;
   title: string;

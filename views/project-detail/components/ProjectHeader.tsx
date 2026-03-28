@@ -11,7 +11,7 @@ interface ProjectHeaderProps {
 export const ProjectHeader = React.memo<ProjectHeaderProps>(({
   project,
   onBack,
-  syncStatus
+  syncStatus: _syncStatus
 }) => {
   return (
     <div className="bg-white border-b border-slate-200 px-6 py-4">

@@ -37,8 +37,8 @@ import tenTonCover from '../十吨级.png';
 import hexapodCaseImage from '../六足机器人案例.png';
 import week2OutlineImage from '../2W.png';
 import week3OutlineImage from '../3W.png';
-import servoSpec1 from '../35kg舵机参数1.jpg';
-import servoSpec2 from '../35kg舵机参数2.jpg';
+import _servoSpec1 from '../35kg舵机参数1.jpg';
+import _servoSpec2 from '../35kg舵机参数2.jpg';
 import moodFormImg from '../6-1.jpg';
 import moodDetailsGif from '../6-2.gif';
 import moodExtra3 from '../6-3.webp';
@@ -918,7 +918,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const syncReadyRef = useRef(false);
   const lastProgressSyncHashRef = useRef('');
   const lastSubmissionsSyncHashRef = useRef('');
-  const [projectSyncStatus, setProjectSyncStatus] = useState<SyncStatus>('idle');
+  const [, setProjectSyncStatus] = useState<SyncStatus>('idle');
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1031,7 +1031,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
             ...prev,
             projects: {
               ...prev.projects,
-              [project.id]: remoteProgress as LearningProgressStore['projects'][string],
+              [project.id]: remoteProgress as unknown as LearningProgressStore['projects'][string],
             },
           }));
         }
@@ -1278,7 +1278,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
     totalLessons: lessonsPerWeek(week),
   }));
 
-  const LockedLessonCard: React.FC<{ week: WeekNumber; lesson: LessonNumber }> = ({ week, lesson }) => (
+  const LockedLessonCard: React.FC<{ week: WeekNumber; lesson: LessonNumber }> = ({ week: _week, lesson }) => (
     <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm">
       <div className="flex items-start gap-3">
         <div className="size-12 rounded-2xl bg-slate-100 flex items-center justify-center">

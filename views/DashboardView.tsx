@@ -162,12 +162,6 @@ export const DashboardView: React.FC<{
   };
   const roleLabel = ROLE_LABELS[user.role] ?? '用户';
 
-  const getLessonCompletedCount = (projectId: string) => {
-    const p = progressStore.projects[projectId];
-    if (!p?.weeks) return 0;
-    return (['1', '2', '3', '4'] as const).reduce((sum, w) => sum + (p.weeks[w]?.lessonsCompleted?.length ?? 0), 0);
-  };
-
   const computeIdePercent = (t?: IDEProjectTelemetry) => {
     if (!t) return 0;
     const base = stageIndex[t.currentStage] * 25;
@@ -686,7 +680,7 @@ export const DashboardView: React.FC<{
                             <span className="block text-lg font-bold text-primary">{user.points}</span>
                             <span className="text-[10px] text-text-sub font-bold uppercase tracking-wider">积分</span>
                         </div>
-                        {user.role === UserRole.TEACHER && (
+                        {(user.role as UserRole) === UserRole.TEACHER && (
                           <>
                             <div className="w-px h-full bg-slate-100"></div>
                             <div>
@@ -695,7 +689,7 @@ export const DashboardView: React.FC<{
                             </div>
                           </>
                         )}
-                        {user.role === UserRole.STUDENT && (
+                        {(user.role as UserRole) === UserRole.STUDENT && (
                           <>
                             <div className="w-px h-full bg-slate-100"></div>
                             <div>

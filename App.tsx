@@ -195,7 +195,7 @@ const App: React.FC = () => {
               ...prev,
               projects: {
                 ...prev.projects,
-                [projectId]: remoteProgress as LearningProgressStore['projects'][string],
+                [projectId]: remoteProgress as unknown as LearningProgressStore['projects'][string],
               },
             }));
           }
@@ -257,10 +257,11 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    if (!('studentId' in user) || !('gender' in user) || !('age' in user)) {
+    const userRecord = user as unknown as Record<string, unknown>;
+    if (!('studentId' in userRecord) || !('gender' in userRecord) || !('age' in userRecord)) {
       const migrated: User = {
-        ...user,
-        studentId: (user as Partial<User>).studentId ?? user.id,
+        ...(user as User),
+        studentId: (user as Partial<User>).studentId ?? (user as User).id,
         gender: (user as Partial<User>).gender ?? '其他',
         age: (user as Partial<User>).age ?? 13,
       };

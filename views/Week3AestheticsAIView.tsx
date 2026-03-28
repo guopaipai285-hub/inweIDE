@@ -7,8 +7,6 @@ import { SaveableTextArea } from '../components/SaveableTextArea';
 import { LessonCompleteButton, LessonFrame } from '../components/LessonUI';
 import { useLocalStorageState } from '../storage';
 
-type ExternalLink = { title: string; url: string; note?: string };
-
 type StandardRef = {
   id: string;
   title: string;
@@ -39,19 +37,6 @@ const STANDARDS: Record<string, StandardRef> = {
     course: '艺术',
   },
 };
-
-const CN_LINKS: ExternalLink[] = [
-  {
-    title: 'B站：赛博朋克风格 机器人设计（搜索）',
-    url: 'https://search.bilibili.com/all?keyword=%E8%B5%9B%E5%8D%9A%E6%9C%BA%E5%99%A8%E4%BA%BA%20%E8%AE%BE%E8%AE%A1%20%E6%A6%82%E5%BF%B5',
-    note: '课堂投屏建议挑“结构/功能讲解”类，而不是纯炫酷剪辑。',
-  },
-  {
-    title: 'B站：工业设计 情绪板 / Mood Board（搜索）',
-    url: 'https://search.bilibili.com/all?keyword=%E6%83%85%E7%BB%AA%E6%9D%BF%20mood%20board%20%E5%B7%A5%E4%B8%9A%E8%AE%BE%E8%AE%A1',
-    note: '用于理解“把感觉变成可视化素材”的方法。',
-  },
-];
 
 const Chip: React.FC<{
   children: React.ReactNode;

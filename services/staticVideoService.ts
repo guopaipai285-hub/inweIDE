@@ -1,5 +1,5 @@
 // 静态视频服务 - 不需要 API
-export const generateVideo = async (prompt: string): Promise<string> => {
+export const generateVideo = async (_prompt: string): Promise<string> => {
   // 模拟加载延迟
   await new Promise(resolve => setTimeout(resolve, 2000));
 

@@ -489,7 +489,7 @@ const isPromptBuilderComplete = (
   draft?: PromptBuilderDraft,
 ) => config.categories.every((category) => Boolean(draft?.selections?.[category.id])) && Boolean(draft?.note?.trim());
 
-const buildCanvasIdea = (segmentTitle: string, draft?: CanvasDraft, seed = 0) => {
+const buildCanvasIdea = (_segmentTitle: string, draft?: CanvasDraft, seed = 0) => {
   const note = draft?.note.trim() ?? '';
   const strokeCount = draft?.strokes.reduce((total, stroke) => total + stroke.length, 0) ?? 0;
   const match = CANVAS_IDEA_LIBRARY.find((item) => item.match.test(note));
@@ -895,7 +895,7 @@ const toAiEnhancement = (payload: AiCourseSynthesisPayload | null): {
 export default function PreviewPage({
   displayMode = 'author',
   user,
-  progressStore,
+  progressStore: _progressStore,
   setProgressStore,
   submissionsStore,
   setSubmissionsStore,
@@ -1196,7 +1196,7 @@ export default function PreviewPage({
       ]);
 
       if (!cancelled && remoteProgressResult.status === 'fulfilled' && setProgressStore) {
-        const remoteProgress = remoteProgressResult.value as LearningProgressStore['projects'][string];
+        const remoteProgress = remoteProgressResult.value as unknown as LearningProgressStore['projects'][string];
         if (Object.keys(remoteProgress?.weeks ?? {}).length > 0) {
           setProgressStore((prev) => ({
             ...prev,
@@ -1566,7 +1566,7 @@ export default function PreviewPage({
         ...prev,
         projects: {
           ...prev.projects,
-          [publishedCourseConfig.id]: nextProject,
+          [publishedCourseConfig.id]: nextProject as unknown as LearningProgressStore['projects'][string],
         },
       };
     });
@@ -1821,8 +1821,8 @@ export default function PreviewPage({
           projectId: publishedCourseId,
           userName: currentUser?.name || draft.integration.userName || existingCourse?.authorName || '未命名教师',
         },
-      },
-      template,
+      } as Parameters<typeof convertDraftToCourseConfig>[0],
+      template as unknown as Parameters<typeof convertDraftToCourseConfig>[1],
       currentUser?.id || currentUser?.studentId || existingCourse?.authorId || 'anonymous-user',
     );
 

@@ -1,14 +1,13 @@
 // 数据迁移工具：从 localStorage 迁移到后端数据库
 
-import { User } from './types';
+import { User } from '../types';
 import {
   registerUser,
   loginUser,
   saveProjectProgress,
   saveProjectSubmissions,
   saveIdeProgress,
-  enrollCourse,
-} from './apiClient';
+} from '../apiClient';
 
 export interface MigrationResult {
   success: boolean;

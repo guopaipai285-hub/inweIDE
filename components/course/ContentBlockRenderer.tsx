@@ -17,7 +17,7 @@ export const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
       return <p className={block.className}>{block.content}</p>;
 
     case 'heading': {
-      const HeadingTag = `h${block.level}` as keyof JSX.IntrinsicElements;
+      const HeadingTag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
       return (
         <div className="flex items-center justify-between">
           <HeadingTag className="font-bold text-gray-800 flex items-center gap-2">

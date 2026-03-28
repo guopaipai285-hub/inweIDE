@@ -52,7 +52,7 @@ export const CourseCreatorView: React.FC<{
   setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
   launchState?: CourseCreatorLaunchState | null;
   onLaunchHandled?: () => void;
-}> = ({ onBack, userId, userName, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
+}> = ({ onBack, userId: _userId, userName, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
   const [currentPath, setCurrentPath] = useState<string>('/course-dev');
   const [previewMode, setPreviewMode] = useState<'author' | 'published'>('author');
 
@@ -124,7 +124,7 @@ const CourseCreatorContent: React.FC<{
   setSubmissionsStore: React.Dispatch<React.SetStateAction<SubmissionsStore>>;
   launchState?: CourseCreatorLaunchState | null;
   onLaunchHandled?: () => void;
-}> = ({ currentPath, navigate, onBack, previewMode, setPreviewMode, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
+}> = ({ currentPath, navigate, onBack: _onBack, previewMode, setPreviewMode, user, progressStore, setProgressStore, submissionsStore, setSubmissionsStore, launchState, onLaunchHandled }) => {
   const { openTopic, restorePublishedCourse, saveDraft, hasUnsavedChanges } = useCourseDraft();
   // 动态导入页面组件
   const [TypeSelectorPage, setTypeSelectorPage] = useState<any>(null);
