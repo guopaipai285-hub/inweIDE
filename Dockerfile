@@ -28,4 +28,4 @@ EXPOSE 3000
 ENV NODE_ENV=production
 
 # 使用 serve 提供静态文件服务
-CMD ["serve", "dist", "-l", "3000"]
+CMD ["serve", "-s", "dist", "-l", "3000"]

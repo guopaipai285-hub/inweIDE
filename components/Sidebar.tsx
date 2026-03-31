@@ -22,7 +22,7 @@ const TOOLTIP_OFFSET = 92; // COLLAPSED + 12px gap
 
 // 菜单项配置（移到组件外部避免重复创建）
 const MENU_ITEMS: { id: ViewState; icon: string; label: string; requiresPermission?: (user: User) => boolean }[] = [
-  { id: 'landing', icon: 'home', label: '首页' },
+  { id: 'landing', icon: 'home', label: 'Aike首页' },
   { id: 'library', icon: 'school', label: '课程' },
   { id: 'dashboard', icon: 'person', label: '仪表盘' },
   { id: 'ide', icon: 'terminal', label: 'IDE' },

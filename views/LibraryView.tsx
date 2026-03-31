@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { PROJECTS } from '../constants';
+import { PROJECTS, isProjectContentEnabled } from '../constants';
 import { LearningProgressStore, User } from '../types';
 import { Category } from '../types/category';
 import { getAllCategories } from '../api/categories';
@@ -239,14 +239,22 @@ export const LibraryView: React.FC<{
 
                 {filteredProjects.map((project, i) => {
                     const dynamicProgress = getDynamicProgress(project.id, project.progress);
+                    const isContentEnabled = isProjectContentEnabled(project.id);
                     return (
                     <motion.div
                         key={project.id}
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.1 }}
-                        onClick={() => onSelectProject && onSelectProject(project.id)}
-                        className="group flex flex-col bg-white rounded-2xl overflow-hidden shadow-soft hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border border-slate-100 h-full cursor-pointer"
+                        onClick={() => {
+                          if (!isContentEnabled) return;
+                          onSelectProject?.(project.id);
+                        }}
+                        className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-soft transition-all duration-300 ${
+                          isContentEnabled
+                            ? 'cursor-pointer hover:-translate-y-1 hover:shadow-xl'
+                            : 'cursor-not-allowed opacity-95'
+                        }`}
                     >
                         <div className="h-48 bg-cover bg-center relative" style={{ backgroundImage: `url('${project.image}')` }}>
                             <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-lg px-2.5 py-1 text-xs font-bold text-text-main flex items-center gap-1">
@@ -285,7 +293,7 @@ export const LibraryView: React.FC<{
                             </div>
                             <h4 className="text-lg font-bold text-text-main leading-tight mb-2 group-hover:text-primary transition-colors">{project.title}</h4>
 
-                            {dynamicProgress > 0 && (
+                            {isContentEnabled && dynamicProgress > 0 && (
                                 <div className="mt-auto pt-4 border-t border-slate-100 w-full">
                                     {project.totalStages ? (
                                         // Multi-stage progress bar
@@ -327,7 +335,14 @@ export const LibraryView: React.FC<{
                                 </div>
                             )}
 
-                            {dynamicProgress === 0 && (
+                            {!isContentEnabled && (
+                                <div className="mt-auto flex items-center justify-between pt-4 border-t border-slate-100">
+                                    <span className="text-xs font-bold text-amber-600">内容筹备中</span>
+                                    <span className="material-symbols-outlined text-slate-300">lock</span>
+                                </div>
+                            )}
+
+                            {isContentEnabled && dynamicProgress === 0 && (
                                 <div className="mt-auto flex items-center justify-between pt-4 border-t border-slate-100">
                                     <span className="text-xs font-bold text-text-sub">开始任务</span>
                                     <span className="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>

@@ -3,7 +3,7 @@ import React from 'react';
 type SidebarView = 'landing' | 'library' | 'dashboard' | 'ide';
 
 const MENU_ITEMS: { id: SidebarView; icon: string; label: string }[] = [
-  { id: 'landing', icon: 'home', label: '首页' },
+  { id: 'landing', icon: 'home', label: 'Aike首页' },
   { id: 'library', icon: 'school', label: '课程' },
   { id: 'dashboard', icon: 'person', label: '仪表盘' },
   { id: 'ide', icon: 'terminal', label: 'IDE' },
