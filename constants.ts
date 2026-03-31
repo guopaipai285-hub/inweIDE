@@ -15,6 +15,14 @@ export const PROJECT_IDS = {
 // 默认项目 ID（六足机器人）
 export const DEFAULT_PROJECT_ID = PROJECT_IDS.HEXAPOD_ROBOT;
 
+export const ENABLED_PROJECT_CONTENT_IDS = [
+  PROJECT_IDS.HEXAPOD_ROBOT,
+  PROJECT_IDS.CAMPUS_DESIGNER,
+] as const;
+
+export const isProjectContentEnabled = (projectId: string) =>
+  ENABLED_PROJECT_CONTENT_IDS.includes(projectId as typeof ENABLED_PROJECT_CONTENT_IDS[number]);
+
 export const CURRENT_USER: User = {
   id: 'STU-0001',
   name: "Alex Smith",
