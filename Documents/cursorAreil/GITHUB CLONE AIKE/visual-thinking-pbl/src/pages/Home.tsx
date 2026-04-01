@@ -142,12 +142,20 @@ export default function Dashboard() {
           <div className="relative pl-12 space-y-16">
             <div className="absolute left-[23px] top-4 bottom-4 w-3 bg-on-surface-variant/10 rounded-full" style={{ backgroundImage: 'repeating-linear-gradient(to bottom, #FF6B6B, #FF6B6B 10px, transparent 10px, transparent 30px)' }}></div>
             
-            <Milestone id="1" title="01. 他是怎么活的？" desc="探索混乱线条如何变身火柴人，掌握点线面基本功。" status="completed" icon={<Brush className="w-10 h-10" />} />
+            <Milestone id="1" title="01. 它？是怎么活的？" desc="探索混乱线条如何变身火柴人，掌握点线面基本功。" status="completed" icon={<Brush className="w-10 h-10" />} />
             <Milestone id="2" title="02. 人物设定" desc="重新观察自己，建立自我品牌，理解“人物设定”。" status="completed" icon={<UserCircle className="w-10 h-10" />} />
             <Milestone id="3" title="03. 你的名字" desc="利用网格本画出各种形状，为他人画像并建立连接。" status="completed" icon={<Edit className="w-10 h-10" />} />
             <Milestone id="4" title="04. 火柴人解析" desc="分解画法，观察奥运图标，动手摆放木头人。" status="completed" icon={<Dumbbell className="w-10 h-10" />} />
             <Milestone id="5" title="05. 视觉笔记" desc="看-观察-想象-展示，记录自己的一天。" status="active" icon={<BookOpen className="w-10 h-10" />} />
-            <Milestone id="6" title="06-12. 进阶与创作" desc="从折页书到三维空间，最终完成完整的故事版创作。" status="locked" icon={<Lock className="w-10 h-10" />} />
+            
+            {/* 06 to 12 Individual Milestones */}
+            <Milestone id="6" title="06. 制作迷你折页书" desc="用视觉笔记将思维可视化" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="7" title="07. 从二维到三维（上）" desc="潜长透视学用平面绘画来表现空间人物游戏场景。" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="8" title="08. 从二维到三维（中）" desc="设计自己的理想房间，良好的照明、舒适的学习空间和休息区。" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="9" title="09. 从二维到三维（下）" desc="为空间注入灵魂，将人物设定的角色置入到你的空间中" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="10" title="10. 故事版基础" desc="如何讲好一个故事，创作分镜头。" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="11" title="11. 英雄之旅故事版" desc="莎士比亚三幕式，曲折的故事更动人。" status="locked" icon={<Lock className="w-10 h-10" />} />
+            <Milestone id="12" title="12. 作品集制作" desc="制作一本精美的画册，展示你的成长经历。" status="locked" icon={<Lock className="w-10 h-10" />} />
           </div>
         </section>
 
@@ -242,8 +250,6 @@ function Milestone({ id, title, desc, status, icon }: { id: string, title: strin
       </Card>
     </div>
   );
-
-  if (status === 'locked') return Content;
 
   return (
     <Link to={`/lesson/${id}`}>
