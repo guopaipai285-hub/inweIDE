@@ -1,0 +1,137 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Gochi+Hand&family=Patrick+Hand&family=Zhi+Mang+Xing&display=swap');
+@import "tailwindcss";
+
+@font-face {
+  font-family: "LessonHannotate";
+  src:
+    local("Hannotate SC Regular"),
+    local("Hannotate SC"),
+    local("手札体-简 常规体"),
+    local("手札体-简"),
+    local("HannotateSC-W5");
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-body: "Be Vietnam Pro", sans-serif;
+  --font-handwritten: "Gochi Hand", cursive;
+  --font-sketchy: "Patrick Hand", cursive;
+  --font-chinese-hand: "Zhi Mang Xing", cursive;
+
+  --color-primary: #FF6B6B; /* Playful Coral Red */
+  --color-primary-container: #FFD93D; /* Sunny Yellow */
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #4D96FF; /* Sky Blue */
+  --color-secondary-container: #6BCB77; /* Fresh Green */
+  --color-tertiary: #9254DE; /* Creative Purple */
+  --color-tertiary-container: #F06292; /* Sweet Pink */
+  --color-background: #FFFBEB; /* Warm Cream */
+  --color-surface: #FFFBEB;
+  --color-surface-container: #FEF3C7;
+  --color-surface-container-low: #FFF7ED;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-on-surface: #1F2937;
+  --color-on-surface-variant: #4B5563;
+  --color-outline: #9CA3AF;
+  --color-outline-variant: #E5E7EB;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-on-surface font-body;
+    background-image: 
+      url("https://www.transparenttextures.com/patterns/paper-fibers.png"),
+      url("https://www.transparenttextures.com/patterns/pencil-typographic.png");
+    background-blend-mode: multiply;
+  }
+}
+
+@layer components {
+  .sketch-card {
+    @apply bg-surface-container-lowest rounded-[2rem] p-6 shadow-lg transition-all hover:shadow-xl hover:-translate-y-1;
+    border: 3px solid #1F2937;
+    border-radius: 25px 35px 20px 30px / 30px 20px 35px 25px;
+  }
+
+  .wobbly-border {
+    border: 3px solid currentColor;
+    border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+  }
+
+  .marker-highlight-yellow {
+    background: linear-gradient(100deg, rgba(255, 217, 61, 0.4) 0%, rgba(255, 217, 61, 0.7) 100%);
+    border-radius: 2px 4px 5px 3px / 4px 3px 6px 2px;
+    padding: 0 8px;
+  }
+
+  .marker-highlight-blue {
+    background: linear-gradient(100deg, rgba(77, 150, 255, 0.2) 0%, rgba(77, 150, 255, 0.4) 100%);
+    border-radius: 2px 4px 5px 3px / 4px 3px 6px 2px;
+    padding: 0 8px;
+  }
+
+  .marker-highlight-green {
+    background: linear-gradient(100deg, rgba(107, 203, 119, 0.2) 0%, rgba(107, 203, 119, 0.4) 100%);
+    border-radius: 2px 4px 5px 3px / 4px 3px 6px 2px;
+    padding: 0 8px;
+  }
+
+  .canvas-grid {
+    background-size: 40px 40px;
+    background-image: radial-gradient(circle, #D1D5DB 1.5px, transparent 1.5px);
+  }
+
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-1deg); }
+    50% { transform: rotate(1deg); }
+  }
+
+  .animate-wiggle {
+    animation: wiggle 2s ease-in-out infinite;
+  }
+
+  .pop-on-hover:hover {
+    transform: scale(1.05) rotate(1deg);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .sketch-grid {
+    background-size: 40px 40px;
+    background-image: linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px),
+                      linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.1);
+    border-radius: 10px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(0,0,0,0.2);
+  }
+
+  .lesson-note-text {
+    font-family: "LessonHannotate", "Hannotate SC", "手札体-简", "Zhi Mang Xing", cursive;
+    font-size: clamp(1.75rem, 2.8vw, 2.4rem);
+    line-height: 1.35;
+    letter-spacing: 0.03em;
+  }
+
+  .lesson-hannotate-text {
+    font-family: "LessonHannotate", "Hannotate SC", "手札体-简", "Zhi Mang Xing", cursive;
+    line-height: 1.18;
+    letter-spacing: 0.02em;
+  }
+
+  .wawa-text {
+    font-family: "WawaSC", "娃娃体-简", cursive;
+    letter-spacing: 0.04em;
+  }
+}

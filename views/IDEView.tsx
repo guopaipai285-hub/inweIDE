@@ -27,6 +27,51 @@ type BoardCardPosition = {
 
 type BoardLayoutState = Record<BoardCardId, BoardCardPosition>;
 
+type WorkspaceViewState = {
+  x: number;
+  y: number;
+  scale: number;
+};
+
+type WorkspaceNote = {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+};
+
+type WorkspaceDrawing = {
+  id: string;
+  path: string;
+  color: string;
+  width: number;
+};
+
+type WorkspaceTool = 'pan' | 'draw';
+
+type WorkspaceState = {
+  view: WorkspaceViewState;
+  notes: WorkspaceNote[];
+  drawings: WorkspaceDrawing[];
+  tool: WorkspaceTool;
+  strokeColor: string;
+  strokeWidth: number;
+};
+
+type WorkspaceStore = Record<ProjectStage, WorkspaceState>;
+
+type InfiniteWorkspaceProps = {
+  stage: ProjectStage;
+  workspace: WorkspaceState;
+  setWorkspace: React.Dispatch<React.SetStateAction<WorkspaceState>>;
+  accentClassName: string;
+  accentBorderClassName: string;
+  accentSoftClassName: string;
+  gridClassName?: string;
+  children: React.ReactNode;
+};
+
 type CustomProjectRegistryItem = {
   id: string;
   name: string;
@@ -575,6 +620,405 @@ const DEFAULT_BOARD_LAYOUT: BoardLayoutState = {
   evidence: { x: 0, y: 0 },
 };
 
+const WORKSPACE_CANVAS_WIDTH = 2200;
+const WORKSPACE_CANVAS_HEIGHT = 1480;
+const DEFAULT_WORKSPACE_VIEW: WorkspaceViewState = { x: 40, y: 24, scale: 1 };
+
+const getWorkspaceDefaultText = (stage: ProjectStage) => {
+  if (stage === 'brainstorm') return '写下新的问题、灵感、限制条件，拖到合适位置继续整理。';
+  if (stage === 'modeling') return '记录造型修改点、材质想法，或者圈出还要继续调整的结构。';
+  if (stage === 'engineering') return '把调试步骤、变量假设、硬件风险记在这里，方便边看边改。';
+  return '把模拟结论、异常现象和下一轮验证计划记下来。';
+};
+
+const getWorkspaceAccentColor = (stage: ProjectStage) => {
+  if (stage === 'brainstorm') return '#f59e0b';
+  if (stage === 'modeling') return '#d946ef';
+  if (stage === 'engineering') return '#06b6d4';
+  return '#0ea5e9';
+};
+
+const createWorkspaceNote = (stage: ProjectStage, index = 0): WorkspaceNote => ({
+  id: `note-${stage}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  x: 180 + index * 36,
+  y: 160 + index * 36,
+  text: getWorkspaceDefaultText(stage),
+  color: getWorkspaceAccentColor(stage),
+});
+
+const createDefaultWorkspaceState = (stage: ProjectStage): WorkspaceState => ({
+  view: DEFAULT_WORKSPACE_VIEW,
+  notes: [],
+  drawings: [],
+  tool: 'pan',
+  strokeColor: getWorkspaceAccentColor(stage),
+  strokeWidth: 4,
+});
+
+const ensureWorkspaceState = (stage: ProjectStage, value: unknown): WorkspaceState => {
+  const fallback = createDefaultWorkspaceState(stage);
+  if (!value || typeof value !== 'object') return fallback;
+  const candidate = value as Partial<WorkspaceState>;
+  return {
+    view: {
+      x: typeof candidate.view?.x === 'number' ? candidate.view.x : fallback.view.x,
+      y: typeof candidate.view?.y === 'number' ? candidate.view.y : fallback.view.y,
+      scale: typeof candidate.view?.scale === 'number' ? clamp(candidate.view.scale, 0.45, 2) : fallback.view.scale,
+    },
+    notes: Array.isArray(candidate.notes)
+      ? candidate.notes
+          .filter((note): note is WorkspaceNote => Boolean(note) && typeof note === 'object')
+          .map((note, index) => ({
+            id: typeof note.id === 'string' ? note.id : `note-${stage}-${index}`,
+            x: typeof note.x === 'number' ? note.x : 160,
+            y: typeof note.y === 'number' ? note.y : 120,
+            text: typeof note.text === 'string' ? note.text : getWorkspaceDefaultText(stage),
+            color: typeof note.color === 'string' ? note.color : getWorkspaceAccentColor(stage),
+          }))
+      : fallback.notes,
+    drawings: Array.isArray(candidate.drawings)
+      ? candidate.drawings
+          .filter((drawing): drawing is WorkspaceDrawing => Boolean(drawing) && typeof drawing === 'object')
+          .map((drawing, index) => ({
+            id: typeof drawing.id === 'string' ? drawing.id : `drawing-${stage}-${index}`,
+            path: typeof drawing.path === 'string' ? drawing.path : '',
+            color: typeof drawing.color === 'string' ? drawing.color : fallback.strokeColor,
+            width: typeof drawing.width === 'number' ? drawing.width : fallback.strokeWidth,
+          }))
+          .filter((drawing) => drawing.path.trim().length > 0)
+      : fallback.drawings,
+    tool: candidate.tool === 'draw' ? 'draw' : 'pan',
+    strokeColor: typeof candidate.strokeColor === 'string' ? candidate.strokeColor : fallback.strokeColor,
+    strokeWidth: typeof candidate.strokeWidth === 'number' ? candidate.strokeWidth : fallback.strokeWidth,
+  };
+};
+
+const ensureWorkspaceStore = (value: unknown): WorkspaceStore => ({
+  brainstorm: ensureWorkspaceState('brainstorm', (value as Partial<WorkspaceStore>)?.brainstorm),
+  modeling: ensureWorkspaceState('modeling', (value as Partial<WorkspaceStore>)?.modeling),
+  engineering: ensureWorkspaceState('engineering', (value as Partial<WorkspaceStore>)?.engineering),
+  simulation: ensureWorkspaceState('simulation', (value as Partial<WorkspaceStore>)?.simulation),
+});
+
+const InfiniteWorkspace: React.FC<InfiniteWorkspaceProps> = ({
+  stage,
+  workspace,
+  setWorkspace,
+  accentClassName,
+  accentBorderClassName,
+  accentSoftClassName,
+  gridClassName,
+  children,
+}) => {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const gestureRef = useRef<
+    | { mode: 'pan'; pointerId: number; startX: number; startY: number; originX: number; originY: number }
+    | { mode: 'draw'; pointerId: number; drawingId: string }
+    | null
+  >(null);
+
+  const updateView = (nextView: WorkspaceViewState | ((prev: WorkspaceViewState) => WorkspaceViewState)) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      view: typeof nextView === 'function' ? nextView(prev.view) : nextView,
+    }));
+  };
+
+  const getCanvasPoint = (clientX: number, clientY: number, view = workspace.view) => {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return {
+      x: (clientX - rect.left - view.x) / view.scale,
+      y: (clientY - rect.top - view.y) / view.scale,
+    };
+  };
+
+  const addNote = (point?: { x: number; y: number }) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      notes: [
+        ...prev.notes,
+        {
+          ...createWorkspaceNote(stage),
+          x: point ? point.x : 180 + prev.notes.length * 28,
+          y: point ? point.y : 160 + prev.notes.length * 28,
+          color: prev.strokeColor,
+        },
+      ],
+    }));
+  };
+
+  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-workspace-ui="true"]') || target.closest('textarea, input, select')) return;
+    event.preventDefault();
+
+    const nextScale = clamp(workspace.view.scale * (event.deltaY < 0 ? 1.08 : 0.92), 0.45, 2);
+    if (nextScale === workspace.view.scale) return;
+
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const pointerX = event.clientX - rect.left;
+    const pointerY = event.clientY - rect.top;
+    const canvasX = (pointerX - workspace.view.x) / workspace.view.scale;
+    const canvasY = (pointerY - workspace.view.y) / workspace.view.scale;
+
+    updateView({
+      scale: nextScale,
+      x: pointerX - canvasX * nextScale,
+      y: pointerY - canvasY * nextScale,
+    });
+  };
+
+  const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-workspace-ui="true"]') || target.closest('[data-workspace-interactive="true"]')) return;
+
+    if (workspace.tool === 'draw') {
+      const point = getCanvasPoint(event.clientX, event.clientY);
+      const drawingId = `drawing-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setWorkspace((prev) => ({
+        ...prev,
+        drawings: [
+          ...prev.drawings,
+          {
+            id: drawingId,
+            path: `M ${point.x.toFixed(1)} ${point.y.toFixed(1)}`,
+            color: prev.strokeColor,
+            width: prev.strokeWidth,
+          },
+        ],
+      }));
+      gestureRef.current = { mode: 'draw', pointerId: event.pointerId, drawingId };
+    } else {
+      gestureRef.current = {
+        mode: 'pan',
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: workspace.view.x,
+        originY: workspace.view.y,
+      };
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    const gesture = gestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+    if (gesture.mode === 'pan') {
+      updateView((prev) => ({
+        ...prev,
+        x: gesture.originX + (event.clientX - gesture.startX),
+        y: gesture.originY + (event.clientY - gesture.startY),
+      }));
+      return;
+    }
+
+    const point = getCanvasPoint(event.clientX, event.clientY);
+    setWorkspace((prev) => ({
+      ...prev,
+      drawings: prev.drawings.map((drawing) =>
+        drawing.id === gesture.drawingId
+          ? { ...drawing, path: `${drawing.path} L ${point.x.toFixed(1)} ${point.y.toFixed(1)}` }
+          : drawing,
+      ),
+    }));
+  };
+
+  const finishGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (gestureRef.current?.pointerId === event.pointerId) {
+      gestureRef.current = null;
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  return (
+    <div className="relative h-full overflow-hidden" onWheel={handleWheel}>
+      <div
+        data-workspace-ui="true"
+        className="absolute right-4 top-4 z-40 flex flex-wrap items-center gap-1.5 rounded-[22px] border border-white/70 bg-white/92 px-2.5 py-2 shadow-lg backdrop-blur-md"
+      >
+        <button
+          type="button"
+          onClick={() => setWorkspace((prev) => ({ ...prev, tool: 'pan' }))}
+          className={`rounded-full border px-3 py-1.5 text-[11px] font-black transition-colors ${
+            workspace.tool === 'pan'
+              ? `${accentBorderClassName} ${accentSoftClassName} ${accentClassName}`
+              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+          }`}
+        >
+          拖动画板
+        </button>
+        <button
+          type="button"
+          onClick={() => setWorkspace((prev) => ({ ...prev, tool: 'draw' }))}
+          className={`rounded-full border px-3 py-1.5 text-[11px] font-black transition-colors ${
+            workspace.tool === 'draw'
+              ? `${accentBorderClassName} ${accentSoftClassName} ${accentClassName}`
+              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+          }`}
+        >
+          圈画标注
+        </button>
+        <button
+          type="button"
+          onClick={() => addNote()}
+          className={`rounded-full border px-3 py-1.5 text-[11px] font-black transition-colors ${accentBorderClassName} bg-white ${accentClassName} hover:bg-slate-50`}
+        >
+          添加便签
+        </button>
+        <button
+          type="button"
+          onClick={() => updateView((prev) => ({ ...prev, scale: clamp(prev.scale - 0.12, 0.45, 2) }))}
+          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 transition-colors hover:bg-slate-50"
+        >
+          缩小
+        </button>
+        <button
+          type="button"
+          onClick={() => updateView((prev) => ({ ...prev, scale: clamp(prev.scale + 0.12, 0.45, 2) }))}
+          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 transition-colors hover:bg-slate-50"
+        >
+          放大
+        </button>
+        <button
+          type="button"
+          onClick={() => updateView(DEFAULT_WORKSPACE_VIEW)}
+          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 transition-colors hover:bg-slate-50"
+        >
+          还原视图
+        </button>
+        <button
+          type="button"
+          onClick={() => setWorkspace((prev) => ({ ...prev, drawings: [] }))}
+          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 transition-colors hover:bg-slate-50"
+        >
+          清空笔迹
+        </button>
+        <div className={`rounded-xl border ${accentBorderClassName} ${accentSoftClassName} px-3 py-2 text-xs font-black ${accentClassName}`}>
+          {Math.round(workspace.view.scale * 100)}%
+        </div>
+      </div>
+
+      <div
+        ref={viewportRef}
+        className={`absolute inset-0 ${workspace.tool === 'draw' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishGesture}
+        onPointerCancel={finishGesture}
+        onDoubleClick={(event) => {
+          const target = event.target as HTMLElement;
+          if (target.closest('[data-workspace-ui="true"]') || target.closest('[data-workspace-interactive="true"]')) return;
+          addNote(getCanvasPoint(event.clientX, event.clientY));
+        }}
+      >
+        <div
+          className="absolute left-0 top-0"
+          style={{
+            width: WORKSPACE_CANVAS_WIDTH,
+            height: WORKSPACE_CANVAS_HEIGHT,
+            transform: `translate(${workspace.view.x}px, ${workspace.view.y}px) scale(${workspace.view.scale})`,
+            transformOrigin: '0 0',
+          }}
+        >
+          <div
+            className={`absolute inset-0 rounded-[32px] ${
+              gridClassName ??
+              'bg-[linear-gradient(rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.07)_1px,transparent_1px)] [background-size:32px_32px]'
+            }`}
+          />
+          {children}
+
+          <svg
+            className="absolute inset-0 z-20 h-full w-full pointer-events-none"
+            viewBox={`0 0 ${WORKSPACE_CANVAS_WIDTH} ${WORKSPACE_CANVAS_HEIGHT}`}
+            fill="none"
+          >
+            {workspace.drawings.map((drawing) => (
+              <path
+                key={drawing.id}
+                d={drawing.path}
+                stroke={drawing.color}
+                strokeWidth={drawing.width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+
+          {workspace.notes.map((note) => (
+            <motion.div
+              key={note.id}
+              drag
+              dragMomentum={false}
+              dragTransition={{ power: 0 }}
+              onDragEnd={(_, info) =>
+                setWorkspace((prev) => ({
+                  ...prev,
+                  notes: prev.notes.map((item) =>
+                    item.id === note.id
+                      ? {
+                          ...item,
+                          x: item.x + info.offset.x / prev.view.scale,
+                          y: item.y + info.offset.y / prev.view.scale,
+                        }
+                      : item,
+                  ),
+                }))
+              }
+              data-workspace-interactive="true"
+              style={{ x: note.x, y: note.y }}
+              className="absolute z-30 w-72 rounded-[28px] border border-white/80 bg-white/95 p-4 shadow-[0_24px_60px_rgba(15,23,42,0.18)] backdrop-blur-md"
+            >
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-3 w-3 rounded-full shadow-sm"
+                    style={{ backgroundColor: note.color }}
+                  />
+                  <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">工作便签</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWorkspace((prev) => ({
+                      ...prev,
+                      notes: prev.notes.filter((item) => item.id !== note.id),
+                    }))
+                  }
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <span className="material-symbols-outlined text-base">close</span>
+                </button>
+              </div>
+              <textarea
+                value={note.text}
+                onChange={(event) =>
+                  setWorkspace((prev) => ({
+                    ...prev,
+                    notes: prev.notes.map((item) =>
+                      item.id === note.id ? { ...item, text: event.target.value } : item,
+                    ),
+                  }))
+                }
+                data-workspace-interactive="true"
+                className="h-32 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm leading-6 text-slate-700 outline-none transition-colors focus:border-slate-300"
+              />
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const renderQuickActions = (
   actions: Array<{ label: string; prompt: string }>,
   onTrigger: (prompt: string) => void,
@@ -624,8 +1068,15 @@ export const IDEView: React.FC<{
 
   const [currentStage, setCurrentStage] = useState<ProjectStage>(initialProjectData.currentStage);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isBrainstormAssistantCollapsed, setIsBrainstormAssistantCollapsed] = useState(false);
   const [isRunning, setIsRunning] = useState(Boolean(initialProjectData.isRunning));
   const [rotation, setRotation] = useState(0);
+  const [isModelingSidebarCollapsed, setIsModelingSidebarCollapsed] = useState(false);
+  const [isEngineeringSidebarCollapsed, setIsEngineeringSidebarCollapsed] = useState(false);
+  const [isSimulationAssistantCollapsed, setIsSimulationAssistantCollapsed] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const [isPhoneViewport, setIsPhoneViewport] = useState(false);
   const onboardingStorageKey = `futureide_${userId}_ide_onboarding_seen_count_v1`;
   const onboardingTrackedKeyRef = useRef<string | null>(null);
 
@@ -638,8 +1089,12 @@ export const IDEView: React.FC<{
   );
   const brainstormChatEndRef = useRef<HTMLDivElement>(null);
   const boardLayoutStorageKey = `futureide_${userId}_${projectIdSafe}_ide_board_layout_v1`;
+  const workspaceStoreStorageKey = `futureide_${userId}_${projectIdSafe}_ide_workspace_store_v1`;
   const [boardLayout, setBoardLayout] = useState<BoardLayoutState>(
     () => readJson<BoardLayoutState>(boardLayoutStorageKey, DEFAULT_BOARD_LAYOUT),
+  );
+  const [workspaceStore, setWorkspaceStore] = useState<WorkspaceStore>(
+    () => ensureWorkspaceStore(readJson<WorkspaceStore | null>(workspaceStoreStorageKey, null)),
   );
 
   const [designGenerated, setDesignGenerated] = useState(Boolean(initialProjectData.designGenerated));
@@ -713,8 +1168,75 @@ export const IDEView: React.FC<{
   }, [onboardingStorageKey]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 1680px)');
+    const syncSidebarState = (event: MediaQueryList | MediaQueryListEvent) => {
+      setIsSidebarCollapsed(event.matches);
+    };
+
+    syncSidebarState(mediaQuery);
+    const handleChange = (event: MediaQueryListEvent) => syncSidebarState(event);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 1440px), (max-height: 860px)');
+    const syncAssistantPanels = (event: MediaQueryList | MediaQueryListEvent) => {
+      setIsBrainstormAssistantCollapsed(event.matches);
+      setIsModelingSidebarCollapsed(event.matches);
+      setIsEngineeringSidebarCollapsed(event.matches);
+      setIsSimulationAssistantCollapsed(event.matches);
+    };
+
+    syncAssistantPanels(mediaQuery);
+    const handleChange = (event: MediaQueryListEvent) => syncAssistantPanels(event);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 1180px), (max-height: 760px)');
+    const syncCompactViewport = (event: MediaQueryList | MediaQueryListEvent) => {
+      setIsCompactViewport(event.matches);
+    };
+
+    syncCompactViewport(mediaQuery);
+    const handleChange = (event: MediaQueryListEvent) => syncCompactViewport(event);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 520px)');
+    const syncPhoneViewport = (event: MediaQueryList | MediaQueryListEvent) => {
+      setIsPhoneViewport(event.matches);
+    };
+
+    syncPhoneViewport(mediaQuery);
+    const handleChange = (event: MediaQueryListEvent) => syncPhoneViewport(event);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isCompactViewport) return;
+    setIsBrainstormAssistantCollapsed(false);
+    setIsModelingSidebarCollapsed(false);
+    setIsEngineeringSidebarCollapsed(false);
+    setIsSimulationAssistantCollapsed(false);
+  }, [isCompactViewport]);
+
+  useEffect(() => {
     setBoardLayout(readJson<BoardLayoutState>(boardLayoutStorageKey, DEFAULT_BOARD_LAYOUT));
   }, [boardLayoutStorageKey]);
+
+  useEffect(() => {
+    setWorkspaceStore(ensureWorkspaceStore(readJson<WorkspaceStore | null>(workspaceStoreStorageKey, null)));
+  }, [workspaceStoreStorageKey]);
 
   useEffect(() => {
     if (!isCustomProject) return;
@@ -740,6 +1262,27 @@ export const IDEView: React.FC<{
   useEffect(() => {
     writeJson(boardLayoutStorageKey, boardLayout);
   }, [boardLayout, boardLayoutStorageKey]);
+
+  useEffect(() => {
+    writeJson(workspaceStoreStorageKey, workspaceStore);
+  }, [workspaceStore, workspaceStoreStorageKey]);
+
+  const updateWorkspaceStage = (
+    stage: ProjectStage,
+    nextWorkspace: WorkspaceState | ((prev: WorkspaceState) => WorkspaceState),
+  ) => {
+    setWorkspaceStore((prev) => {
+      const current = prev[stage] ?? createDefaultWorkspaceState(stage);
+      const resolved = typeof nextWorkspace === 'function'
+        ? (nextWorkspace as (value: WorkspaceState) => WorkspaceState)(current)
+        : nextWorkspace;
+
+      return {
+        ...prev,
+        [stage]: resolved,
+      };
+    });
+  };
 
   const projectData = ideStore.projects[projectIdSafe] ?? defaultProjectData;
   const isApplyingRemoteRef = useRef(false);
@@ -1757,46 +2300,291 @@ export const classroomLightingPresets = presets;
 
   const syncTheme = getSyncStatusLabel(String(syncStatus));
 
-  const renderBrainstorm = () => (
-    isCustomProject ? (
-      <div className="h-full">
-        <div className="h-full rounded-3xl border border-slate-200 bg-white shadow-sm flex flex-col overflow-hidden">
-          <div className="border-b border-slate-100 px-6 py-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">新项目</div>
-                <h3 className="mt-2 text-xl font-black text-slate-900">{customProjectTitle}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-500">{blueprint.ideMission}</p>
-              </div>
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-right">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">阶段准备度</div>
-                <div className="text-2xl font-black text-slate-900">{stageReadyMap.brainstorm}%</div>
-              </div>
-            </div>
-            <div className="mt-4">
-              {renderQuickActions(
-                blueprint.quickActions.brainstorm,
-                (prompt) => void sendStageMessage('brainstorm', prompt),
-                'border-yellow-200 bg-yellow-50 text-yellow-700 hover:bg-yellow-100',
-              )}
-            </div>
+  const renderBrainstorm = () => {
+    const isBrainstormAssistantOpen = !isBrainstormAssistantCollapsed;
+    const brainstormCanvasClass = isCompactViewport
+      ? 'relative mx-4 mt-24 h-[560px] overflow-hidden rounded-[28px] border border-slate-200 bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm'
+      : `absolute inset-4 top-24 overflow-hidden rounded-[28px] border border-slate-200 bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm transition-[left,bottom] duration-300 ${
+          isBrainstormAssistantOpen ? 'bottom-[calc(min(320px,42%)+1.25rem)] xl:bottom-4 xl:left-[368px] 2xl:left-[388px]' : ''
+        }`;
+    const brainstormAssistantClass = isCompactViewport
+      ? 'relative mx-4 mt-4 flex min-h-0 h-[650px] flex-col overflow-hidden rounded-[28px] border border-amber-200 bg-white/94 shadow-[0_24px_80px_rgba(245,158,11,0.14)] backdrop-blur-xl'
+      : 'absolute inset-x-4 bottom-4 z-30 flex min-h-0 h-[min(320px,42%)] flex-col overflow-hidden rounded-[28px] border border-amber-200 bg-white/92 shadow-[0_24px_80px_rgba(245,158,11,0.14)] backdrop-blur-xl xl:inset-x-auto xl:left-4 xl:top-24 xl:bottom-4 xl:h-auto xl:w-[340px] 2xl:w-[360px]';
+    const brainstormAssistantToggleClass = isCompactViewport
+      ? 'relative mt-4 ml-4 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white/92 px-4 py-2 text-sm font-black text-amber-700 shadow-lg shadow-amber-100/40 backdrop-blur-md transition-colors hover:bg-amber-50'
+      : 'absolute left-4 top-24 z-30 flex items-center gap-2 rounded-full border border-amber-200 bg-white/92 px-4 py-2 text-sm font-black text-amber-700 shadow-lg shadow-amber-100/40 backdrop-blur-md transition-colors hover:bg-amber-50';
+
+    return (
+      <div className={`relative rounded-[32px] border border-slate-200 bg-[linear-gradient(180deg,#fffdf8_0%,#ffffff_100%)] shadow-sm ${isCompactViewport ? 'min-h-[980px] overflow-visible pb-4' : 'h-full overflow-hidden'}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(250,204,21,0.10),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(249,115,22,0.06),transparent_24%)]" />
+
+        <div className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl border border-white/70 bg-white/88 px-4 py-3 shadow-sm backdrop-blur-md">
+            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-amber-400">{isCustomProject ? '新项目立项' : '课程深化画板'}</div>
+            <h3 className="mt-1 text-lg font-black text-slate-900">{isCustomProject ? customProjectTitle : '目标与线索整理'}</h3>
           </div>
 
-          <div className="flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top,_rgba(250,204,21,0.10),transparent_26%),linear-gradient(180deg,#fffdf8_0%,#ffffff_42%)] px-6 py-6">
-            <div className="mx-auto flex h-full max-w-4xl flex-col justify-between">
-              <div className="space-y-4">
-                <AnimatePresence>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsBrainstormAssistantCollapsed((value) => !value)}
+              className="flex items-center gap-2 rounded-full border border-amber-200 bg-white/92 px-4 py-2 text-sm font-black text-amber-700 shadow-sm backdrop-blur-md transition-colors hover:bg-amber-50"
+            >
+              <span className="material-symbols-outlined text-base">{isBrainstormAssistantOpen ? 'dock_to_left' : 'dock_to_right'}</span>
+              {isBrainstormAssistantOpen ? '隐藏 AI 助手' : '打开 AI 助手'}
+            </button>
+            {!isCustomProject ? (
+              <button
+                type="button"
+                onClick={() => void sendStageMessage('brainstorm', blueprint.quickActions.brainstorm[0].prompt)}
+                className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-black text-amber-700 shadow-sm transition-colors hover:bg-amber-100"
+              >
+                继续梳理方向
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className={brainstormCanvasClass}>
+          {isCustomProject ? (
+            <div className="flex h-full items-center justify-center p-6">
+              <div className="w-full max-w-3xl rounded-[28px] border border-amber-100 bg-white/92 p-8 shadow-xl shadow-amber-100/40">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-[0.24em] text-amber-400">立项目标</div>
+                    <h4 className="mt-2 text-2xl font-black text-slate-900">{customProjectTitle}</h4>
+                    <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-500">{blueprint.ideMission}</p>
+                  </div>
+                  <div className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-right">
+                    <div className="text-[10px] uppercase tracking-[0.24em] font-black text-amber-400">阶段准备度</div>
+                    <div className="mt-2 text-2xl font-black text-amber-600">{stageReadyMap.brainstorm}%</div>
+                  </div>
+                </div>
+                <div className="mt-6 rounded-3xl border border-slate-200 bg-[linear-gradient(135deg,#fffdf5,#ffffff)] p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-200/50">
+                      <span className="material-symbols-outlined text-2xl">flag</span>
+                    </div>
+                    <div>
+                      <h5 className="text-lg font-black text-slate-900">先把你的新项目说清楚</h5>
+                      <p className="mt-2 text-sm leading-7 text-slate-500">{blueprint.physicalTarget}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <InfiniteWorkspace
+              stage="brainstorm"
+              workspace={workspaceStore.brainstorm}
+              setWorkspace={(value) => updateWorkspaceStage('brainstorm', value)}
+              accentClassName="text-amber-700"
+              accentBorderClassName="border-amber-200"
+              accentSoftClassName="bg-amber-50"
+            >
+              <motion.div
+                drag
+                dragMomentum={false}
+                dragTransition={{ power: 0 }}
+                dragElastic={0.1}
+                data-workspace-interactive="true"
+                onDragEnd={(_, info) =>
+                  setBoardLayout((prev) => ({
+                    ...prev,
+                    goal: {
+                      x: prev.goal.x + info.offset.x / workspaceStore.brainstorm.view.scale,
+                      y: prev.goal.y + info.offset.y / workspaceStore.brainstorm.view.scale,
+                    },
+                  }))
+                }
+                style={{ x: boardLayout.goal.x, y: boardLayout.goal.y }}
+                className="absolute left-[120px] top-[110px] z-10 w-[420px] cursor-move rounded-[28px] border-2 border-amber-200/80 bg-gradient-to-br from-amber-50 to-yellow-50 p-6 shadow-xl shadow-amber-100/50"
+              >
+                <div className="absolute -top-2.5 left-6 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1 text-[10px] font-black text-white shadow-md">
+                  项目目标
+                </div>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
+                    <span className="material-symbols-outlined text-lg">flag</span>
+                  </div>
+                  <div>
+                    <p className="text-base font-bold leading-snug text-gray-800">{blueprint.physicalTarget}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500">先把目标、对象和验证边界说清楚。</p>
+                  </div>
+                </div>
+              </motion.div>
+
+              <motion.div
+                drag
+                dragMomentum={false}
+                dragTransition={{ power: 0 }}
+                data-workspace-interactive="true"
+                onDragEnd={(_, info) =>
+                  setBoardLayout((prev) => ({
+                    ...prev,
+                    reference: {
+                      x: prev.reference.x + info.offset.x / workspaceStore.brainstorm.view.scale,
+                      y: prev.reference.y + info.offset.y / workspaceStore.brainstorm.view.scale,
+                    },
+                  }))
+                }
+                style={{ x: boardLayout.reference.x, y: boardLayout.reference.y }}
+                className="absolute left-[980px] top-[150px] z-20 w-[460px] rounded-[28px] border border-slate-200/80 bg-white/95 p-5 shadow-xl shadow-slate-200/50"
+              >
+                <div className="absolute -top-2.5 left-6 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-3 py-1 text-[10px] font-black text-white shadow-md">
+                  灵感参考
+                </div>
+                <div className="flex rounded-xl border border-slate-200/50 bg-slate-100/80 p-1 shadow-inner">
+                  <button
+                    onClick={() => setBrainstormTab('looks')}
+                    className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition-all ${
+                      brainstormTab === 'looks' ? 'border border-amber-200/50 bg-white text-amber-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'
+                    }`}
+                  >
+                    灵感形态
+                  </button>
+                  <button
+                    onClick={() => setBrainstormTab('features')}
+                    className={`flex-1 rounded-lg py-2.5 text-xs font-bold transition-all ${
+                      brainstormTab === 'features' ? 'border border-amber-200/50 bg-white text-amber-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'
+                    }`}
+                  >
+                    深化功能
+                  </button>
+                </div>
+                <div className="mt-4 max-h-[520px] space-y-3 overflow-y-auto pr-1">
+                  {brainstormTab === 'looks'
+                    ? blueprint.inspirations.map((item) => (
+                        <button
+                          type="button"
+                          key={item.title}
+                          onClick={() => void sendStageMessage('brainstorm', `请把“${item.title}”这种灵感转成适合《${blueprint.title}》的开题方向和设计语言。`)}
+                          className="group relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200 bg-black text-left shadow-sm transition-all hover:scale-[1.02] hover:shadow-xl"
+                        >
+                          <img src={item.img} className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100" alt={item.title} />
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 pt-12">
+                            <div className="mb-0.5 text-base font-bold text-white">{item.title}</div>
+                            <div className="text-xs font-medium text-white/70">{item.desc}</div>
+                          </div>
+                        </button>
+                      ))
+                    : blueprint.features.map((func) => (
+                        <button
+                          type="button"
+                          key={func.title}
+                          onClick={() => void sendStageMessage('brainstorm', `请围绕“${func.title}”帮我补齐目标、限制条件和后续验证方式。`)}
+                          className="group flex w-full items-start gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition-all hover:border-yellow-400 hover:bg-yellow-50"
+                        >
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-50 text-yellow-600 transition-colors group-hover:bg-yellow-500 group-hover:text-white">
+                            <span className="material-symbols-outlined text-xl">{func.icon}</span>
+                          </div>
+                          <div>
+                            <h4 className="mb-1 text-sm font-bold text-gray-800">{func.title}</h4>
+                            <p className="text-xs leading-relaxed text-gray-500">{func.desc}</p>
+                          </div>
+                        </button>
+                      ))}
+                </div>
+              </motion.div>
+
+              <motion.div
+                drag
+                dragMomentum={false}
+                dragTransition={{ power: 0 }}
+                data-workspace-interactive="true"
+                onDragEnd={(_, info) =>
+                  setBoardLayout((prev) => ({
+                    ...prev,
+                    evidence: {
+                      x: prev.evidence.x + info.offset.x / workspaceStore.brainstorm.view.scale,
+                      y: prev.evidence.y + info.offset.y / workspaceStore.brainstorm.view.scale,
+                    },
+                  }))
+                }
+                style={{ x: boardLayout.evidence.x, y: boardLayout.evidence.y }}
+                className="absolute left-[260px] top-[980px] z-10 w-[380px] rounded-[28px] border border-slate-200/80 bg-white/95 p-5 shadow-xl shadow-slate-200/50"
+              >
+                <div className="absolute -top-2.5 left-6 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1 text-[10px] font-black text-white shadow-md">
+                  学习小结
+                </div>
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-sm">
+                    <span className="material-symbols-outlined text-sm">school</span>
+                  </div>
+                  <span className="text-xs font-bold text-slate-500">课程沉淀</span>
+                </div>
+                <div className="space-y-2">
+                  {evidenceCards.length > 0 ? evidenceCards.map((item) => (
+                    <div key={item.key} className="rounded-xl border border-slate-200/50 bg-gradient-to-r from-slate-50 to-white px-3 py-2.5 text-xs leading-6 text-slate-600 shadow-sm">
+                      {item.text}
+                    </div>
+                  )) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3 py-3 text-center text-xs text-slate-400">
+                      还没有前置课程提交内容
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </InfiniteWorkspace>
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {isBrainstormAssistantOpen ? (
+            <motion.div
+              initial={{ opacity: 0, x: -20, y: 20 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: -20, y: 20 }}
+              transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+              className={brainstormAssistantClass}
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-amber-100 bg-[linear-gradient(180deg,rgba(255,251,235,0.98),rgba(255,247,237,0.94))] px-4 py-2.5 xl:py-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[linear-gradient(135deg,#fef3c7,#fde68a)] text-amber-600 shadow-sm xl:h-8 xl:w-8">
+                    <span className="material-symbols-outlined text-base xl:text-lg">lightbulb</span>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold leading-none text-gray-800">头脑风暴助手</div>
+                    <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400">对话轻浮层</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsBrainstormAssistantCollapsed(true)}
+                  className="rounded-lg p-1.5 transition-colors hover:bg-amber-50 xl:p-2"
+                  title="收起助手"
+                >
+                  <span className="material-symbols-outlined text-xl text-amber-600">close_fullscreen</span>
+                </button>
+              </div>
+
+              <div className="shrink-0 border-b border-amber-100 px-4 py-2.5 xl:py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {blueprint.quickActions.brainstorm.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={() => void sendStageMessage('brainstorm', action.prompt)}
+                      className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-black text-amber-700 transition-colors hover:bg-amber-100 xl:px-3 xl:py-1.5 xl:text-xs"
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[linear-gradient(180deg,rgba(255,251,235,0.92),rgba(255,255,255,0.98))] px-4 py-3 xl:py-4">
+                <AnimatePresence initial={false}>
                   {brainstormChats.map((msg, index) => (
                     <motion.div
+                      key={`${msg.role}-${index}`}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      key={`${msg.role}-${index}`}
                       className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
                     >
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-white ${msg.role === 'ai' ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                      <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${msg.role === 'ai' ? 'bg-white text-amber-600 border border-amber-100' : 'bg-amber-500 text-white'}`}>
                         <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
                       </div>
-                      <div className={`max-w-[78%] p-4 rounded-2xl text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'ai' ? 'bg-white text-slate-700 border border-slate-200 rounded-tl-none' : 'bg-primary text-white rounded-tr-none'}`}>
+                      <div className={`max-w-[86%] rounded-2xl p-3 text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'ai' ? 'rounded-tl-none border border-slate-200 bg-white text-slate-700' : 'rounded-tr-none bg-amber-500 text-white'}`}>
                         {msg.text}
                       </div>
                     </motion.div>
@@ -1805,856 +2593,733 @@ export const classroomLightingPresets = presets;
                 <div ref={brainstormChatEndRef} />
               </div>
 
-              <div className="mt-6">
-                <div className="rounded-[28px] border border-slate-200 bg-white p-2 shadow-xl shadow-slate-200/40">
-                  <div className="flex items-end gap-3">
-                    <input
-                      value={brainstormInput}
-                      onChange={(event) => setBrainstormInput(event.target.value)}
-                      onKeyDown={(event) => event.key === 'Enter' && void sendStageMessage('brainstorm', brainstormInput)}
-                      type="text"
-                      placeholder="比如：我想做一个帮助同学更轻松学习的东西……"
-                      className="flex-1 bg-transparent border-none text-sm text-slate-700 placeholder:text-slate-400 focus:ring-0 px-4 py-3 outline-none"
-                    />
-                    <button
-                      onClick={() => void sendStageMessage('brainstorm', brainstormInput)}
-                      className="rounded-2xl bg-primary px-4 py-3 text-sm font-black text-white transition-colors hover:bg-primary-dark"
-                    >
-                      发送
-                    </button>
+              <div className="shrink-0 border-t border-amber-100 bg-white/98 p-3 xl:p-4">
+                <div className="relative">
+                  <input
+                    value={brainstormInput}
+                    onChange={(event) => setBrainstormInput(event.target.value)}
+                    onKeyDown={(event) => event.key === 'Enter' && void sendStageMessage('brainstorm', brainstormInput)}
+                    type="text"
+                    placeholder={isCustomProject ? '比如：我想做一个帮助同学更轻松学习的东西……' : '把课程里的一个想法继续推成可执行项目...'}
+                    className="w-full rounded-2xl border border-amber-100 bg-amber-50/60 py-3 pl-4 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-amber-200 focus:ring-2 focus:ring-amber-100"
+                  />
+                  <button
+                    onClick={() => void sendStageMessage('brainstorm', brainstormInput)}
+                    className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-xl bg-amber-500 p-2 text-white shadow-sm transition-colors hover:bg-amber-600"
+                  >
+                    <span className="material-symbols-outlined text-lg">send</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.button
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              type="button"
+              onClick={() => setIsBrainstormAssistantCollapsed(false)}
+              className={brainstormAssistantToggleClass}
+            >
+              <span className="material-symbols-outlined text-base">auto_awesome</span>
+              AI 助手
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  const renderModeling = () => {
+    const isModelingAssistantOpen = !isModelingSidebarCollapsed;
+    const modelingCanvasClass = isCompactViewport
+      ? 'relative mx-4 mt-24 h-[560px] overflow-hidden rounded-[28px] border border-[#eadcf9] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm'
+      : `absolute inset-4 top-24 overflow-hidden rounded-[28px] border border-[#eadcf9] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm transition-[left,bottom] duration-300 ${
+          isModelingAssistantOpen ? 'bottom-[calc(min(320px,42%)+1.25rem)] xl:bottom-4 xl:left-[368px] 2xl:left-[388px]' : ''
+        }`;
+    const modelingAssistantClass = isCompactViewport
+      ? 'relative mx-4 mt-4 flex min-h-0 h-[650px] flex-col overflow-hidden rounded-[28px] border border-[#eadcf9] bg-white/94 shadow-[0_24px_80px_rgba(192,38,211,0.14)] backdrop-blur-xl'
+      : 'absolute inset-x-4 bottom-4 z-30 flex min-h-0 h-[min(320px,42%)] flex-col overflow-hidden rounded-[28px] border border-[#eadcf9] bg-white/92 shadow-[0_24px_80px_rgba(192,38,211,0.14)] backdrop-blur-xl xl:inset-x-auto xl:left-4 xl:top-24 xl:bottom-4 xl:h-auto xl:w-[340px] 2xl:w-[360px]';
+    const modelingAssistantToggleClass = isCompactViewport
+      ? 'relative mt-4 ml-4 inline-flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/92 px-4 py-2 text-sm font-black text-fuchsia-700 shadow-lg shadow-fuchsia-100/40 backdrop-blur-md transition-colors hover:bg-fuchsia-50'
+      : 'absolute left-4 top-24 z-30 flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/92 px-4 py-2 text-sm font-black text-fuchsia-700 shadow-lg shadow-fuchsia-100/40 backdrop-blur-md transition-colors hover:bg-fuchsia-50';
+
+    return (
+      <div className={`relative rounded-[32px] border border-[#eadcf9] bg-[linear-gradient(180deg,#fcf7ff_0%,#fffafc_100%)] shadow-sm shadow-fuchsia-100/40 ${isCompactViewport ? 'min-h-[980px] overflow-visible pb-4' : 'h-full overflow-hidden'}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,121,249,0.12),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(192,132,252,0.08),transparent_26%)]" />
+
+        <div className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl border border-white/70 bg-white/85 px-4 py-3 shadow-sm backdrop-blur-md">
+            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-fuchsia-400">结构画板</div>
+            <h3 className="mt-1 text-lg font-black text-slate-900">结构与视图深化</h3>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsModelingSidebarCollapsed((value) => !value)}
+              className="flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/90 px-4 py-2 text-sm font-black text-fuchsia-700 shadow-sm backdrop-blur-md transition-colors hover:bg-fuchsia-50"
+            >
+              <span className="material-symbols-outlined text-base">{isModelingAssistantOpen ? 'dock_to_left' : 'dock_to_right'}</span>
+              {isModelingAssistantOpen ? '隐藏 AI 助手' : '打开 AI 助手'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void sendStageMessage('modeling', blueprint.quickActions.modeling[0].prompt)}
+              className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-4 py-2 text-sm font-black text-fuchsia-700 shadow-sm transition-colors hover:bg-fuchsia-100"
+            >
+              继续生成草案
+            </button>
+          </div>
+        </div>
+
+        <div className={modelingCanvasClass}>
+          <InfiniteWorkspace
+            stage="modeling"
+            workspace={workspaceStore.modeling}
+            setWorkspace={(value) => updateWorkspaceStage('modeling', value)}
+            accentClassName="text-fuchsia-700"
+            accentBorderClassName="border-fuchsia-200"
+            accentSoftClassName="bg-fuchsia-50"
+            gridClassName="bg-[linear-gradient(rgba(232,121,249,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(232,121,249,0.07)_1px,transparent_1px)] [background-size:32px_32px]"
+          >
+            {!designGenerated ? (
+              <div
+                data-workspace-interactive="true"
+                className="absolute left-[520px] top-[280px] flex w-[760px] flex-col items-center justify-center gap-5 rounded-[32px] border border-[#eadcf9] bg-[radial-gradient(circle_at_top,rgba(244,214,255,0.42),transparent_32%),linear-gradient(180deg,#fcf7ff_0%,#fffafc_100%)] px-10 py-20 text-center text-gray-400 shadow-xl shadow-fuchsia-100/40"
+              >
+                <div className="flex h-24 w-24 items-center justify-center rounded-3xl border border-[#eadcf9] bg-white shadow-sm shadow-fuchsia-100/50">
+                  <span className="material-symbols-outlined text-4xl opacity-50">architecture</span>
+                </div>
+                <div>
+                  <p className="text-base font-semibold text-slate-500">等待把课程内容转成造型草案</p>
+                  <p className="mt-2 text-sm text-slate-400">先让 AI 给出一版方向，然后在这里继续看透视图和三视图。</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  data-workspace-interactive="true"
+                  className="absolute left-[260px] top-[110px] h-[760px] w-[1100px] overflow-hidden rounded-[28px] border border-[#eadcf9] bg-white shadow-sm shadow-fuchsia-100/40"
+                >
+                  <div className="absolute top-4 left-4 rounded-full bg-[#f6ebff] px-3 py-1 text-[10px] font-bold text-fuchsia-500 shadow-sm">透视图</div>
+                  <div className="absolute top-4 right-4 rounded-full border border-fuchsia-100 bg-white/88 px-3 py-1 text-[10px] font-bold text-slate-500 shadow-sm">
+                    画布优先模式
+                  </div>
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(237,213,255,0.55)_0%,rgba(252,247,255,0.92)_56%,#ffffff_100%)]" />
+                  <div className="absolute inset-0 flex items-center justify-center p-6">
+                    <img src={projectMeta?.image ?? IMAGES.hexapod} className="max-h-full w-auto object-contain" alt="主视图" />
+                  </div>
+                  <div className="absolute bottom-4 left-4 max-w-sm rounded-2xl border border-[#eadcf9] bg-white/92 px-4 py-3 text-xs text-slate-600 shadow-sm shadow-fuchsia-100/40">
+                    当前输出重点：先保留仿生方向，再把机身、电源舱、舵机层和足端支撑做出层级。
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    ) : (
-    <div className="flex h-full flex-col gap-6 xl:flex-row">
-      <div className="flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm xl:w-[clamp(320px,30vw,390px)] xl:min-w-[320px]">
-        <div className="p-4 border-b border-slate-100 bg-yellow-50/30">
-          <div className="mb-2 flex items-center gap-2 text-yellow-600">
-            <span className="material-symbols-outlined filled-icon">lightbulb</span>
-            <h3 className="font-black text-base">课程立项线索</h3>
-          </div>
-          <div className="mt-1">
-            {renderQuickActions(
-              blueprint.quickActions.brainstorm,
-              (prompt) => void sendStageMessage('brainstorm', prompt),
-              'border-yellow-200 bg-yellow-50 text-yellow-700 hover:bg-yellow-100',
+
+                <div className="absolute left-[300px] top-[930px] grid w-[1020px] min-h-[220px] gap-4 sm:grid-cols-3">
+                  {['顶视图', '正视图', '侧视图'].map((label, index) => (
+                    <div key={label} data-workspace-interactive="true" className="relative flex items-center justify-center overflow-hidden rounded-2xl border border-[#eadcf9] bg-white shadow-sm shadow-fuchsia-100/30">
+                      <div className="absolute top-3 left-3 text-[10px] font-bold text-fuchsia-400">{label}</div>
+                      <div className="absolute inset-0 bg-[linear-gradient(180deg,#fcf7ff_0%,#fffafd_100%)]" />
+                      <img
+                        src={projectMeta?.image ?? IMAGES.hexapod}
+                        className={`relative z-10 w-24 opacity-80 grayscale contrast-125 ${index === 0 ? 'rotate-90' : index === 2 ? 'scale-x-[-1]' : ''}`}
+                        alt={label}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <div className="text-[11px] font-bold text-slate-400">课时</div>
-              <div className="mt-1 text-[22px] leading-none font-black text-cyan-500">{lessonCount}</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <div className="text-[11px] font-bold text-slate-400">提交</div>
-              <div className="mt-1 text-[22px] leading-none font-black text-emerald-500">{submissionEntries.length}</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <div className="text-[11px] font-bold text-slate-400">准备度</div>
-              <div className="mt-1 text-[22px] leading-none font-black text-amber-500">{stageReadyMap.brainstorm}%</div>
-            </div>
-          </div>
+          </InfiniteWorkspace>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/60">
-          {brainstormChats.map((msg, idx) => (
-            <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'ai' ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-500'}`}>
-                <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
-              </div>
-              <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'user' ? 'bg-primary text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none border border-slate-200'}`}>
-                {msg.text}
-              </div>
-            </div>
-          ))}
-          <div ref={brainstormChatEndRef} />
-        </div>
-
-        <div className="p-4 border-t border-slate-100 bg-white">
-          <div className="relative">
-            <input
-              value={brainstormInput}
-              onChange={(event) => setBrainstormInput(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && void sendStageMessage('brainstorm', brainstormInput)}
-              placeholder="把课程里的一个想法继续推成可执行项目..."
-              className="w-full bg-slate-50 border-none rounded-xl py-3 pl-4 pr-12 text-sm focus:ring-2 focus:ring-yellow-100"
-            />
-            <button
-              onClick={() => void sendStageMessage('brainstorm', brainstormInput)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-primary hover:bg-primary-dark text-white rounded-lg transition-colors shadow-sm flex items-center justify-center"
+        <AnimatePresence initial={false}>
+          {isModelingAssistantOpen ? (
+            <motion.div
+              initial={{ opacity: 0, x: -20, y: 20 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: -20, y: 20 }}
+              transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+              className={modelingAssistantClass}
             >
-              <span className="material-symbols-outlined text-lg">send</span>
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="shrink-0 flex items-center justify-between border-b border-[#f1e6fb] bg-[linear-gradient(180deg,rgba(250,245,255,0.98),rgba(255,247,252,0.92))] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[linear-gradient(135deg,#f3e8ff,#fde7f3)] text-fuchsia-600 shadow-sm">
+                    <span className="material-symbols-outlined text-lg">design_services</span>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-gray-800">造型与结构助手</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-fuchsia-400">对话轻浮层</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsModelingSidebarCollapsed(true)}
+                  className="rounded-lg p-2 transition-colors hover:bg-fuchsia-50"
+                  title="收起助手"
+                >
+                  <span className="material-symbols-outlined text-xl text-fuchsia-600">close_fullscreen</span>
+                </button>
+              </div>
 
-      <div className="flex-1 bg-white rounded-3xl border border-slate-200 overflow-hidden relative flex flex-col shadow-sm">
-        <div className="p-5 border-b border-slate-100 flex justify-between items-start gap-4">
-          <div>
-            <h3 className="font-bold text-gray-800 text-lg">课程深化画板</h3>
-            <p className="text-xs text-slate-500 mt-1">把关键目标、课程证据和灵感方向整理到同一张画板上。</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-right">
-            <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">阶段准备度</div>
-            <div className="text-2xl font-black text-slate-900">{stageReadyMap.brainstorm}%</div>
-          </div>
-        </div>
-        <div className="flex-1 relative bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:20px_20px] overflow-hidden">
-          <motion.div
-            drag
-            dragMomentum={false}
-            dragTransition={{ power: 0 }}
-            onDragEnd={(_, info) =>
-              setBoardLayout((prev) => ({
-                ...prev,
-                goal: {
-                  x: prev.goal.x + info.offset.x,
-                  y: prev.goal.y + info.offset.y,
-                },
-              }))
-            }
-            style={{ x: boardLayout.goal.x, y: boardLayout.goal.y }}
-            className="absolute left-3 right-3 top-3 z-10 cursor-move rounded-xl border border-[#FFF59D] bg-[#FFF9C4] p-5 shadow-lg group sm:left-[9%] sm:right-auto sm:top-[9%] sm:w-80 sm:p-6"
-          >
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-3 bg-yellow-200/50 rounded-sm" />
-            <p className="font-bold text-gray-800 text-lg leading-snug">{blueprint.physicalTarget}</p>
-            <p className="text-xs mt-2 text-slate-600 leading-6">先把目标、对象和验证边界说清楚。</p>
-          </motion.div>
-
-          <motion.div
-            drag
-            dragMomentum={false}
-            dragTransition={{ power: 0 }}
-            onDragEnd={(_, info) =>
-              setBoardLayout((prev) => ({
-                ...prev,
-                reference: {
-                  x: prev.reference.x + info.offset.x,
-                  y: prev.reference.y + info.offset.y,
-                },
-              }))
-            }
-            style={{ x: boardLayout.reference.x, y: boardLayout.reference.y }}
-            className="absolute left-3 right-3 top-[150px] z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg sm:left-auto sm:right-[8%] sm:top-[14%] sm:w-[340px]"
-          >
-            <div className="flex p-1 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
-              <button
-                onClick={() => setBrainstormTab('looks')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-                  brainstormTab === 'looks' ? 'bg-yellow-100 text-yellow-700 shadow-sm ring-1 ring-yellow-200' : 'text-gray-400 hover:text-gray-600 hover:bg-white'
-                }`}
-              >
-                灵感形态
-              </button>
-              <button
-                onClick={() => setBrainstormTab('features')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-                  brainstormTab === 'features' ? 'bg-yellow-100 text-yellow-700 shadow-sm ring-1 ring-yellow-200' : 'text-gray-400 hover:text-gray-600 hover:bg-white'
-                }`}
-              >
-                深化功能
-              </button>
-            </div>
-            <div className="mt-4 max-h-[320px] space-y-3 overflow-y-auto pr-1 sm:max-h-[430px]">
-              {brainstormTab === 'looks' ? (
-                <>
-                  {blueprint.inspirations.map((item) => (
+              <div className="shrink-0 border-b border-[#f1e6fb] px-4 py-3">
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {blueprint.quickActions.modeling.map((action) => (
                     <button
+                      key={action.label}
                       type="button"
-                      key={item.title}
-                      onClick={() => void sendStageMessage('brainstorm', `请把“${item.title}”这种灵感转成适合《${blueprint.title}》的开题方向和设计语言。`)}
-                      className="group relative w-full rounded-2xl overflow-hidden aspect-[16/10] text-left shadow-sm hover:shadow-xl hover:scale-[1.02] transition-all border border-slate-200 bg-black"
+                      onClick={() => void sendStageMessage('modeling', action.prompt)}
+                      className="shrink-0 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-3 py-1.5 text-xs font-black text-fuchsia-700 transition-colors hover:bg-fuchsia-100"
                     >
-                      <img src={item.img} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" alt={item.title} />
-                      <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/90 via-black/50 to-transparent pt-12">
-                        <div className="text-white font-bold text-base mb-0.5">{item.title}</div>
-                        <div className="text-xs text-white/70 font-medium">{item.desc}</div>
-                      </div>
+                      {action.label}
                     </button>
                   ))}
-                </>
-              ) : (
-                <>
-                  {blueprint.features.map((func) => (
-                    <button
-                      type="button"
-                      key={func.title}
-                      onClick={() => void sendStageMessage('brainstorm', `请围绕“${func.title}”帮我补齐目标、限制条件和后续验证方式。`)}
-                      className="w-full bg-slate-50 p-4 rounded-2xl border border-slate-200 hover:border-yellow-400 hover:bg-yellow-50 transition-all cursor-pointer group flex items-start gap-4 text-left"
-                    >
-                      <div className="w-10 h-10 rounded-full bg-yellow-50 flex items-center justify-center text-yellow-600 group-hover:bg-yellow-500 group-hover:text-white transition-colors shrink-0">
-                        <span className="material-symbols-outlined text-xl">{func.icon}</span>
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-800 text-sm mb-1">{func.title}</h4>
-                        <p className="text-xs text-gray-500 leading-relaxed">{func.desc}</p>
-                      </div>
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-          </motion.div>
-
-          <motion.div
-            drag
-            dragMomentum={false}
-            dragTransition={{ power: 0 }}
-            onDragEnd={(_, info) =>
-              setBoardLayout((prev) => ({
-                ...prev,
-                evidence: {
-                  x: prev.evidence.x + info.offset.x,
-                  y: prev.evidence.y + info.offset.y,
-                },
-              }))
-            }
-            style={{ x: boardLayout.evidence.x, y: boardLayout.evidence.y }}
-            className="absolute bottom-4 left-3 right-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur sm:bottom-[28%] sm:left-[12%] sm:right-auto sm:w-72"
-          >
-            <div className="text-xs font-black text-slate-400">学习小结</div>
-            <div className="mt-3 space-y-2">
-              {evidenceCards.length > 0 ? evidenceCards.map((item) => (
-                <div key={item.key} className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600 leading-6">
-                  {item.text}
                 </div>
-              )) : (
-                <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-400">
-                  还没有前置课程提交内容，先在课程页面完成一条学习记录，这里会自动生成学习小结。
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    </div>
-    )
-  );
-
-  const renderModeling = () => (
-    <div className="flex h-full flex-col gap-4 xl:flex-row">
-      <div className="flex w-full flex-col overflow-hidden rounded-3xl border border-[#eadcf9] bg-white shadow-sm shadow-fuchsia-100/40 xl:w-[clamp(300px,28vw,336px)] xl:min-w-[300px]">
-        <div className="p-4 border-b border-[#f1e6fb] bg-[linear-gradient(180deg,rgba(250,245,255,0.98),rgba(255,247,252,0.92))]">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[linear-gradient(135deg,#f3e8ff,#fde7f3)] flex items-center justify-center text-fuchsia-600 shadow-sm">
-              <span className="material-symbols-outlined text-lg">design_services</span>
-            </div>
-            <h3 className="font-bold text-gray-800">造型与结构助手</h3>
-          </div>
-          <div className="mt-3">
-            {renderQuickActions(
-              blueprint.quickActions.modeling,
-              (prompt) => void sendStageMessage('modeling', prompt),
-              'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 hover:bg-fuchsia-100',
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[linear-gradient(180deg,rgba(252,247,255,0.95),rgba(255,250,253,0.96))]">
-          {modelingMessages.map((msg, idx) => (
-            <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'ai' ? 'bg-fuchsia-100 text-fuchsia-600' : 'bg-[#f3e8ff] text-violet-500'}`}>
-                <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
               </div>
-              <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'user' ? 'bg-[linear-gradient(135deg,#c026d3,#8b5cf6)] text-white rounded-tr-none shadow-fuchsia-200/60' : 'bg-white/95 text-gray-700 rounded-tl-none border border-[#ecdff8]'}`}>
-                {msg.text}
-              </div>
-            </div>
-          ))}
-          {isGeneratingDesign ? (
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-fuchsia-100 text-fuchsia-600">
-                <span className="material-symbols-outlined text-sm">smart_toy</span>
-              </div>
-              <div className="bg-white text-gray-500 p-3 rounded-2xl rounded-tl-none border border-[#ecdff8] text-xs flex items-center gap-2">
-                正在根据课程输入生成造型结构建议...
-              </div>
-            </div>
-          ) : null}
-          <div ref={modelingChatEndRef} />
-        </div>
 
-        <div className="p-4 border-t border-[#f1e6fb] bg-white">
-          <div className="relative">
-            <input
-              value={inputMsg}
-              onChange={(event) => setInputMsg(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void sendStageMessage('modeling', inputMsg);
-              }}
-              placeholder="描述形态、结构、材质或模块..."
-              className="w-full bg-[#fcf7ff] border border-[#eadcf9] rounded-xl py-3 pl-4 pr-12 text-sm focus:ring-2 focus:ring-fuchsia-100 focus:border-fuchsia-200"
-            />
-            <button
-              onClick={() => void sendStageMessage('modeling', inputMsg)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-[linear-gradient(135deg,#d946ef,#8b5cf6)] hover:opacity-95 text-white rounded-lg transition-all shadow-sm shadow-fuchsia-200/60 flex items-center justify-center"
-            >
-              <span className="material-symbols-outlined text-lg">send</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 bg-white rounded-3xl border border-[#eadcf9] overflow-hidden flex flex-col shadow-sm shadow-fuchsia-100/40 relative">
-        <div className="p-5 border-b border-[#f1e6fb] flex justify-between items-center bg-[linear-gradient(180deg,rgba(253,247,255,0.98),rgba(255,255,255,0.96))]">
-          <div>
-            <div className="text-xs font-black uppercase tracking-[0.24em] text-fuchsia-400">结构画板</div>
-            <h3 className="text-lg font-black text-slate-900 mt-1">结构与视图深化</h3>
-          </div>
-          <button
-            type="button"
-            onClick={() => void sendStageMessage('modeling', blueprint.quickActions.modeling[0].prompt)}
-            className="rounded-2xl border border-fuchsia-200 bg-fuchsia-50 px-4 py-2 text-sm font-black text-fuchsia-700 hover:bg-fuchsia-100"
-          >
-            继续生成草案
-          </button>
-        </div>
-
-        {!designGenerated ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-gray-400 bg-[radial-gradient(circle_at_top,rgba(244,214,255,0.42),transparent_32%),linear-gradient(180deg,#fcf7ff_0%,#fffafc_100%)]">
-            <div className="w-24 h-24 rounded-3xl bg-white border border-[#eadcf9] flex items-center justify-center shadow-sm shadow-fuchsia-100/50">
-              <span className="material-symbols-outlined text-4xl opacity-50">architecture</span>
-            </div>
-            <p className="text-sm font-medium">等待把课程内容转成造型草案</p>
-          </div>
-        ) : (
-          <div className="flex-1 flex flex-col p-4 gap-4 bg-[linear-gradient(180deg,#fcf7ff_0%,#fffafc_100%)]">
-            <div className="flex-[3] bg-white rounded-2xl border border-[#eadcf9] relative overflow-hidden shadow-sm shadow-fuchsia-100/40">
-              <div className="absolute top-4 left-4 bg-[#f6ebff] px-2 py-1 rounded text-[10px] font-bold text-fuchsia-500">透视图</div>
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(237,213,255,0.55)_0%,rgba(252,247,255,0.92)_56%,#ffffff_100%)]" />
-              <div className="absolute inset-0 flex items-center justify-center p-6">
-                <img src={projectMeta?.image ?? IMAGES.hexapod} className="max-h-full w-auto object-contain" alt="主视图" />
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[linear-gradient(180deg,rgba(252,247,255,0.96),rgba(255,250,253,0.98))] px-4 py-4">
+                {modelingMessages.map((msg, idx) => (
+                  <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${msg.role === 'ai' ? 'bg-fuchsia-100 text-fuchsia-600' : 'bg-[#f3e8ff] text-violet-500'}`}>
+                      <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
+                    </div>
+                    <div className={`max-w-[86%] rounded-2xl p-3 text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'user' ? 'rounded-tr-none bg-[linear-gradient(135deg,#c026d3,#8b5cf6)] text-white shadow-fuchsia-200/60' : 'rounded-tl-none border border-[#ecdff8] bg-white/96 text-gray-700'}`}>
+                      {msg.text}
+                    </div>
+                  </div>
+                ))}
+                {isGeneratingDesign ? (
+                  <div className="flex gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full shrink-0 bg-fuchsia-100 text-fuchsia-600">
+                      <span className="material-symbols-outlined text-sm">smart_toy</span>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-2xl rounded-tl-none border border-[#ecdff8] bg-white px-3 py-3 text-xs text-gray-500">
+                      正在根据课程输入生成造型结构建议...
+                    </div>
+                  </div>
+                ) : null}
+                <div ref={modelingChatEndRef} />
               </div>
-              <div className="absolute bottom-4 left-4 rounded-2xl bg-white/92 border border-[#eadcf9] px-4 py-3 text-xs text-slate-600 max-w-sm shadow-sm shadow-fuchsia-100/40">
-                当前输出重点：先保留仿生方向，再把机身、电源舱、舵机层和足端支撑做出层级。
-              </div>
-            </div>
 
-            <div className="flex-1 grid grid-cols-3 gap-4 h-48 min-h-[12rem]">
-              {['顶视图', '正视图', '侧视图'].map((label, index) => (
-                <div key={label} className="bg-white rounded-xl border border-[#eadcf9] relative overflow-hidden flex items-center justify-center shadow-sm shadow-fuchsia-100/30">
-                  <div className="absolute top-2 left-2 text-[10px] font-bold text-fuchsia-400">{label}</div>
-                  <div className="absolute inset-0 bg-[linear-gradient(180deg,#fcf7ff_0%,#fffafd_100%)]" />
-                  <img
-                    src={projectMeta?.image ?? IMAGES.hexapod}
-                    className={`w-24 opacity-80 grayscale contrast-125 ${index === 0 ? 'rotate-90' : index === 2 ? 'scale-x-[-1]' : ''}`}
-                    alt={label}
+              <div className="shrink-0 border-t border-[#f1e6fb] bg-white/98 p-4">
+                <div className="relative">
+                  <input
+                    value={inputMsg}
+                    onChange={(event) => setInputMsg(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void sendStageMessage('modeling', inputMsg);
+                    }}
+                    placeholder="描述形态、结构、材质或模块..."
+                    className="w-full rounded-2xl border border-[#eadcf9] bg-[#fcf7ff] py-3 pl-4 pr-12 text-sm focus:border-fuchsia-200 focus:ring-2 focus:ring-fuchsia-100"
                   />
+                  <button
+                    onClick={() => void sendStageMessage('modeling', inputMsg)}
+                    className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#d946ef,#8b5cf6)] p-2 text-white shadow-sm shadow-fuchsia-200/60 transition-all hover:opacity-95"
+                  >
+                    <span className="material-symbols-outlined text-lg">send</span>
+                  </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  const renderEngineering = () => (
-    <div className="h-full flex flex-col lg:flex-row gap-0 bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="w-full lg:w-[clamp(320px,32vw,410px)] flex flex-col border-r border-slate-200 bg-slate-50">
-        <div className="p-4 border-b border-slate-200 bg-white">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <span className="material-symbols-outlined text-lg">smart_toy</span>
-            </div>
-            <h3 className="font-bold text-gray-800 text-sm">工程深化助手</h3>
-          </div>
-          <div className="mt-3">
-            {renderQuickActions(
-              blueprint.quickActions.engineering,
-              (prompt) => void sendStageMessage('engineering', prompt),
-              'border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100',
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {chatMessages.map((msg, idx) => (
-            <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'ai' ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-500'}`}>
-                <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
               </div>
-              <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'user' ? 'bg-primary text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none border border-slate-200'}`}>
-                {msg.text}
-              </div>
-            </div>
-          ))}
-          <div ref={engineeringChatEndRef} />
-        </div>
-
-        <div className="p-4 bg-white border-t border-slate-200">
-          <div className="relative">
-            <textarea
-              value={inputMsg}
-              onChange={(event) => setInputMsg(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  void sendStageMessage('engineering', inputMsg);
-                }
-              }}
-              placeholder={engineeringWorkspace.inputPlaceholder}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 pr-12 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none h-24"
-            />
-            <button
-              onClick={() => void sendStageMessage('engineering', inputMsg)}
-              className="absolute bottom-3 right-3 p-2 bg-primary hover:bg-primary-dark text-white rounded-lg transition-colors shadow-sm flex items-center justify-center"
+            </motion.div>
+          ) : (
+            <motion.button
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              type="button"
+              onClick={() => setIsModelingSidebarCollapsed(false)}
+              className={modelingAssistantToggleClass}
             >
-              <span className="material-symbols-outlined text-sm">send</span>
-            </button>
-          </div>
-        </div>
+              <span className="material-symbols-outlined text-base">auto_awesome</span>
+              AI 助手
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
+    );
+  };
 
-      <div className="flex-1 flex flex-col bg-[#1e1e1e] text-slate-300 relative">
-        <div className="h-14 bg-[#2d2d2d] flex items-center px-4 gap-1 border-b border-[#3e3e3e]">
-          <button
-            onClick={() => setEngineeringTab('code')}
-            className={`px-4 py-1.5 rounded-t-lg text-xs font-bold flex items-center gap-2 transition-colors ${engineeringTab === 'code' ? 'bg-[#1e1e1e] text-blue-400 border-t-2 border-blue-400' : 'text-slate-500 hover:bg-[#3e3e3e] hover:text-slate-300'}`}
-          >
-            <span className="material-symbols-outlined text-sm">{engineeringWorkspace.primaryTab.icon}</span>
-            {engineeringWorkspace.primaryTab.fileName}
-          </button>
-          <button
-            onClick={() => setEngineeringTab('hardware')}
-            className={`px-4 py-1.5 rounded-t-lg text-xs font-bold flex items-center gap-2 transition-colors ${engineeringTab === 'hardware' ? 'bg-[#1e1e1e] text-green-400 border-t-2 border-green-400' : 'text-slate-500 hover:bg-[#3e3e3e] hover:text-slate-300'}`}
-          >
-            <span className="material-symbols-outlined text-sm">{engineeringWorkspace.secondaryTab.icon}</span>
-            {engineeringWorkspace.secondaryTab.fileName}
-          </button>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="text-[10px] text-slate-500">{engineeringWorkspace.badge}</span>
+  const renderEngineering = () => {
+    const isEngineeringAssistantOpen = !isEngineeringSidebarCollapsed;
+    const engineeringCanvasClass = isCompactViewport
+      ? 'relative mx-4 mt-24 h-[600px] overflow-hidden rounded-[28px] border border-white/10 bg-[#111827]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm'
+      : `absolute inset-4 top-24 overflow-hidden rounded-[28px] border border-white/10 bg-[#111827]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm transition-[left,bottom] duration-300 ${
+          isEngineeringAssistantOpen ? 'bottom-[calc(min(320px,42%)+1.25rem)] xl:bottom-4 xl:left-[368px] 2xl:left-[388px]' : ''
+        }`;
+    const engineeringAssistantClass = isCompactViewport
+      ? 'relative mx-4 mt-4 flex min-h-0 h-[650px] flex-col overflow-hidden rounded-[28px] border border-cyan-300/20 bg-[#0f172a]/94 shadow-[0_24px_80px_rgba(14,165,233,0.14)] backdrop-blur-xl'
+      : 'absolute inset-x-4 bottom-4 z-30 flex min-h-0 h-[min(320px,42%)] flex-col overflow-hidden rounded-[28px] border border-cyan-300/20 bg-[#0f172a]/92 shadow-[0_24px_80px_rgba(14,165,233,0.14)] backdrop-blur-xl xl:inset-x-auto xl:left-4 xl:top-24 xl:bottom-4 xl:h-auto xl:w-[340px] 2xl:w-[360px]';
+    const engineeringAssistantToggleClass = isCompactViewport
+      ? 'relative mt-4 ml-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-[#0f172a]/88 px-4 py-2 text-sm font-black text-cyan-200 shadow-lg shadow-cyan-900/20 backdrop-blur-md transition-colors hover:bg-[#122033]'
+      : 'absolute left-4 top-24 z-30 flex items-center gap-2 rounded-full border border-cyan-300/20 bg-[#0f172a]/88 px-4 py-2 text-sm font-black text-cyan-200 shadow-lg shadow-cyan-900/20 backdrop-blur-md transition-colors hover:bg-[#122033]';
+
+    return (
+      <div className={`relative rounded-[32px] border border-slate-200 bg-[#111827] shadow-sm ${isCompactViewport ? 'min-h-[1040px] overflow-visible pb-4' : 'h-full overflow-hidden'}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.12),transparent_26%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.10),transparent_22%)]" />
+
+        <div className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl border border-white/10 bg-[#0f172a]/80 px-4 py-3 shadow-sm backdrop-blur-md">
+            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">工程实现工作台</div>
+            <h3 className="mt-1 text-lg font-black text-white">代码与结构联调</h3>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsEngineeringSidebarCollapsed((value) => !value)}
+              className="flex items-center gap-2 rounded-full border border-cyan-300/30 bg-[#0f172a]/80 px-4 py-2 text-sm font-black text-cyan-200 shadow-sm backdrop-blur-md transition-colors hover:bg-[#122033]"
+            >
+              <span className="material-symbols-outlined text-base">{isEngineeringAssistantOpen ? 'dock_to_left' : 'dock_to_right'}</span>
+              {isEngineeringAssistantOpen ? '隐藏 AI 助手' : '打开 AI 助手'}
+            </button>
             <button
               type="button"
               onClick={() => setCurrentStage('simulation')}
-              className="flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-md text-xs font-bold transition-colors"
+              className="flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-sm font-black text-white shadow-sm transition-colors hover:bg-emerald-600"
             >
-              <span className="material-symbols-outlined text-sm">rocket_launch</span>
+              <span className="material-symbols-outlined text-base">rocket_launch</span>
               {engineeringWorkspace.simulateActionLabel}
             </button>
           </div>
         </div>
 
-        <div className="border-b border-[#3e3e3e] bg-[#252526] px-5 py-4 grid grid-cols-1 lg:grid-cols-3 gap-3">
-          {engineeringWorkspace.topCards.map((item) => (
-            <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-              <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-500">{item.title}</div>
-              <div className="mt-2 text-sm font-semibold leading-6 text-slate-100">{item.value}</div>
-            </div>
-          ))}
-        </div>
+        <div className={engineeringCanvasClass}>
+          <InfiniteWorkspace
+            stage="engineering"
+            workspace={workspaceStore.engineering}
+            setWorkspace={(value) => updateWorkspaceStage('engineering', value)}
+            accentClassName="text-cyan-200"
+            accentBorderClassName="border-cyan-300/30"
+            accentSoftClassName="bg-cyan-400/10"
+            gridClassName="bg-[linear-gradient(rgba(56,189,248,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(56,189,248,0.08)_1px,transparent_1px)] [background-size:32px_32px]"
+          >
+            <div data-workspace-interactive="true" className="absolute left-[240px] top-[120px] h-[1020px] w-[1260px] overflow-hidden rounded-[28px] border border-white/10 bg-[#111827]/92 shadow-[0_30px_80px_rgba(8,47,73,0.35)]">
+              <div className="flex h-14 items-center gap-1 border-b border-[#3e3e3e] bg-[#2d2d2d] px-4">
+                <button
+                  onClick={() => setEngineeringTab('code')}
+                  className={`flex items-center gap-2 rounded-t-lg px-4 py-1.5 text-xs font-bold transition-colors ${engineeringTab === 'code' ? 'border-t-2 border-blue-400 bg-[#1e1e1e] text-blue-400' : 'text-slate-500 hover:bg-[#3e3e3e] hover:text-slate-300'}`}
+                >
+                  <span className="material-symbols-outlined text-sm">{engineeringWorkspace.primaryTab.icon}</span>
+                  {engineeringWorkspace.primaryTab.fileName}
+                </button>
+                <button
+                  onClick={() => setEngineeringTab('hardware')}
+                  className={`flex items-center gap-2 rounded-t-lg px-4 py-1.5 text-xs font-bold transition-colors ${engineeringTab === 'hardware' ? 'border-t-2 border-green-400 bg-[#1e1e1e] text-green-400' : 'text-slate-500 hover:bg-[#3e3e3e] hover:text-slate-300'}`}
+                >
+                  <span className="material-symbols-outlined text-sm">{engineeringWorkspace.secondaryTab.icon}</span>
+                  {engineeringWorkspace.secondaryTab.fileName}
+                </button>
+                <div className="ml-auto text-[10px] text-slate-500">{engineeringWorkspace.badge}</div>
+              </div>
 
-        <div className="flex-1 overflow-auto p-0 relative font-mono text-sm leading-6">
-          {engineeringTab === 'code' ? (
-            <div className="absolute inset-0 p-6">
-              <div className="flex">
-                <div className="flex flex-col text-right pr-4 text-slate-600 select-none">
-                  {Array.from({ length: engineeringWorkspace.primaryContent.split('\n').length }).map((_, index) => (
-                    <span key={index}>{index + 1}</span>
-                  ))}
-                </div>
-                <div className="whitespace-pre text-[#d4d4d4]">
-                  {engineeringWorkspace.primaryContent.split('\n').map((line, index) => {
-                    if (line.trim().startsWith('#')) return <div key={index} className="text-[#6a9955]">{line}</div>;
-                    return (
-                      <div key={index}>
-                        {line.split(/(def|import|from|if|while|True|return)/g).map((part, partIndex) => {
-                          if (['def', 'import', 'from', 'if', 'while', 'True', 'return'].includes(part)) {
-                            return <span key={partIndex} className="text-[#c586c0]">{part}</span>;
-                          }
-                          return <span key={partIndex}>{part}</span>;
+              <div className="grid gap-3 border-b border-[#3e3e3e] bg-[#252526] px-5 py-4 lg:grid-cols-3">
+                {engineeringWorkspace.topCards.map((item) => (
+                  <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    <div className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-500">{item.title}</div>
+                    <div className="mt-2 text-sm font-semibold leading-6 text-slate-100">{item.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="relative flex-1 overflow-auto p-0 font-mono text-sm leading-6 text-slate-300">
+                {engineeringTab === 'code' ? (
+                  <div className="absolute inset-0 p-6">
+                    <div className="flex">
+                      <div className="select-none pr-4 text-right text-slate-600">
+                        {Array.from({ length: engineeringWorkspace.primaryContent.split('\n').length }).map((_, index) => (
+                          <span key={index} className="block">{index + 1}</span>
+                        ))}
+                      </div>
+                      <div className="whitespace-pre text-[#d4d4d4]">
+                        {engineeringWorkspace.primaryContent.split('\n').map((line, index) => {
+                          if (line.trim().startsWith('#')) return <div key={index} className="text-[#6a9955]">{line}</div>;
+                          return (
+                            <div key={index}>
+                              {line.split(/(def|import|from|if|while|True|return)/g).map((part, partIndex) => {
+                                if (['def', 'import', 'from', 'if', 'while', 'True', 'return'].includes(part)) {
+                                  return <span key={partIndex} className="text-[#c586c0]">{part}</span>;
+                                }
+                                return <span key={partIndex}>{part}</span>;
+                              })}
+                            </div>
+                          );
                         })}
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="absolute inset-0 whitespace-pre p-6 text-[#9CDCFE]">{engineeringWorkspace.secondaryContent}</div>
+                )}
               </div>
             </div>
-          ) : (
-            <div className="absolute inset-0 p-6 whitespace-pre text-[#9CDCFE]">{engineeringWorkspace.secondaryContent}</div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderSimulation = () => (
-    <div className="h-full grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4">
-      <div className="flex flex-col bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="flex-1 relative bg-slate-100 flex items-center justify-center">
-          <div className="absolute inset-0 bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9),linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9)] [background-position:0_0,10px_10px] [background-size:20px_20px]" />
-
-          {simulationWorkspace.mode === 'robotics' ? (
-            <div className="relative h-[min(420px,88vw)] w-[min(420px,88vw)] bg-white rounded-full shadow-2xl flex items-center justify-center border-8 border-white">
-              <motion.img
-                src={projectMeta?.image ?? IMAGES.hexapod}
-                animate={{ rotate: rotation }}
-                transition={{ type: 'spring', stiffness: 60 }}
-                className="w-80 object-contain relative z-10"
-                alt="机器人模拟"
-              />
-              {isRunning ? <div className="absolute inset-0 rounded-full border-[8px] border-primary border-t-transparent animate-spin" /> : null}
-            </div>
-          ) : (
-            <div className="relative w-[min(760px,88%)] aspect-[16/10] overflow-hidden rounded-[32px] border-8 border-white bg-white shadow-2xl">
-              <img src={projectMeta?.image ?? IMAGES.hexapod} className="h-full w-full object-cover" alt="场景模拟" />
-              <div className={`absolute inset-0 ${simulationWorkspace.mode === 'lighting' ? 'bg-[linear-gradient(135deg,rgba(250,204,21,0.18),rgba(14,165,233,0.12))]' : 'bg-[linear-gradient(135deg,rgba(16,185,129,0.14),rgba(59,130,246,0.10))]'}`} />
-              {isRunning ? <div className="absolute inset-0 animate-pulse bg-white/15" /> : null}
-              <div className="absolute bottom-6 left-6 right-6 rounded-2xl bg-white/92 px-5 py-4 text-sm font-semibold leading-7 text-slate-700 shadow-lg">
-                {simulationWorkspace.sceneCaption}
-              </div>
-            </div>
-          )}
-
-          <div className="absolute left-6 top-6 rounded-3xl border border-slate-200 bg-white/95 px-5 py-4 shadow-lg max-w-sm">
-            <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">{simulationWorkspace.goalTitle}</div>
-            <div className="mt-2 text-sm font-semibold leading-7 text-slate-700">
-              {simulationWorkspace.goalText}
-            </div>
-          </div>
-
-          <div className="absolute bottom-6 left-6 right-6 bg-black/80 backdrop-blur-md rounded-2xl p-6 font-mono text-sm text-green-400 h-44 overflow-y-auto shadow-2xl border border-white/10">
-            {simulationLogs.map((line) => (
-              <div key={line} className="mb-1">
-                &gt; {line}
-              </div>
-            ))}
-          </div>
+          </InfiniteWorkspace>
         </div>
 
-        <div className="h-28 bg-white border-t border-slate-200 flex items-center justify-center gap-4 px-6 z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
-          <button
-            onClick={handleRun}
-            disabled={isRunning}
-            className={`h-14 px-9 rounded-full font-black text-lg flex items-center gap-3 shadow-lg transition-all ${isRunning ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-green-500 text-white hover:bg-green-600 hover:scale-105 hover:shadow-green-500/40 active:scale-95'}`}
-          >
-            <span className="material-symbols-outlined text-3xl">{isRunning ? 'hourglass_empty' : 'play_arrow'}</span>
-            {isRunning ? '模拟中...' : simulationWorkspace.runLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRotation(0);
-              setSimulationLogs(getSimulationIdleLogs(simulationWorkspace.mode));
-            }}
-            className="h-14 w-14 rounded-full border-2 border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-primary hover:border-primary/30 transition-colors"
-            aria-label={simulationWorkspace.resetLabel}
-            title={simulationWorkspace.resetLabel}
-          >
-            <span className="material-symbols-outlined text-2xl">restart_alt</span>
-          </button>
-        </div>
-      </div>
-
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-200 bg-white">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined text-lg">smart_toy</span>
-              </div>
-            <h3 className="font-bold text-slate-900">{simulationWorkspace.panelTitle}</h3>
-          </div>
-          <div className="mt-3">
-            {renderQuickActions(
-              blueprint.quickActions.simulation,
-              (prompt) => void sendStageMessage('simulation', prompt),
-              'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100',
-            )}
-          </div>
-        </div>
-
-        <div className="p-4 border-b border-slate-100 grid grid-cols-1 gap-3">
-          {simulationWorkspace.mode === 'robotics' ? (
-            <>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">测试场景</div>
-                <select value={terrainMode} onChange={(event) => setTerrainMode(event.target.value as typeof terrainMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>平整教室地面</option>
-                  <option>缓坡草地</option>
-                  <option>碎石障碍路面</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">步态模式</div>
-                <select value={gaitMode} onChange={(event) => setGaitMode(event.target.value as typeof gaitMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>三角步态</option>
-                  <option>波浪步态</option>
-                  <option>谨慎低速步态</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">任务载荷</div>
-                <select value={payloadMode} onChange={(event) => setPayloadMode(event.target.value as typeof payloadMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>轻载</option>
-                  <option>标准</option>
-                  <option>重载</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>稳定优先</span>
-                  <span>{stabilityBias}</span>
-                </div>
-                <input type="range" min={40} max={95} value={stabilityBias} onChange={(event) => setStabilityBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>速度优先</span>
-                  <span>{speedBias}</span>
-                </div>
-                <input type="range" min={35} max={90} value={speedBias} onChange={(event) => setSpeedBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-            </>
-          ) : simulationWorkspace.mode === 'lighting' ? (
-            <>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">空间场景</div>
-                <select value={lightingScene} onChange={(event) => setLightingScene(event.target.value as typeof lightingScene)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>普通教室</option>
-                  <option>共享讨论区</option>
-                  <option>展示教室</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">时间段</div>
-                <select value={lightingTime} onChange={(event) => setLightingTime(event.target.value as typeof lightingTime)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>清晨</option>
-                  <option>正午</option>
-                  <option>傍晚</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">照明策略</div>
-                <select value={lightingStrategy} onChange={(event) => setLightingStrategy(event.target.value as typeof lightingStrategy)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>自然光优先</option>
-                  <option>均衡照明</option>
-                  <option>展陈聚焦</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">活动模式</div>
-                <select value={occupancyMode} onChange={(event) => setOccupancyMode(event.target.value as typeof occupancyMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>安静自习</option>
-                  <option>小组讨论</option>
-                  <option>成果展示</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>自然光权重</span>
-                  <span>{daylightBias}</span>
-                </div>
-                <input type="range" min={40} max={90} value={daylightBias} onChange={(event) => setDaylightBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>舒适度优先</span>
-                  <span>{comfortBias}</span>
-                </div>
-                <input type="range" min={45} max={95} value={comfortBias} onChange={(event) => setComfortBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-            </>
-          ) : simulationWorkspace.mode === 'system' ? (
-            <>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">联动场景</div>
-                <select value={systemScene} onChange={(event) => setSystemScene(event.target.value as typeof systemScene)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>教室联动</option>
-                  <option>环境监测</option>
-                  <option>移动任务</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">执行方式</div>
-                <select value={runtimeMode} onChange={(event) => setRuntimeMode(event.target.value as typeof runtimeMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>传感触发</option>
-                  <option>定时执行</option>
-                  <option>混合联动</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">测试重点</div>
-                <select value={testFocus} onChange={(event) => setTestFocus(event.target.value as typeof testFocus)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>稳定执行</option>
-                  <option>实时反馈</option>
-                  <option>能耗控制</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>联动稳定优先</span>
-                  <span>{reliabilityBias}</span>
-                </div>
-                <input type="range" min={40} max={95} value={reliabilityBias} onChange={(event) => setReliabilityBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>响应效率优先</span>
-                  <span>{responseBias}</span>
-                </div>
-                <input type="range" min={35} max={92} value={responseBias} onChange={(event) => setResponseBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-            </>
-          ) : simulationWorkspace.mode === 'interaction' ? (
-            <>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">体验场景</div>
-                <select value={interactionScene} onChange={(event) => setInteractionScene(event.target.value as typeof interactionScene)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>课堂引导</option>
-                  <option>作品展示</option>
-                  <option>情绪互动</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">反馈方式</div>
-                <select value={interactionStyle} onChange={(event) => setInteractionStyle(event.target.value as typeof interactionStyle)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>对话反馈</option>
-                  <option>动作可视化</option>
-                  <option>多媒介联动</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">参与模式</div>
-                <select value={audienceMode} onChange={(event) => setAudienceMode(event.target.value as typeof audienceMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>个人体验</option>
-                  <option>双人协作</option>
-                  <option>多人参与</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>理解清晰优先</span>
-                  <span>{clarityBias}</span>
-                </div>
-                <input type="range" min={45} max={95} value={clarityBias} onChange={(event) => setClarityBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>沉浸参与优先</span>
-                  <span>{immersionBias}</span>
-                </div>
-                <input type="range" min={35} max={92} value={immersionBias} onChange={(event) => setImmersionBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">实施场景</div>
-                <select value={genericScenario} onChange={(event) => setGenericScenario(event.target.value as typeof genericScenario)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>课堂实施</option>
-                  <option>成果展示</option>
-                  <option>活动体验</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">推进方式</div>
-                <select value={genericApproach} onChange={(event) => setGenericApproach(event.target.value as typeof genericApproach)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>无代码实施</option>
-                  <option>脚本辅助</option>
-                  <option>混合实现</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">模拟重点</div>
-                <select value={genericFocus} onChange={(event) => setGenericFocus(event.target.value as typeof genericFocus)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-                  <option>流程顺畅</option>
-                  <option>互动参与</option>
-                  <option>材料可行</option>
-                </select>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>可执行度优先</span>
-                  <span>{genericFeasibilityBias}</span>
-                </div>
-                <input type="range" min={40} max={95} value={genericFeasibilityBias} onChange={(event) => setGenericFeasibilityBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="flex items-center justify-between text-xs font-black text-slate-500">
-                  <span>参与感优先</span>
-                  <span>{genericEngagementBias}</span>
-                </div>
-                <input type="range" min={35} max={90} value={genericEngagementBias} onChange={(event) => setGenericEngagementBias(Number(event.target.value))} className="mt-3 w-full accent-primary" />
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="p-4 space-y-3 border-b border-slate-100">
-          {simulationOutput.metrics.map((metric) => (
-            <div key={metric.label}>
-              <div className="flex items-center justify-between text-xs font-black text-slate-500 mb-1">
-                <span>{metric.label}</span>
-                <span>{metric.value}</span>
-              </div>
-              <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full rounded-full bg-[linear-gradient(90deg,#14b8a6,#38bdf8)]" style={{ width: `${metric.value}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="p-4 border-b border-slate-100">
-          <div className="rounded-2xl border border-[#d7f7f2] bg-[linear-gradient(135deg,rgba(236,253,250,0.95),rgba(239,246,255,0.95))] px-4 py-3">
-            <div className="text-[10px] uppercase tracking-[0.24em] font-black text-[#0f766e]">模拟结论</div>
-            <div className="mt-2 text-sm font-semibold leading-7 text-slate-700">{simulationOutput.verdict}</div>
-          </div>
-          <div className="mt-3 space-y-2">
-            {simulationOutput.nextActions.map((item) => (
-              <div key={item} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                {item}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/60">
-          {chatMessages.slice(-5).map((msg, idx) => (
-            <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'ai' ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-500'}`}>
-                <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
-              </div>
-              <div className={`max-w-[85%] p-3 rounded-2xl text-xs font-medium leading-6 ${msg.role === 'user' ? 'bg-primary text-white rounded-tr-none' : 'bg-white text-gray-700 rounded-tl-none border border-slate-200'}`}>
-                {msg.text}
-              </div>
-            </div>
-          ))}
-          <div ref={simulationChatEndRef} />
-        </div>
-
-        <div className="p-4 border-t border-slate-200 bg-white">
-          <div className="relative">
-            <textarea
-              value={inputMsg}
-              onChange={(event) => setInputMsg(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  void sendStageMessage('simulation', inputMsg);
-                }
-              }}
-              placeholder="让 AI 帮你解释这次模拟、生成改进建议或整理答辩说法..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 pr-12 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none h-24"
-            />
-            <button
-              onClick={() => void sendStageMessage('simulation', inputMsg)}
-              className="absolute bottom-3 right-3 p-2 bg-primary hover:bg-primary-dark text-white rounded-lg transition-colors shadow-sm flex items-center justify-center"
+        <AnimatePresence initial={false}>
+          {isEngineeringAssistantOpen ? (
+            <motion.div
+              initial={{ opacity: 0, x: -20, y: 20 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: -20, y: 20 }}
+              transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+              className={engineeringAssistantClass}
             >
-              <span className="material-symbols-outlined text-sm">send</span>
+              <div className="shrink-0 flex items-center justify-between border-b border-white/10 bg-[#111827]/96 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-400/10 text-cyan-300 shadow-sm">
+                    <span className="material-symbols-outlined text-lg">smart_toy</span>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-white">工程深化助手</div>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-300">对话轻浮层</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsEngineeringSidebarCollapsed(true)}
+                  className="rounded-lg p-2 transition-colors hover:bg-white/5"
+                  title="收起助手"
+                >
+                  <span className="material-symbols-outlined text-xl text-cyan-300">close_fullscreen</span>
+                </button>
+              </div>
+
+              <div className="shrink-0 border-b border-white/10 px-4 py-3">
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {blueprint.quickActions.engineering.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={() => void sendStageMessage('engineering', action.prompt)}
+                      className="shrink-0 rounded-full border border-cyan-300/20 bg-cyan-400/10 px-3 py-1.5 text-xs font-black text-cyan-200 transition-colors hover:bg-cyan-400/20"
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#0f172a]/96 px-4 py-4">
+                {chatMessages.map((msg, idx) => (
+                  <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${msg.role === 'ai' ? 'bg-cyan-400/10 text-cyan-300' : 'bg-slate-700 text-slate-200'}`}>
+                      <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
+                    </div>
+                    <div className={`max-w-[86%] rounded-2xl p-3 text-sm font-medium leading-relaxed shadow-sm ${msg.role === 'user' ? 'rounded-tr-none bg-cyan-500 text-white' : 'rounded-tl-none border border-white/10 bg-[#172033] text-slate-200'}`}>
+                      {msg.text}
+                    </div>
+                  </div>
+                ))}
+                <div ref={engineeringChatEndRef} />
+              </div>
+
+              <div className="shrink-0 border-t border-white/10 bg-[#111827]/98 p-4">
+                <div className="relative">
+                  <textarea
+                    value={inputMsg}
+                    onChange={(event) => setInputMsg(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        void sendStageMessage('engineering', inputMsg);
+                      }
+                    }}
+                    placeholder={engineeringWorkspace.inputPlaceholder}
+                    className="h-24 w-full resize-none rounded-2xl border border-white/10 bg-[#172033] p-3 pr-12 text-sm text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/30 focus:ring-2 focus:ring-cyan-400/15"
+                  />
+                  <button
+                    onClick={() => void sendStageMessage('engineering', inputMsg)}
+                    className="absolute bottom-3 right-3 flex items-center justify-center rounded-xl bg-cyan-500 p-2 text-white shadow-sm transition-colors hover:bg-cyan-600"
+                  >
+                    <span className="material-symbols-outlined text-sm">send</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.button
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              type="button"
+              onClick={() => setIsEngineeringSidebarCollapsed(false)}
+              className={engineeringAssistantToggleClass}
+            >
+              <span className="material-symbols-outlined text-base">auto_awesome</span>
+              AI 助手
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  const renderSimulation = () => {
+    const isSimulationAssistantOpen = !isSimulationAssistantCollapsed;
+    const simulationCanvasClass = isCompactViewport
+      ? 'relative mx-4 mt-24 h-[620px] overflow-hidden rounded-[28px] border border-slate-200 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm'
+      : `absolute inset-4 top-24 overflow-hidden rounded-[28px] border border-slate-200 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-sm transition-[left,bottom] duration-300 ${
+          isSimulationAssistantOpen ? 'bottom-[calc(min(340px,46%)+1.25rem)] xl:bottom-4 xl:left-[388px] 2xl:left-[408px]' : ''
+        }`;
+    const simulationAssistantClass = isCompactViewport
+      ? 'relative mx-4 mt-4 flex min-h-0 h-[650px] flex-col overflow-hidden rounded-[28px] border border-sky-200 bg-white/94 shadow-[0_24px_80px_rgba(56,189,248,0.14)] backdrop-blur-xl'
+      : 'absolute inset-x-4 bottom-4 z-30 flex min-h-0 h-[min(340px,46%)] flex-col overflow-hidden rounded-[28px] border border-sky-200 bg-white/94 shadow-[0_24px_80px_rgba(56,189,248,0.14)] backdrop-blur-xl xl:inset-x-auto xl:left-4 xl:top-24 xl:bottom-4 xl:h-auto xl:w-[360px] 2xl:w-[380px]';
+    const simulationAssistantToggleClass = isCompactViewport
+      ? 'relative mt-4 ml-4 inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/92 px-4 py-2 text-sm font-black text-sky-700 shadow-lg shadow-sky-100/40 backdrop-blur-md transition-colors hover:bg-sky-50'
+      : 'absolute left-4 top-24 z-30 flex items-center gap-2 rounded-full border border-sky-200 bg-white/92 px-4 py-2 text-sm font-black text-sky-700 shadow-lg shadow-sky-100/40 backdrop-blur-md transition-colors hover:bg-sky-50';
+
+    return (
+      <div className={`relative rounded-[32px] border border-slate-200 bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_100%)] shadow-sm ${isCompactViewport ? 'min-h-[1060px] overflow-visible pb-4' : 'h-full overflow-hidden'}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.12),transparent_26%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.10),transparent_24%)]" />
+
+        <div className="absolute inset-x-4 top-4 z-20 flex flex-wrap items-center gap-3">
+          <div className="rounded-2xl border border-white/70 bg-white/88 px-4 py-3 shadow-sm backdrop-blur-md">
+            <div className="text-[10px] font-black uppercase tracking-[0.24em] text-sky-400">模拟画布</div>
+            <h3 className="mt-1 text-lg font-black text-slate-900">{simulationWorkspace.panelTitle}</h3>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsSimulationAssistantCollapsed((value) => !value)}
+              className="flex items-center gap-2 rounded-full border border-sky-200 bg-white/92 px-4 py-2 text-sm font-black text-sky-700 shadow-sm backdrop-blur-md transition-colors hover:bg-sky-50"
+            >
+              <span className="material-symbols-outlined text-base">{isSimulationAssistantOpen ? 'dock_to_left' : 'dock_to_right'}</span>
+              {isSimulationAssistantOpen ? '隐藏 AI 助手' : '打开 AI 助手'}
+            </button>
+            <button
+              onClick={handleRun}
+              disabled={isRunning}
+              className={`rounded-full px-4 py-2 text-sm font-black shadow-sm transition-all ${isRunning ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-500 text-white hover:bg-emerald-600'}`}
+            >
+              {isRunning ? '模拟中...' : simulationWorkspace.runLabel}
             </button>
           </div>
         </div>
+
+        <div className={simulationCanvasClass}>
+          <InfiniteWorkspace
+            stage="simulation"
+            workspace={workspaceStore.simulation}
+            setWorkspace={(value) => updateWorkspaceStage('simulation', value)}
+            accentClassName="text-sky-700"
+            accentBorderClassName="border-sky-200"
+            accentSoftClassName="bg-sky-50"
+            gridClassName="bg-[linear-gradient(rgba(56,189,248,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.08)_1px,transparent_1px)] [background-size:32px_32px]"
+          >
+            <div data-workspace-interactive="true" className="absolute left-[240px] top-[110px] h-[1100px] w-[1280px] rounded-[32px] border border-white/70 bg-slate-100 shadow-[0_28px_80px_rgba(15,23,42,0.18)]">
+              <div className="absolute inset-0 rounded-[32px] bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9),linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9)] [background-position:0_0,10px_10px] [background-size:20px_20px]" />
+
+              <div className="relative flex h-full flex-col">
+                <div className="relative flex-1 flex items-center justify-center">
+                  {simulationWorkspace.mode === 'robotics' ? (
+                    <div className="relative h-[460px] w-[460px] rounded-full border-8 border-white bg-white shadow-2xl flex items-center justify-center">
+                      <motion.img
+                        src={projectMeta?.image ?? IMAGES.hexapod}
+                        animate={{ rotate: rotation }}
+                        transition={{ type: 'spring', stiffness: 60 }}
+                        className="relative z-10 w-80 object-contain"
+                        alt="机器人模拟"
+                      />
+                      {isRunning ? <div className="absolute inset-0 animate-spin rounded-full border-[8px] border-primary border-t-transparent" /> : null}
+                    </div>
+                  ) : (
+                    <div className="relative w-[920px] aspect-[16/10] overflow-hidden rounded-[32px] border-8 border-white bg-white shadow-2xl">
+                      <img src={projectMeta?.image ?? IMAGES.hexapod} className="h-full w-full object-cover" alt="场景模拟" />
+                      <div className={`absolute inset-0 ${simulationWorkspace.mode === 'lighting' ? 'bg-[linear-gradient(135deg,rgba(250,204,21,0.18),rgba(14,165,233,0.12))]' : 'bg-[linear-gradient(135deg,rgba(16,185,129,0.14),rgba(59,130,246,0.10))]'}`} />
+                      {isRunning ? <div className="absolute inset-0 animate-pulse bg-white/15" /> : null}
+                      <div className="absolute bottom-6 left-6 right-6 rounded-2xl bg-white/92 px-5 py-4 text-sm font-semibold leading-7 text-slate-700 shadow-lg">
+                        {simulationWorkspace.sceneCaption}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="absolute left-6 top-6 max-w-sm rounded-3xl border border-slate-200 bg-white/95 px-5 py-4 shadow-lg">
+                    <div className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">{simulationWorkspace.goalTitle}</div>
+                    <div className="mt-2 text-sm font-semibold leading-7 text-slate-700">{simulationWorkspace.goalText}</div>
+                  </div>
+
+                  <div className="absolute bottom-6 left-6 right-6 h-44 overflow-y-auto rounded-2xl border border-white/10 bg-black/80 p-6 font-mono text-sm text-green-400 shadow-2xl backdrop-blur-md">
+                    {simulationLogs.map((line) => (
+                      <div key={line} className="mb-1">
+                        &gt; {line}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative z-10 flex h-24 items-center justify-center gap-4 border-t border-slate-200 bg-white px-6 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
+                  <button
+                    onClick={handleRun}
+                    disabled={isRunning}
+                    className={`flex h-14 items-center gap-3 rounded-full px-9 text-lg font-black shadow-lg transition-all ${isRunning ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-green-500 text-white hover:bg-green-600 hover:scale-105 hover:shadow-green-500/40 active:scale-95'}`}
+                  >
+                    <span className="material-symbols-outlined text-3xl">{isRunning ? 'hourglass_empty' : 'play_arrow'}</span>
+                    {isRunning ? '模拟中...' : simulationWorkspace.runLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRotation(0);
+                      setSimulationLogs(getSimulationIdleLogs(simulationWorkspace.mode));
+                    }}
+                    className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-200 text-slate-500 transition-colors hover:border-primary/30 hover:bg-slate-50 hover:text-primary"
+                    aria-label={simulationWorkspace.resetLabel}
+                    title={simulationWorkspace.resetLabel}
+                  >
+                    <span className="material-symbols-outlined text-2xl">restart_alt</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </InfiniteWorkspace>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {isSimulationAssistantOpen ? (
+            <motion.div
+              initial={{ opacity: 0, x: -20, y: 20 }}
+              animate={{ opacity: 1, x: 0, y: 0 }}
+              exit={{ opacity: 0, x: -20, y: 20 }}
+              transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+              className={simulationAssistantClass}
+            >
+              <div className="shrink-0 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <span className="material-symbols-outlined text-lg">smart_toy</span>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900">{simulationWorkspace.panelTitle}</h3>
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-400">对话轻浮层</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsSimulationAssistantCollapsed(true)}
+                  className="rounded-lg p-2 transition-colors hover:bg-slate-100"
+                  title="收起助手"
+                >
+                  <span className="material-symbols-outlined text-xl text-sky-600">close_fullscreen</span>
+                </button>
+              </div>
+
+              <div className="shrink-0 border-b border-slate-100 px-4 py-3">
+                {renderQuickActions(
+                  blueprint.quickActions.simulation,
+                  (prompt) => void sendStageMessage('simulation', prompt),
+                  'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100',
+                )}
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-slate-50/70">
+                <div className="grid grid-cols-1 gap-3">
+                  {simulationWorkspace.mode === 'robotics' ? (
+                    <>
+                      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                        <div className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">测试场景</div>
+                        <select value={terrainMode} onChange={(event) => setTerrainMode(event.target.value as typeof terrainMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
+                          <option>平整教室地面</option>
+                          <option>缓坡草地</option>
+                          <option>碎石障碍路面</option>
+                        </select>
+                      </div>
+                      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                        <div className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">步态模式</div>
+                        <select value={gaitMode} onChange={(event) => setGaitMode(event.target.value as typeof gaitMode)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
+                          <option>三角步态</option>
+                          <option>波浪步态</option>
+                          <option>谨慎低速步态</option>
+                        </select>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {simulationOutput.metrics.map((metric) => (
+                    <div key={metric.label}>
+                      <div className="mb-1 flex items-center justify-between text-xs font-black text-slate-500">
+                        <span>{metric.label}</span>
+                        <span>{metric.value}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                        <div className="h-full rounded-full bg-[linear-gradient(90deg,#14b8a6,#38bdf8)]" style={{ width: `${metric.value}%` }} />
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="rounded-2xl border border-[#d7f7f2] bg-[linear-gradient(135deg,rgba(236,253,250,0.95),rgba(239,246,255,0.95))] px-4 py-3">
+                    <div className="text-[10px] font-black uppercase tracking-[0.24em] text-[#0f766e]">模拟结论</div>
+                    <div className="mt-2 text-sm font-semibold leading-7 text-slate-700">{simulationOutput.verdict}</div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {simulationOutput.nextActions.map((item) => (
+                      <div key={item} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                        {item}
+                      </div>
+                    ))}
+                  </div>
+
+                  {chatMessages.slice(-5).map((msg, idx) => (
+                    <div key={`${msg.role}-${idx}`} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                      <div className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${msg.role === 'ai' ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-500'}`}>
+                        <span className="material-symbols-outlined text-sm">{msg.role === 'ai' ? 'smart_toy' : 'person'}</span>
+                      </div>
+                      <div className={`max-w-[85%] rounded-2xl p-3 text-xs font-medium leading-6 ${msg.role === 'user' ? 'rounded-tr-none bg-primary text-white' : 'rounded-tl-none border border-slate-200 bg-white text-gray-700'}`}>
+                        {msg.text}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={simulationChatEndRef} />
+                </div>
+              </div>
+
+              <div className="shrink-0 border-t border-slate-200 bg-white p-4">
+                <div className="relative">
+                  <textarea
+                    value={inputMsg}
+                    onChange={(event) => setInputMsg(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        void sendStageMessage('simulation', inputMsg);
+                      }
+                    }}
+                    placeholder="让 AI 帮你解释这次模拟、生成改进建议或整理答辩说法..."
+                    className="h-24 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 pr-12 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                  <button
+                    onClick={() => void sendStageMessage('simulation', inputMsg)}
+                    className="absolute bottom-3 right-3 flex items-center justify-center rounded-xl bg-primary p-2 text-white shadow-sm transition-colors hover:bg-primary-dark"
+                  >
+                    <span className="material-symbols-outlined text-sm">send</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.button
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              type="button"
+              onClick={() => setIsSimulationAssistantCollapsed(false)}
+              className={simulationAssistantToggleClass}
+            >
+              <span className="material-symbols-outlined text-base">auto_awesome</span>
+              AI 助手
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
-  );
+    );
+  };
+
+  const isSidebarExpanded = !isSidebarCollapsed;
 
   return (
-    <div className="flex w-full h-full bg-background-light overflow-hidden relative">
+    <div className={`relative flex w-full flex-col bg-background-light ${isCompactViewport ? 'min-h-full overflow-y-auto' : 'h-full overflow-hidden'}`}>
       <AnimatePresence>
         {showOnboarding ? (
           <motion.div
@@ -2703,96 +3368,147 @@ export const classroomLightingPresets = presets;
         ) : null}
       </AnimatePresence>
 
-      <div className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm z-10 shrink-0">
-        <div className="p-5 border-b border-slate-100">
-          <AikeGradientTitle title="Aike IDE" subtitle="沉浸式AI交互板" />
-        </div>
-
-        <div className="px-4 pt-4">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="mt-4">
-              {isCustomProject ? (
-                <>
-                  <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">新建项目名称</div>
-                  <input
-                    value={customProjectName}
-                    onChange={(event) => setCustomProjectName(event.target.value)}
-                    placeholder="例如：校园节能机器人"
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition-colors focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-                  />
-                  {renderProjectSwitcher('继续已有项目')}
-                </>
-              ) : (
-                <>
-                  <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">课程接入</div>
-                  <div className="mt-2 text-sm font-black text-slate-900">{blueprint.title}</div>
-                  {renderProjectSwitcher('切换项目')}
-                </>
-              )}
+      <div className={`relative z-[120] gap-3 px-4 pt-4 shrink-0 ${isPhoneViewport ? 'flex flex-col' : 'flex items-stretch'}`}>
+        <div
+          className={`relative z-[80] shrink-0 ${isPhoneViewport ? 'w-full' : isCompactViewport ? 'w-[228px]' : 'w-64'}`}
+          onMouseEnter={() => {
+            if (!isPhoneViewport) setIsSidebarCollapsed(false);
+          }}
+          onMouseLeave={() => {
+            if (!isPhoneViewport) setIsSidebarCollapsed(true);
+          }}
+        >
+          <div className="rounded-[28px] border border-slate-200 bg-white/97 px-5 py-4 shadow-[0_18px_48px_rgba(15,23,42,0.12)] backdrop-blur-md">
+            <div className="flex items-center justify-between gap-3">
+              <div className="overflow-hidden whitespace-nowrap">
+                <AikeGradientTitle title="Aike IDE" subtitle="沉浸式AI交互板" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed((value) => !value)}
+                className="rounded-lg p-2 shrink-0 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                title={isSidebarExpanded ? '收起阶段面板' : '展开阶段面板'}
+                aria-label={isSidebarExpanded ? '收起阶段面板' : '展开阶段面板'}
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ rotate: isSidebarExpanded ? 180 : 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="material-symbols-outlined text-slate-400 text-xl"
+                >
+                  expand_more
+                </motion.span>
+              </button>
             </div>
           </div>
-        </div>
 
-        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-2">
-          {STAGES.map((stage, index) => {
-            const isActive = currentStage === stage.id;
-            const isCompleted = STAGES.findIndex((item) => item.id === currentStage) > index;
-            const readyValue = stageReadyMap[stage.id];
-
-            return (
-              <div key={stage.id} className="relative">
-                {index !== STAGES.length - 1 ? (
-                  <div className={`absolute left-[26px] top-10 bottom-[-18px] w-0.5 ${isCompleted ? 'bg-primary' : 'bg-slate-100'} z-0`} />
-                ) : null}
-
-                <button
-                  onClick={() => setCurrentStage(stage.id)}
-                  className={`relative z-10 w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all duration-300 border-2 ${isActive ? 'bg-primary/5 border-primary shadow-sm' : 'bg-transparent border-transparent hover:bg-slate-50'}`}
-                >
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-300 ${isActive ? 'bg-primary text-white shadow-md' : isCompleted ? 'bg-green-100 text-green-600' : 'bg-slate-100 text-slate-400'}`}>
-                    {isCompleted ? <span className="material-symbols-outlined text-lg">check</span> : <span className="material-symbols-outlined text-lg">{stage.icon}</span>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className={`text-sm font-bold ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>{stage.label}</div>
-                    <div className="text-[10px] text-gray-400 font-medium">{stage.subLabel}</div>
-                    <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div className="h-full rounded-full bg-[linear-gradient(90deg,#14b8a6,#38bdf8)]" style={{ width: `${readyValue}%` }} />
+          <AnimatePresence>
+            {isSidebarExpanded ? (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.992 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.995 }}
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                className={`z-[140] overflow-hidden rounded-[28px] border border-slate-200 bg-white/98 shadow-[0_20px_64px_rgba(15,23,42,0.14)] backdrop-blur-md ${isPhoneViewport ? 'relative mt-3 w-full' : 'absolute left-0 top-[calc(100%+12px)] w-full max-h-[calc(100vh-180px)]'}`}
+              >
+                <div className="px-4 pt-4 overflow-hidden">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="mt-4">
+                      {isCustomProject ? (
+                        <>
+                          <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">新建项目名称</div>
+                          <input
+                            value={customProjectName}
+                            onChange={(event) => setCustomProjectName(event.target.value)}
+                            placeholder="例如：校园节能机器人"
+                            className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition-colors focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+                          />
+                          {renderProjectSwitcher('继续已有项目')}
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[10px] uppercase tracking-[0.24em] font-black text-slate-400">课程接入</div>
+                          <div className="mt-2 text-sm font-black text-slate-900">{blueprint.title}</div>
+                          {renderProjectSwitcher('切换项目')}
+                        </>
+                      )}
                     </div>
                   </div>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+                </div>
 
-      <div className="flex-1 flex flex-col relative h-full min-w-0 z-10">
-        <header className="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-6 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-gray-400 text-sm">当前阶段:</span>
-            <span className="px-3 py-1 rounded-full text-sm font-bold bg-primary/10 text-primary flex items-center gap-1">
+                <div className="overflow-y-auto px-3 py-4 space-y-2 max-h-[calc(100vh-360px)]">
+                  {STAGES.map((stage, index) => {
+                    const isActive = currentStage === stage.id;
+                    const isCompleted = STAGES.findIndex((item) => item.id === currentStage) > index;
+                    const readyValue = stageReadyMap[stage.id];
+
+                    return (
+                      <div key={stage.id} className="relative">
+                        {index !== STAGES.length - 1 ? (
+                          <div className={`absolute left-[26px] top-10 bottom-[-18px] w-0.5 ${isCompleted ? 'bg-primary' : 'bg-slate-100'} z-0`} />
+                        ) : null}
+
+                        <button
+                          onClick={() => setCurrentStage(stage.id)}
+                          className={`relative z-10 w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all duration-300 border-2 ${isActive ? 'bg-primary/5 border-primary shadow-sm' : 'bg-transparent border-transparent hover:bg-slate-50'}`}
+                        >
+                          <motion.div
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${isActive ? 'bg-primary text-white shadow-lg shadow-primary/25' : isCompleted ? 'bg-green-100 text-green-600 shadow-sm' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+                          >
+                            {isCompleted ? <span className="material-symbols-outlined text-xl">check</span> : <span className="material-symbols-outlined text-xl">{stage.icon}</span>}
+                          </motion.div>
+                          <div className="min-w-0 flex-1 overflow-hidden">
+                            <div className={`text-sm font-bold ${isActive ? 'text-gray-900' : 'text-gray-500'}`}>{stage.label}</div>
+                            <div className="text-[10px] text-gray-400 font-medium">{stage.subLabel}</div>
+                            <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                              <motion.div
+                                initial={false}
+                                animate={{ width: `${readyValue}%` }}
+                                transition={{ duration: 0.5, ease: 'easeOut' }}
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-500"
+                              />
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+
+        <header className={`rounded-[28px] border border-slate-200 bg-white/97 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur-md shrink-0 min-w-0 ${isPhoneViewport ? 'flex flex-col items-stretch gap-3 px-4 py-3' : isCompactViewport ? 'flex-1 flex items-center justify-between gap-2 px-3 py-3' : 'h-[88px] flex-1 flex items-center justify-between px-6'}`}>
+          <div className={`flex min-w-0 items-center gap-2 ${isPhoneViewport ? 'flex-wrap' : 'flex-1 overflow-hidden'}`}>
+            <span className={`text-gray-400 ${isCompactViewport ? 'text-xs shrink-0' : 'text-sm'}`}>当前阶段:</span>
+            <span className={`min-w-0 max-w-full rounded-full font-bold bg-primary/10 text-primary flex items-center gap-1 ${isCompactViewport ? 'px-2.5 py-1 text-xs' : 'px-3 py-1 text-sm'}`}>
               <span className="material-symbols-outlined text-base">{STAGES.find((item) => item.id === currentStage)?.icon}</span>
-              {STAGES.find((item) => item.id === currentStage)?.subLabel}
+              <span className="truncate">{STAGES.find((item) => item.id === currentStage)?.subLabel}</span>
             </span>
-            <span className={`rounded-full border px-3 py-1 text-xs font-black ${syncTheme.className}`}>{syncTheme.label}</span>
+            <span className={`rounded-full border font-black shrink-0 ${syncTheme.className} ${isCompactViewport ? 'px-2 py-1 text-[10px]' : 'px-3 py-1 text-xs'}`}>{syncTheme.label}</span>
           </div>
 
-          <div className="flex gap-3">
-            <button className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-slate-100 rounded-lg flex items-center gap-2 transition-colors">
-              <span className="material-symbols-outlined text-lg">save</span>
-              保存
+          <div className={`flex items-center gap-2 shrink-0 ${isPhoneViewport ? 'justify-end' : ''}`}>
+            <button className={`${isCompactViewport ? 'h-10 px-3 text-xs' : 'px-4 py-2 text-sm'} whitespace-nowrap font-medium text-gray-600 hover:bg-slate-100 rounded-lg flex items-center gap-1.5 transition-colors`}>
+              <span className={`material-symbols-outlined ${isCompactViewport ? 'text-base' : 'text-lg'}`}>save</span>
+              <span>保存</span>
             </button>
             <button
               onClick={nextStage}
-              className="px-5 py-2 bg-gradient-to-r from-primary to-primary-dark text-white text-sm font-bold rounded-lg shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all flex items-center gap-2"
+              className={`${isCompactViewport ? 'h-10 px-4 text-xs' : 'px-5 py-2 text-sm'} whitespace-nowrap bg-gradient-to-r from-primary to-primary-dark text-white font-bold rounded-lg shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all flex items-center gap-1.5`}
             >
               下一步
-              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+              <span className={`material-symbols-outlined ${isCompactViewport ? 'text-base' : 'text-lg'}`}>arrow_forward</span>
             </button>
           </div>
         </header>
+      </div>
 
-        <div className="flex-1 overflow-hidden p-6 bg-slate-50/50 relative">
+      <div className={`px-4 pb-4 pt-3 bg-slate-50/50 relative ${isCompactViewport ? 'overflow-visible' : 'flex-1 overflow-hidden min-h-0'}`}>
+        <div className={`${isCompactViewport ? 'overflow-visible' : 'h-full overflow-hidden'} rounded-[28px]`}>
           {currentStage === 'brainstorm'
             ? renderBrainstorm()
             : currentStage === 'modeling'

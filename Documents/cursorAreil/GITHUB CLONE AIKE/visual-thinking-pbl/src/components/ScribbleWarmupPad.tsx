@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Brush, Eraser, RotateCcw, Undo2 } from 'lucide-react';
+import { Brush, Eraser, RotateCcw, Undo2, Save } from 'lucide-react';
 
 type WarmupExample = {
   id: string;
@@ -12,9 +12,12 @@ type ScribbleWarmupPadProps = {
   examples: WarmupExample[];
 };
 
-const BRUSH_COLORS = ['#111827', '#ef8d63', '#4d96ff', '#6bcb77', '#ffffff'];
+const BRUSH_COLORS = [
+  '#000000', '#7d7d7d', '#870014', '#ec1c23', '#ff7e26', '#fef200', '#22b14b', '#00a1e7', 
+  '#3f47cc', '#a349a4', '#ffffff', '#c3c3c3', '#b97a56', '#ffaec8', '#ffc90d', '#efe4b0'
+];
 const BRUSH_SIZES = [4, 8, 14];
-const CANVAS_HEIGHT = 360;
+const CANVAS_HEIGHT = 500; // Increased to match the container better
 const CANVAS_BACKGROUND = '#fffdf6';
 
 export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) {
@@ -129,12 +132,20 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
     };
   };
 
-  const drawSegment = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+  const drawSegment = (from: { x: number; y: number }, to: { x: number; y: number }, event?: React.PointerEvent<HTMLCanvasElement>) => {
     const ctx = getCanvasContext();
     if (!ctx) return;
 
     ctx.strokeStyle = toolMode === 'eraser' ? CANVAS_BACKGROUND : brushColor;
-    ctx.lineWidth = brushSize;
+    
+    // Support Apple Pencil pressure (pressure > 0 when touching)
+    let currentWidth = brushSize;
+    if (toolMode === 'brush' && event && event.pointerType === 'pen' && event.pressure > 0) {
+      // Apple Pencil pressure is usually 0.0 ~ 1.0. We scale it up so pressing hard makes a thicker line.
+      currentWidth = Math.max(1, event.pressure * brushSize * 2.5);
+    }
+    
+    ctx.lineWidth = currentWidth;
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
@@ -149,14 +160,14 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
     isDrawingRef.current = true;
     lastPointRef.current = point;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drawSegment(point, point);
+    drawSegment(point, point, event);
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current || !lastPointRef.current) return;
     const point = getPoint(event);
     if (!point) return;
-    drawSegment(lastPointRef.current, point);
+    drawSegment(lastPointRef.current, point, event);
     lastPointRef.current = point;
   };
 
@@ -199,7 +210,7 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
             {examples.map((example) => (
               <div
                 key={example.id}
-                className="overflow-hidden rounded-[1.6rem] border-4 border-on-surface bg-white shadow-[5px_5px_0px_0px_rgba(31,41,55,0.1)]"
+                className="overflow-hidden rounded-[1.6rem] bg-white shadow-[5px_5px_0px_0px_rgba(31,41,55,0.1)]"
               >
                 <img
                   src={example.src}
@@ -256,33 +267,51 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.4rem] border-2 border-dashed border-on-surface/15 bg-surface-container-lowest px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-white rounded-xl border-2 border-on-surface/10 p-1 mr-1">
+                {BRUSH_SIZES.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setBrushSize(size)}
+                    title={size === 4 ? '细' : size === 8 ? '中' : '粗'}
+                    className={`flex items-center justify-center w-8 h-8 rounded-lg transition-all ${
+                      brushSize === size ? 'bg-primary/10 text-primary' : 'text-on-surface/30 hover:text-on-surface/60'
+                    }`}
+                  >
+                    <div 
+                      className="rounded-full bg-current" 
+                      style={{ width: Math.max(size/1.5, 3), height: Math.max(size/1.5, 3) }} 
+                    />
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setToolMode('brush')}
-                className={`inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-bold transition-all ${
+                title="画笔"
+                className={`inline-flex items-center justify-center rounded-xl border-2 w-12 h-10 text-sm font-bold transition-all ${
                   toolMode === 'brush'
                     ? 'border-on-surface bg-primary text-white'
                     : 'border-on-surface/20 bg-white text-on-surface'
                 }`}
               >
                 <Brush className="h-4 w-4" />
-                画笔
               </button>
               <button
                 type="button"
                 onClick={() => setToolMode('eraser')}
-                className={`inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-bold transition-all ${
+                title="橡皮擦"
+                className={`inline-flex items-center justify-center rounded-xl border-2 w-12 h-10 text-sm font-bold transition-all ${
                   toolMode === 'eraser'
                     ? 'border-on-surface bg-primary text-white'
                     : 'border-on-surface/20 bg-white text-on-surface'
                 }`}
               >
                 <Eraser className="h-4 w-4" />
-                橡皮擦
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-8 gap-1.5 p-1 bg-white rounded-lg border-2 border-on-surface/5">
               {BRUSH_COLORS.map((color) => (
                 <button
                   key={color}
@@ -292,8 +321,8 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
                     setBrushColor(color);
                     setToolMode('brush');
                   }}
-                  className={`h-9 w-9 rounded-full border-[3px] transition-transform ${
-                    brushColor === color ? 'scale-110 border-on-surface' : 'border-white'
+                  className={`h-7 w-7 rounded-md border-2 transition-all ${
+                    brushColor === color ? 'border-on-surface scale-110 shadow-sm' : 'border-transparent'
                   }`}
                   style={{ backgroundColor: color }}
                 />
@@ -305,18 +334,34 @@ export default function ScribbleWarmupPad({ examples }: ScribbleWarmupPadProps) 
                 type="button"
                 onClick={handleUndo}
                 disabled={history.length === 0}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-on-surface bg-white px-4 py-2 text-sm font-bold text-on-surface transition-all disabled:cursor-not-allowed disabled:opacity-40"
+                title="撤回"
+                className="inline-flex items-center justify-center rounded-xl border-2 border-on-surface bg-white w-12 h-10 text-sm font-bold text-on-surface transition-all disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Undo2 className="h-4 w-4" />
-                撤回
               </button>
               <button
                 type="button"
                 onClick={handleClear}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-on-surface bg-white px-4 py-2 text-sm font-bold text-on-surface transition-all"
+                title="清空"
+                className="inline-flex items-center justify-center rounded-xl border-2 border-on-surface bg-white w-12 h-10 text-sm font-bold text-on-surface transition-all"
               >
                 <RotateCcw className="h-4 w-4" />
-                清空
+              </button>
+              <div className="w-px h-8 bg-on-surface/10 mx-1"></div>
+              <button
+                type="button"
+                onClick={() => {
+                  const canvas = canvasRef.current;
+                  if (!canvas) return;
+                  const link = document.createElement('a');
+                  link.download = 'my-scribble.png';
+                  link.href = canvas.toDataURL();
+                  link.click();
+                }}
+                title="保存作品"
+                className="inline-flex items-center justify-center rounded-xl border-2 border-on-surface bg-primary w-12 h-10 text-sm font-bold text-white transition-all shadow-[2px_2px_0px_0px_rgba(31,41,55,1)] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none"
+              >
+                <Save className="h-4 w-4" />
               </button>
             </div>
           </div>

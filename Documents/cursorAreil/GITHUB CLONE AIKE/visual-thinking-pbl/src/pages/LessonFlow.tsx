@@ -7,7 +7,7 @@ import {
   Edit, Eraser, Undo, Send, Brush, Clock, Accessibility, UserCircle, 
   BookOpen, Maximize2, GitBranch, CloudUpload, Plus, Minus, Undo2, Redo2,
   Sparkles, CheckCircle, ArrowDown, MousePointer2, Palette, Zap,
-  Cloud, Star, Heart
+  Cloud, Star, Heart, Camera
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { readLearningProgress, writeLearningProgress } from '@/src/lib/learningProgress';
@@ -23,6 +23,7 @@ const lessons = [
     subtitle: "唤醒你的可视化本能",
     duration: "45 分钟",
     objective: "从乱七八糟的线条中发现生命，\n掌握万物构成的7大基石。",
+    heroImage: "/lesson-1/把它变活背景花纹图.jpg",
     introHook: {
       eyebrow: "课堂热身",
       title: "先看一个有趣的小动画，再开始拆解火柴人的画法",
@@ -37,13 +38,13 @@ const lessons = [
       warmupExamples: [
         {
           id: "messy-lines",
-          src: "/lesson-1-warmup-example-2.png",
+          src: "/lesson-1/lesson-1-warmup-example-2.png",
           title: "先看乱线",
           tip: "先看看这些乱七八糟的线条，想一想它们像不像某个小生命。"
         },
         {
           id: "alive-lines",
-          src: "/lesson-1-warmup-example-3.png",
+          src: "/lesson-1/lesson-1-warmup-example-3.png",
           title: "再看变身",
           tip: "给乱线加上眼睛、嘴巴、手脚以后，它们就会慢慢变成有表情、有动作的小角色。"
         },
@@ -55,10 +56,14 @@ const lessons = [
         title: "点与线的呼吸",
         content: "一切视觉表达都始于一个点。当点开始移动，它就变成了线。学习如何通过控制线条的粗细、虚实和张力，赋予冰冷的几何形状以生命感。这是可视化思维的第一步。",
         focus: "从“看见线条”切换到“感受线条”。",
-        prompt: "先找一条最有生命力的线，再问自己: 它为什么像在呼吸？",
-        keywords: ["点", "线", "张力"],
-        microTask: "试着只用 3 种不同速度的线，画出安静、紧张、轻快。",
-        image: "https://picsum.photos/seed/dot-line/1200/800",
+        keywords: ["点", "线", "呼吸"],
+        microTask: "试着看红色的主角，模仿她的呼吸节奏画线条。",
+        image: "/lesson-1/配合点线面动图效果的配置方案.png",
+        gifs: [
+          "/lesson-1/点线面动图效果1.jpg.gif",
+          "/lesson-1/点线面动图效果。2.jpg.gif",
+          "/lesson-1/未命名作品 20.png"
+        ],
         accent: "FOUNDATION",
         color: "bg-primary-container"
       },
@@ -503,7 +508,17 @@ export default function LessonFlow() {
       />
 
       {/* Hero Section */}
-      <section className="min-h-[56vh] pt-14 pb-4 px-6 relative overflow-hidden bg-surface md:pt-[4.5rem]">
+      <section className="min-h-[85vh] pt-14 pb-8 px-6 relative overflow-hidden bg-surface md:pt-[4.5rem] flex flex-col justify-center">
+        {lesson.id === "1" && (
+          <div className="absolute inset-0 z-0">
+            <img 
+              src="/lesson-1/把它变活背景花纹图.jpg" 
+              className="w-full h-full object-cover opacity-15" 
+              alt="背景花纹"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-surface/20 via-transparent to-surface"></div>
+          </div>
+        )}
         {/* Playful Floating Elements */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <motion.div 
@@ -564,21 +579,7 @@ export default function LessonFlow() {
               {lesson.objective}
             </p>
 
-            {lesson.heroImage ? (
-              <motion.div
-                initial={{ opacity: 0, y: 16, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: 0.2, duration: 0.6 }}
-                className="max-w-5xl mx-auto"
-              >
-                <img
-                  src={lesson.heroImage}
-                  alt={`${lesson.title} 课程引导图`}
-                  className="w-full max-w-4xl mx-auto object-contain"
-                  decoding="async"
-                />
-              </motion.div>
-            ) : null}
+            {/* Note: Do not add back the opaque heroImage rendering block here. The background pattern is sufficient and we don't want a blocking image. */}
           </motion.div>
 
           <motion.div
@@ -745,9 +746,9 @@ export default function LessonFlow() {
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                   <div className="space-y-3">
                     <h2 className="lesson-hannotate-text text-3xl md:text-[2.5rem] leading-[1.45] text-on-surface">
-                      看一个小例子，再把你的乱线角色画出来
+                      让我们赋予他们生命吧！
                     </h2>
-                    <p className="max-w-2xl text-base leading-relaxed text-on-surface/70 md:text-lg">
+                    <p className="w-full text-base leading-relaxed text-on-surface/70 md:text-lg">
                       先观察案例里的乱线是怎么变成角色的，再在右边画板上试一试。你可以照着画，也可以画出一个全新的小伙伴。
                     </p>
                   </div>
@@ -1102,7 +1103,7 @@ function WaterfallSection({ section, index }: any) {
                   Learning Waterfall
                 </p>
                 {section.focus && (
-                  <p className="text-lg font-sketchy text-on-surface/70">
+                  <p className="text-lg font-sketchy text-on-surface/70 wawa-text">
                     {section.focus}
                   </p>
                 )}
@@ -1112,7 +1113,7 @@ function WaterfallSection({ section, index }: any) {
               {section.title}
             </h2>
           </div>
-          <p className="text-xl lg:text-2xl text-on-surface-variant leading-relaxed font-medium">
+          <p className="text-xl lg:text-2xl text-on-surface-variant leading-relaxed font-medium wawa-text">
             {section.content}
           </p>
           {(section.keywords?.length || section.prompt || section.microTask) && (
@@ -1136,20 +1137,32 @@ function WaterfallSection({ section, index }: any) {
                     <p className="text-xs font-black uppercase tracking-[0.3em] text-primary mb-3">
                       观察提示
                     </p>
-                    <p className="text-lg font-sketchy text-on-surface leading-relaxed">
+                    <p className="text-lg text-on-surface leading-relaxed wawa-text">
                       {section.prompt}
                     </p>
                   </div>
                 ) : null}
 
                 {section.microTask ? (
-                  <div className="bg-on-surface text-white border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)]">
-                    <p className="text-xs font-black uppercase tracking-[0.3em] text-primary-container mb-3">
-                      小练习
-                    </p>
-                    <p className="text-lg font-sketchy leading-relaxed text-white/90">
-                      {section.microTask}
-                    </p>
+                  <div className="bg-on-surface text-white border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] flex flex-col justify-between">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.3em] text-primary-container mb-3 flex items-center justify-between">
+                        小练习
+                        <span className="bg-primary-container text-on-surface px-2 py-0.5 rounded-full text-[10px] tracking-wider">PRACTICE</span>
+                      </p>
+                      <p className="text-lg leading-relaxed text-white/90 wawa-text">
+                        {section.microTask}
+                      </p>
+                    </div>
+                    
+                    {/* Photo Upload Area for Paper & Pencil mode */}
+                    <div className="mt-5">
+                      <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border-2 border-dashed border-white/40 bg-white/5 hover:bg-white/15 hover:border-white transition-all cursor-pointer group">
+                        <Camera className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
+                        <span className="text-sm font-bold text-white/80 group-hover:text-white">拍下你的纸上练习</span>
+                        <input type="file" accept="image/*" capture="environment" className="hidden" />
+                      </label>
+                    </div>
                   </div>
                 ) : null}
               </div>
@@ -1181,16 +1194,45 @@ function WaterfallSection({ section, index }: any) {
           className="relative group"
         >
           <div className="absolute inset-0 bg-on-surface rounded-[3rem] translate-x-4 translate-y-4 group-hover:translate-x-6 group-hover:translate-y-6 transition-transform"></div>
-          <div className="relative border-4 border-on-surface rounded-[3rem] overflow-hidden shadow-2xl bg-white">
-            <img 
-              src={section.image} 
-              alt={section.title} 
-              className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-700"
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
+          <div className="relative border-4 border-on-surface rounded-[3rem] overflow-hidden shadow-2xl bg-[#f8f8f8] min-h-[400px] flex items-center justify-center">
+            {section.id === "dot-line" && section.gifs ? (
+              <div className="relative w-full aspect-square md:aspect-video flex items-center justify-center overflow-hidden bg-white">
+                {/* Visual implementation: 4-Grid alternating GIFs as background layer */}
+                <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-2 p-2 opacity-40">
+                   {/* Top Left */}
+                   <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1" />
+                   {/* Top Right */}
+                   <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2" />
+                   {/* Bottom Left */}
+                   <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2-diag" />
+                   {/* Bottom Right */}
+                   <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1-diag" />
+                </div>
+                
+                {/* Center Larger Red Protagonist overlayed on top */}
+                <motion.div 
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  whileInView={{ scale: 1.1, opacity: 1 }}
+                  transition={{ duration: 0.8, type: "spring" }}
+                  className="relative z-10 w-3/5 drop-shadow-[0_20px_50px_rgba(239,68,68,0.3)]"
+                >
+                  <img src={section.gifs[2]} className="w-full h-full object-contain" alt="红色主角" />
+                </motion.div>
+
+                {/* Decorative vignette to make the center character pop */}
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(255,255,255,0.6)_100%)] pointer-events-none"></div>
+              </div>
+            ) : (
+              <img 
+                src={section.image} 
+                alt={section.title} 
+                className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-700"
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent pointer-events-none"></div>
           </div>
           {/* Floating Label */}
           <div className="absolute -bottom-6 -right-6 bg-primary-container border-4 border-on-surface px-6 py-3 rounded-2xl shadow-xl rotate-3 font-black font-headline text-lg group-hover:rotate-0 transition-transform">

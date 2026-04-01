@@ -18,7 +18,7 @@ const PublishedCourseView = lazy(() => import('./views/PublishedCourseView').the
 const SystemConfigView = lazy(() => import('./views/SystemConfigView'));
 
 import { IDEProgressStore, LearningProgressStore, SubmissionsStore, User, ViewState, WeekNumber } from './types';
-import { PROJECTS, DEFAULT_PROJECT_ID, PROJECT_IDS } from './constants';
+import { PROJECTS, DEFAULT_PROJECT_ID, PROJECT_IDS, isProjectContentEnabled } from './constants';
 import { readJson, useLocalStorageState } from './storage';
 import { fetchIdeProgress, fetchProjectProgress, fetchProjectSubmissions } from './api';
 import { RegistrationModal } from './components/RegistrationModal';
@@ -324,6 +324,10 @@ const App: React.FC = () => {
   }, [loading]);
 
   const handleSelectProject = (id: string) => {
+      if (!isProjectContentEnabled(id)) {
+        window.alert('该课程内容正在筹备中，卡片先保留展示，后续补充完整内容后会开放。');
+        return;
+      }
       setSelectedProjectId(id);
       // 如果是未来校园设计师项目，跳转到专门的课程视图
       if (id === PROJECT_IDS.CAMPUS_DESIGNER) {
@@ -427,7 +431,7 @@ const App: React.FC = () => {
 
       <main
         className={`flex-1 h-full relative ${
-          view === 'course_creator' || view === 'published_course' || view === 'system_config'
+          view === 'course_creator' || view === 'published_course' || view === 'system_config' || view === 'ide'
             ? 'overflow-y-auto overflow-x-hidden'
             : 'overflow-hidden'
         }`}
