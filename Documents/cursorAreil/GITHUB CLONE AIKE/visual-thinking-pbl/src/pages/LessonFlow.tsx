@@ -1,20 +1,17 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useParams, useNavigate, Link } from 'react-router-dom';
 import { Card, Button } from '@/src/components/ui-elements';
-import { motion, useScroll, useTransform, useSpring } from 'motion/react';
+import { motion, useScroll, useSpring } from 'motion/react';
 import { 
-  ChevronLeft, ChevronRight, Home, Play, RotateCcw, Save, Lightbulb, 
-  Edit, Eraser, Undo, Send, Brush, Clock, Accessibility, UserCircle, 
-  BookOpen, Maximize2, GitBranch, CloudUpload, Plus, Minus, Undo2, Redo2,
-  Sparkles, CheckCircle, ArrowDown, MousePointer2, Palette, Zap,
+  ChevronRight, Home, Play,
+  Edit, Send, Brush, Clock, UserCircle,
+  Sparkles, CheckCircle, ArrowDown, Palette, Zap, ExternalLink,
   Cloud, Star, Heart, Camera
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { readLearningProgress, writeLearningProgress } from '@/src/lib/learningProgress';
 import ScribbleWarmupPad from '@/src/components/ScribbleWarmupPad';
-
-const RoomDesigner = lazy(() => import('@/src/components/RoomDesigner'));
-const PortfolioAlbum = lazy(() => import('@/src/components/PortfolioAlbum'));
+import PracticeCanvas from '@/src/components/PracticeCanvas';
 
 const lessons = [
   {
@@ -57,7 +54,39 @@ const lessons = [
         content: "一切视觉表达都始于一个点。当点开始移动，它就变成了线。学习如何通过控制线条的粗细、虚实和张力，赋予冰冷的几何形状以生命感。这是可视化思维的第一步。",
         focus: "从“看见线条”切换到“感受线条”。",
         keywords: ["点", "线", "呼吸"],
+        knowledgePoints: [
+          {
+            title: "点是停顿，线是行动",
+            detail: "一个点像吸气前的停顿，一条线像身体开始移动，所以线条天然带着动作感。"
+          },
+          {
+            title: "线条能表达情绪",
+            detail: "快、慢、轻、重、长、短的变化，会让同样的形状产生完全不同的气质。"
+          },
+          {
+            title: "先练线，再画人",
+            detail: "当你能把线条画得有节奏，人物和小角色就不会一开始就僵住。"
+          }
+        ],
         microTask: "试着看红色的主角，模仿她的呼吸节奏画线条。",
+        referenceLead: "先不要急着画人物，先把线条本身练活。线条可以慢、快、轻、重，也可以安静、跳跃、紧张。",
+        references: [
+          {
+            src: "/lesson-1/线条练习1.jpg",
+            title: "线条热身",
+            caption: "同一种笔压，换一个方向和速度，气质就会完全不同。"
+          },
+          {
+            src: "/lesson-1/线条练习2.jpg",
+            title: "点线练习",
+            caption: "圆点、短线、虚线、折线，都是最基础的视觉词汇。"
+          },
+          {
+            src: "/lesson-1/各种线条案例.jpg",
+            title: "线条词典",
+            caption: "卷曲、延伸、回弹、装饰性线条，都能成为画面的情绪来源。"
+          }
+        ],
         image: "/lesson-1/配合点线面动图效果的配置方案.png",
         gifs: [
           "/lesson-1/点线面动图效果1.jpg.gif",
@@ -74,8 +103,53 @@ const lessons = [
         focus: "学会先拆解，再表达。",
         prompt: "看到一个复杂物体时，先别急着画细节，先把它拆成 3 个基础形状。",
         keywords: ["圆", "方", "三角"],
+        knowledgePoints: [
+          {
+            title: "先看大形，不看碎细节",
+            detail: "越复杂的东西，越适合先找最大的圆、方、三角，再慢慢往里加。"
+          },
+          {
+            title: "重复会制造风格",
+            detail: "当一个形状反复出现，它就不只是结构，还会变成角色识别度和艺术语言。"
+          },
+          {
+            title: "形状组合能讲故事",
+            detail: "圆常显得柔和，三角更有冲劲，方形更稳定，组合顺序会影响角色气质。"
+          }
+        ],
         microTask: "拿身边一个物品，先用几何块概括，再慢慢加回细节。",
-        image: "https://picsum.photos/seed/geometry-art/1200/800",
+        referenceLead: "形状一旦重复、放大、组合，就会从普通图形变成角色语言，甚至变成艺术家的个人风格。",
+        references: [
+          {
+            src: "/lesson-1/配合点线面动图效果的配置方案.png",
+            title: "艺术家案例：草间弥生",
+            caption: "圆点和重复图案会让一个人物立刻拥有鲜明识别度，说明形状本身也能成为“人设”。"
+          },
+          {
+            src: "/lesson-1/七大基本形状.png",
+            title: "七大基本形状",
+            caption: "把圆、方、三角和它们的变体当成零件箱，孩子会更容易从复杂图像里找到结构。"
+          },
+          {
+            src: "/lesson-1/让它变活小IP.png",
+            title: "形状变角色",
+            caption: "先从一个大轮廓出发，再加眼睛、四肢和装饰，小 IP 就出现了。"
+          },
+          {
+            src: "/lesson-1/截屏2026-04-01 19.32.04.png",
+            title: "从乱线里找形状",
+            caption: "看似乱七八糟的线条里，往往藏着最大的圆、角和方向。"
+          }
+        ],
+        inspirationLinks: [
+          {
+            type: "世界名画",
+            title: "瓦西里·康定斯基《Several Circles》",
+            href: "https://www.guggenheim.org/publication/vasily-kandinsky-around-the-circle",
+            note: "适合让孩子看圆形重复以后为什么会产生节奏和空间感，再回到自己的形状练习。"
+          }
+        ],
+        image: "/lesson-1/配合点线面动图效果的配置方案.png",
         accent: "STRUCTURE",
         color: "bg-secondary-container"
       },
@@ -86,8 +160,40 @@ const lessons = [
         focus: "让线条先说话，再让图像补充。",
         prompt: "同一个主题，换一种线条气质，情绪会不会完全变掉？",
         keywords: ["直线", "曲线", "锯齿"],
+        knowledgePoints: [
+          {
+            title: "情绪先落在五官关系上",
+            detail: "眉毛的角度、眼睛的大小、嘴角的方向，比复杂阴影更直接决定情绪。"
+          },
+          {
+            title: "线条气质会放大表情",
+            detail: "同样是笑脸，柔和曲线会更亲切，尖锐折线会更激动甚至有点疯狂。"
+          },
+          {
+            title: "观察真人，再做提炼",
+            detail: "先看真实表情，再删掉不必要细节，孩子更容易画出“像”的感觉。"
+          }
+        ],
         microTask: "用同一个火柴人动作，分别画出平静版、愤怒版、兴奋版。",
-        image: "https://picsum.photos/seed/emotion-line/1200/800",
+        referenceLead: "表情不在细节多，而在眼睛、嘴角、眉毛和开口大小这些最关键的符号。",
+        references: [
+          {
+            src: "/lesson-1/表情案例1.jpg",
+            title: "表情九宫格",
+            caption: "只改眼睛和嘴巴的位置，人物情绪就会立刻变化。"
+          },
+          {
+            src: "/lesson-1/表情案例2.png",
+            title: "表情符号库",
+            caption: "夸张的五官组合，是儿童最容易上手的人物情绪练习。"
+          },
+          {
+            src: "/lesson-1/人物表情素材1.jpg",
+            title: "真人表情观察",
+            caption: "先看真人，再提炼成最少的线条，画出来会更像。"
+          }
+        ],
+        image: "/lesson-1/表情案例2.png",
         accent: "EXPRESSION",
         color: "bg-tertiary-container"
       },
@@ -98,20 +204,84 @@ const lessons = [
         focus: "让眼睛在画面里有方向地移动。",
         prompt: "哪里在重复？哪里突然变化？这两个地方决定了画面的节奏。",
         keywords: ["重复", "变化", "节奏"],
+        knowledgePoints: [
+          {
+            title: "节奏来自重复和间隔",
+            detail: "同一类线条不断出现，观众的眼睛就会像跟着鼓点一样往前走。"
+          },
+          {
+            title: "变化让画面不无聊",
+            detail: "密到疏、粗到细、直到弯，这些小变化会让画面突然有了起伏。"
+          },
+          {
+            title: "排线也能讲天气和声音",
+            detail: "排得密像大雨和噪音，排得轻像风和雾，线条能把感觉画出来。"
+          }
+        ],
         microTask: "用一组短线从密到疏排列，画出“雨越来越小”的感觉。",
-        image: "https://picsum.photos/seed/visual-rhythm/1200/800",
+        referenceLead: "节奏感常常来自重复、间隔和方向变化，哪怕只是几条线，也能让画面像音乐一样有拍子。",
+        references: [
+          {
+            src: "/lesson-1/排线案例.jpg",
+            title: "排线节奏",
+            caption: "排线的密度和方向不同，就会形成不同的画面节奏。"
+          },
+          {
+            src: "/lesson-1/虚线案例.jpg",
+            title: "虚线变化",
+            caption: "线条断开以后，画面会更轻、更跳，也更有装饰感。"
+          },
+          {
+            src: "/lesson-1/各种线条案例.jpg",
+            title: "装饰边框",
+            caption: "边框、卷线和重复花纹都能训练孩子对视觉节奏的感受。"
+          }
+        ],
+        image: "/lesson-1/排线案例.jpg",
         accent: "RHYTHM",
         color: "bg-primary-container"
       },
       {
         id: "balance",
-        title: "平衡的艺术",
-        content: "对称与非对称的平衡。学习如何通过重心的分布，让你的视觉作品看起来稳固而和谐。平衡不代表死板，而是动态的统一。",
-        focus: "判断画面有没有“站稳”。",
-        prompt: "把画想成在桌上站立的物体: 哪一边太重，哪一边需要支撑？",
-        keywords: ["重心", "对称", "稳定"],
-        microTask: "先画一个明显失衡的组合，再只改 2 处让它重新稳住。",
-        image: "https://picsum.photos/seed/visual-balance/1200/800",
+        title: "身体怎么拼出来",
+        content: "一个角色能不能“活”，不只看脸，还要看头、身体、四肢和重心怎么配合。学会用最简单的身体结构组织动作，角色才会像真的站着、跑着、挥手着。",
+        focus: "角色要能站稳，也要能让人一眼读懂动作。",
+        prompt: "先看头朝哪边、身体往哪边倾，再决定手脚怎么支撑，动作就会更清楚。",
+        keywords: ["头身", "支撑", "动作"],
+        knowledgePoints: [
+          {
+            title: "重心决定角色站不站得住",
+            detail: "身体往哪边倾，脚就要往哪边支撑，角色才不会像飘在空中。"
+          },
+          {
+            title: "动作来自方向变化",
+            detail: "头、身体、四肢如果朝不同方向，就会比笔直站着更有生命感。"
+          },
+          {
+            title: "角色是结构加表情一起工作",
+            detail: "一个动作配上合适的眼睛和嘴巴，孩子会更容易把“情绪中的角色”画完整。"
+          }
+        ],
+        microTask: "先给小角色画一个站姿，再把它改成挥手或奔跑的动作。",
+        referenceLead: "角色不是一根线，而是由头、身体、四肢和表情一起配合。结构清楚，再简单也会活起来。",
+        references: [
+          {
+            src: "/lesson-1/动作和表情分解.png",
+            title: "动作和表情分解",
+            caption: "身体姿态和表情符号一起变化，角色的状态就会更明确。"
+          },
+          {
+            src: "/lesson-1/让它变活小IP.png",
+            title: "小角色拼装",
+            caption: "眼睛、腿和身体比例一加上去，乱线就能变成真正的角色。"
+          },
+          {
+            src: "/lesson-1/人物表情素材2.jpg",
+            title: "表情和头部方向",
+            caption: "头部倾斜、眼睛方向和嘴角变化，都会影响人物动作的阅读方式。"
+          }
+        ],
+        image: "/lesson-1/动作和表情分解.png",
         accent: "BALANCE",
         color: "bg-secondary-container"
       }
@@ -134,9 +304,50 @@ const lessons = [
     sections: [
       {
         id: "proportion",
-        title: "黄金比例的奥秘",
-        content: "火柴人不是随便画的几根棍子。学习如何通过头身比来表现不同年龄、性格和状态的角色。正确的比例是让火柴人“活”过来的关键。",
-        image: "https://picsum.photos/seed/proportion/1200/800",
+        title: "抓特征，不抄细节",
+        content: "自画像和人物画像最重要的不是把五官一个一个抄准，而是先抓住轮廓、比例和最显眼的个人特征。会概括，人物才会更像，也更有自己的画法。",
+        focus: "先抓大轮廓和最显眼的比例差，不必一开始就追求像照片一样细。",
+        prompt: "别急着画细节，先问自己：这个人的脸是圆还是长？头发是贴还是炸？肩膀宽不宽？",
+        keywords: ["头身比", "轮廓", "特征"],
+        knowledgePoints: [
+          {
+            title: "相似感来自识别度",
+            detail: "发型、脸型、眼镜、刘海这些明显特征，比睫毛和阴影更重要。"
+          },
+          {
+            title: "先画外轮廓更容易成功",
+            detail: "先把头型和发型包起来，再决定五官位置，人物会更稳。"
+          },
+          {
+            title: "人物设定是选择，不是复制",
+            detail: "你要决定哪些信息最值得留下，这就是开始做“人设”的第一步。"
+          }
+        ],
+        microTask: "先用一个大外轮廓画出同学头像，再只加 3 个最明显特征。",
+        referenceLead: "这一组图最适合讲“抓大特征，不抄所有细节”。人物设定不是复制，而是抓住最能说明这个人的地方。",
+        references: [
+          {
+            src: "/lesson-2/图片 1.png",
+            title: "为什么先看图再画",
+            caption: "先被图像吸引、再开口描述，孩子会更快抓到人物最显眼的特征。"
+          },
+          {
+            src: "/lesson-2/自画像案例，不用画很多细节，只要抓住特点。.png",
+            title: "自画像示范",
+            caption: "头型、发型和五官位置抓准了，人物就会像。"
+          },
+          {
+            src: "/lesson-2/像我一样，你也可以画出来.png",
+            title: "学生作品示例",
+            caption: "线条并不复杂，但“我是谁”已经被清楚地表达出来了。"
+          },
+          {
+            src: "/lesson-2/画成这样也不要怕，大胆开始创作吧.png",
+            title: "先敢画，再慢慢像",
+            caption: "画像课最重要的是先开始。敢概括、敢夸张，人物特征才会慢慢清楚。"
+          }
+        ],
+        image: "/lesson-2/自画像案例，不用画很多细节，只要抓住特点。.png",
         accent: "ANATOMY",
         color: "bg-primary-container"
       },
@@ -144,7 +355,48 @@ const lessons = [
         id: "action",
         title: "动作的张力",
         content: "奔跑、跳跃、思考、沮丧。学习如何通过脊柱的弧度和四肢的角度，精准捕捉人类的动态。让你的火柴人不再僵硬，而是充满动感。",
-        image: "https://picsum.photos/seed/action-art/1200/800",
+        focus: "观察姿势和站姿，比脸更能说明一个人当下在做什么。",
+        prompt: "让同学轮流做模特，看肩膀高低、手臂弯曲、身体倾斜这些动作信息。",
+        keywords: ["姿态", "站姿", "动作"],
+        knowledgePoints: [
+          {
+            title: "姿态会先讲故事",
+            detail: "不看脸，只看站姿和手脚位置，你通常已经能猜到人物在干什么。"
+          },
+          {
+            title: "重心决定动作真假",
+            detail: "身体如果向前冲，腿和脚就要给出支撑，不然动作会像要摔倒。"
+          },
+          {
+            title: "快写比慢描更会抓动态",
+            detail: "短时间连画很多张，往往更能训练孩子抓住动作主线。"
+          }
+        ],
+        microTask: "给同一个同学画 2 个姿势：站立版和动作版。",
+        referenceLead: "从班级真人到纸上人物，动作信息会让角色马上活起来，也会让画像更像“这个人正在发生什么”。",
+        references: [
+          {
+            src: "/lesson-2/大家轮流做模特.jpeg",
+            title: "轮流做模特",
+            caption: "真实观察比凭空想象，更容易画出生动的姿态。"
+          },
+          {
+            src: "/lesson-2/我眼中的同学案例1.JPG",
+            title: "同伴画像墙",
+            caption: "同一个主题，每个孩子都会抓住不同的动作和神态。"
+          },
+          {
+            src: "/lesson-2/我眼中的同学案例2.JPG",
+            title: "同伴画像墙 2",
+            caption: "有人先抓眼镜，有人先抓发型，人物动作和标志会一起形成识别度。"
+          },
+          {
+            src: "/lesson-2/我眼中的同学案例3.JPG",
+            title: "同伴画像墙 3",
+            caption: "连续观察多个同学以后，孩子会更快学会“抓大形、抓姿态、抓标志”。"
+          }
+        ],
+        image: "/lesson-2/大家轮流做模特.jpeg",
         accent: "MOTION",
         color: "bg-secondary-container"
       },
@@ -152,9 +404,108 @@ const lessons = [
         id: "face",
         title: "表情的极简主义",
         content: "两点一线就能表达喜怒哀乐。学习如何用最少的笔触，勾勒出最生动的神情。眼神的方向和嘴角的弧度，隐藏着无尽的故事。",
-        image: "https://picsum.photos/seed/facial-expression/1200/800",
+        focus: "五官不用多，抓住最关键的表情符号就够了。",
+        prompt: "先看眼睛和嘴，再问自己：这个人最容易被记住的神态是什么？",
+        keywords: ["眼睛", "嘴角", "神态"],
+        knowledgePoints: [
+          {
+            title: "眼睛和嘴角最先决定情绪",
+            detail: "哪怕眉毛和鼻子还没加，只要眼睛、嘴角方向对了，人物情绪就出来了。"
+          },
+          {
+            title: "极简画法也要留住标志",
+            detail: "脸型、刘海、眼镜这些标志一留下，线条再少也能让人认出是谁。"
+          },
+          {
+            title: "照片对照能帮你学会取舍",
+            detail: "把照片和自画像放一起看，你会更清楚哪些细节其实可以大胆省掉。"
+          }
+        ],
+        microTask: "把同一个人画 3 个表情：平静、开心、惊讶。",
+        referenceLead: "把照片和自画像放在一起看，最能理解“相似”并不等于“把每根头发都画出来”。",
+        references: [
+          {
+            src: "/lesson-2/约翰列侬.jpg",
+            title: "人物照片参考",
+            caption: "先找刘海、脸型、鼻子和嘴角这些最有辨识度的部分。"
+          },
+          {
+            src: "/lesson-2/约翰列侬的自画像.jpg",
+            title: "约翰列侬自画像",
+            caption: "线条极少，但因为抓住了脸型和发型，人物仍然一眼可认。"
+          },
+          {
+            src: "/lesson-2/更多画像练习.jpg",
+            title: "更多画像练习",
+            caption: "不断比较“哪张更像，为什么更像”，孩子会越来越会删掉无关细节。"
+          }
+        ],
+        image: "/lesson-2/约翰列侬的自画像.jpg",
         accent: "EMOTION",
         color: "bg-tertiary-container"
+      },
+      {
+        id: "persona",
+        title: "人设不只是头像",
+        content: "当人物旁边开始出现爱好、房间、常去的地方、代表道具和别人对他的印象时，画像就从“长得像”变成了“这个人是谁”。这一步，才是真正进入人物设定。",
+        focus: "从一张脸走向一个完整的人。",
+        prompt: "如果别人从没见过这个人，你最想在画面里补哪 3 条信息，让他立刻认识 TA？",
+        keywords: ["身份", "习惯", "空间"],
+        knowledgePoints: [
+          {
+            title: "人设等于外貌加故事",
+            detail: "长相只能说明“像谁”，习惯、场景和关系才能说明“他是谁”。"
+          },
+          {
+            title: "道具和空间会补全性格",
+            detail: "一个人的背包、房间、运动器材和常去地点，都是人物设定的重要线索。"
+          },
+          {
+            title: "文字标签也是画面的一部分",
+            detail: "把关键词写进版面里，孩子会更容易把观察到的信息组织成角色档案。"
+          }
+        ],
+        microTask: "给你画的人物补 3 个标签：一个爱好、一个常去的地方、一个代表物件。",
+        referenceLead: "当人物旁边出现房间、习惯、朋友关系和别人对他的评价时，人设就不再只是头像，而会变成一个完整的小故事。",
+        references: [
+          {
+            src: "/lesson-2/人物设定作品1.jpg",
+            title: "人物设定卡",
+            caption: "人物、房间、爱好和评价放在同一张纸里，角色就会更完整。"
+          },
+          {
+            src: "/lesson-2/什么是人设1.png",
+            title: "人设结构图",
+            caption: "年龄、标识、发型、衣服和职业，都是构成人设的线索。"
+          },
+          {
+            src: "/lesson-2/什么是人设2.png",
+            title: "人设关键词",
+            caption: "把能说明人物的关键词列出来，再决定哪些信息要画进去。"
+          },
+          {
+            src: "/lesson-2/我眼中的同学案例4.JPG",
+            title: "同学档案开始长出来了",
+            caption: "当人物旁边出现昵称、态度和象征物，人设就开始从头像变成故事角色。"
+          }
+        ],
+        inspirationLinks: [
+          {
+            type: "世界名画",
+            title: "弗里达·卡罗《Self-Portrait with Cropped Hair》",
+            href: "https://www.moma.org/collection/works/78333",
+            note: "这幅自画像最适合拿来讲“人设不只是脸”，衣服、剪掉的头发和坐姿都在讲她是谁。"
+          },
+          {
+            type: "延伸音频",
+            title: "MoMA 音频导览：Self-Portrait with Cropped Hair",
+            href: "https://www.moma.org/audio/playlist/3/4293",
+            note: "老师备课时可以先听几分钟，把“外貌 + 选择 + 立场”讲得更具体。"
+          }
+        ],
+        image: "/lesson-2/人物设定作品1.jpg",
+        accent: "PERSONA",
+        color: "bg-primary-container"
       }
     ],
     activities: [
@@ -188,8 +539,8 @@ const lessons = [
       }
     ],
     activities: [
-      { number: "01", title: "连环动作练习", time: "10 分钟", desc: "画出一个火柴人从站立到跳起再到落地的5个连续动作。" },
-      { number: "02", title: "电影感分镜", time: "20 分钟", desc: "为一个简单的场景（如：猫抓老鼠）画出4格分镜头，尝试不同的视角。" }
+      { number: "01", title: "名字造型练习", time: "10 分钟", desc: "把自己的名字拆成点、线、面和几何块，尝试画出 3 种不同的名字造型。" },
+      { number: "02", title: "同伴画像卡", time: "20 分钟", desc: "观察一位同伴，用最少的线条画出他的特点，再在旁边加上名字和一个代表符号。" }
     ]
   },
   {
@@ -216,8 +567,8 @@ const lessons = [
       }
     ],
     activities: [
-      { number: "01", title: "英雄设定集", time: "10 分钟", desc: "设计你的主角和反派，赋予他们截然不同的视觉特征。" },
-      { number: "02", title: "六格史诗", time: "30 分钟", desc: "用六格漫画完整讲述一个“英雄之旅”故事。" }
+      { number: "01", title: "动作拆解练习", time: "10 分钟", desc: "选一个火柴人动作，分别画出头、躯干、四肢的连接关系，看看每一段是怎么配合发力的。" },
+      { number: "02", title: "图标到人物", time: "30 分钟", desc: "参考运动图标或木头人的姿势，画出 6 个不同动作的火柴人，并尝试让他们连成一组动作序列。" }
     ]
   },
   {
@@ -245,8 +596,8 @@ const lessons = [
       }
     ],
     activities: [
-      { number: "01", title: "透视盒子练习", time: "10 分钟", desc: "在不同高度画出三个透视盒子，练习一点透视的基本原理。" },
-      { number: "02", title: "记录一天", time: "15 分钟", desc: "用视觉笔记的方式，画出你今天最难忘的一件事。" }
+      { number: "01", title: "图文速记卡", time: "10 分钟", desc: "用小图标、箭头、关键词和简笔画，记录今天课堂里的 3 个关键信息。" },
+      { number: "02", title: "记录一天", time: "15 分钟", desc: "用视觉笔记的方式，画出你今天最难忘的一件事，并补上时间顺序和情绪提示。" }
     ]
   },
   {
@@ -571,15 +922,8 @@ export default function LessonFlow() {
     }
   };
 
-  const handlePrev = () => {
-    if (lessonIndex > 0) {
-      navigate(`/lesson/${lessons[lessonIndex - 1].id}`);
-      window.scrollTo(0, 0);
-    }
-  };
-
   return (
-    <div ref={containerRef} className="min-h-screen bg-surface selection:bg-primary/30">
+    <div ref={containerRef} className="relative min-h-screen bg-surface selection:bg-primary/30">
       {/* Progress Bar */}
       <motion.div 
         className="fixed top-0 left-0 right-0 h-2 bg-primary z-50 origin-left"
@@ -588,6 +932,19 @@ export default function LessonFlow() {
 
       {/* Hero Section */}
       <section className="min-h-[85vh] pt-14 pb-8 px-6 relative overflow-hidden bg-surface md:pt-[4.5rem] flex flex-col justify-center">
+        <Link
+          to="/"
+          className="absolute top-5 left-5 z-30 md:top-8 md:left-8"
+          aria-label="回到首页"
+        >
+          <div className="flex flex-col items-center gap-1 rounded-[1.4rem] border-4 border-on-surface bg-white/92 px-4 py-3 shadow-[6px_6px_0px_0px_rgba(31,41,55,0.16)] backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:shadow-[8px_8px_0px_0px_rgba(31,41,55,0.18)]">
+            <Home className="w-6 h-6 text-on-surface" />
+            <span className="text-[10px] font-black tracking-[0.18em] text-on-surface/65">
+              回到首页
+            </span>
+          </div>
+        </Link>
+
         {lesson.id === "1" && (
           <div className="absolute inset-0 z-0">
             <img 
@@ -741,6 +1098,11 @@ export default function LessonFlow() {
                     <h2 className="lesson-hannotate-text text-3xl md:text-[2.7rem] leading-[1.5] text-on-surface">
                       {lesson.introHook.title}
                     </h2>
+                    {lesson.introHook.description ? (
+                      <p className="text-base md:text-lg leading-relaxed text-on-surface/70 max-w-xl">
+                        {lesson.introHook.description}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -862,80 +1224,18 @@ export default function LessonFlow() {
               <ActivityCard 
                 key={idx}
                 {...activity}
-                status={idx === activeActivity ? 'active' : (idx < activeActivity ? 'completed' : 'locked')}
+                status={idx === activeActivity ? 'active' : 'available'}
                 onClick={() => setActiveActivity(idx)}
                 dark
               />
             ))}
           </div>
 
-          {/* Integrated Canvas, 3D Designer, or Portfolio Album */}
-          {lesson.id === "5" ? (
-            <DeferredInteractivePanel fallback={<InteractivePanelLoader label="3D 空间设计器" heightClassName="h-[800px]" />}>
-              <Suspense fallback={<InteractivePanelLoader label="3D 空间设计器" heightClassName="h-[800px]" />}>
-                <RoomDesigner />
-              </Suspense>
-            </DeferredInteractivePanel>
-          ) : lesson.id === "6" ? (
-            <DeferredInteractivePanel fallback={<InteractivePanelLoader label="作品成果画册" heightClassName="min-h-[700px]" />}>
-              <Suspense fallback={<InteractivePanelLoader label="作品成果画册" heightClassName="min-h-[700px]" />}>
-                <PortfolioAlbum />
-              </Suspense>
-            </DeferredInteractivePanel>
-          ) : (
-            <motion.div 
-              layout
-              className="relative w-full aspect-[16/9] bg-white rounded-[2.5rem] border-4 border-primary shadow-[0_0_60px_rgba(var(--primary-rgb),0.15)] overflow-hidden group"
-            >
-              <div className="absolute inset-0 sketch-grid opacity-10"></div>
-              <div className="relative z-10 w-full h-full flex flex-col items-center justify-center p-8">
-                <div className="absolute top-6 left-8 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-black text-lg">
-                    {lesson.activities[activeActivity].number}
-                  </div>
-                  <h4 className="font-headline text-xl font-black text-on-surface">
-                    {lesson.activities[activeActivity].title}
-                  </h4>
-                </div>
-                
-                <div className="w-full h-full mt-10 border-2 border-dashed border-on-surface/10 rounded-[1.5rem] flex flex-col items-center justify-center bg-surface-container-lowest/30 group-hover:bg-white transition-colors duration-500">
-                  <MousePointer2 className="w-12 h-12 text-primary/20 mb-3 animate-bounce" />
-                  <p className="text-lg font-chinese-hand text-on-surface/30">在这里开始 your 可视化思维创作...</p>
-                </div>
-              </div>
-
-              {/* Floating Drawing Tools */}
-              <div className="absolute bottom-8 right-8 z-20 w-auto">
-                <div className="bg-on-surface/90 backdrop-blur-2xl rounded-[1.5rem] p-3 flex items-center gap-4 shadow-2xl border border-white/10">
-                  <div className="flex items-center gap-2">
-                    <ToolButton icon={<Edit />} label="钢笔" active dark />
-                    <ToolButton icon={<Brush />} label="铅笔" dark />
-                    <ToolButton icon={<Eraser />} label="橡皮" dark />
-                  </div>
-                  <div className="w-px h-8 bg-white/10"></div>
-                  <div className="flex items-center gap-3 px-2">
-                    <div className="w-4 h-4 rounded-full bg-primary ring-2 ring-primary/30 ring-offset-1 ring-offset-on-surface cursor-pointer"></div>
-                    <div className="w-4 h-4 rounded-full bg-secondary cursor-pointer"></div>
-                    <div className="w-4 h-4 rounded-full bg-tertiary cursor-pointer"></div>
-                  </div>
-                  <div className="w-px h-8 bg-white/10"></div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" className="w-10 h-10 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors">
-                      <Undo className="w-5 h-5" />
-                    </Button>
-                    <Button variant="ghost" className="h-10 px-4 rounded-xl hover:bg-white/10 text-white/60 hover:text-white transition-colors flex items-center gap-2 text-sm font-bold">
-                      <BookOpen className="w-4 h-4" />
-                      <span>我的作品</span>
-                    </Button>
-                    <Button className="bg-primary text-white h-10 px-6 rounded-xl font-bold text-sm flex items-center gap-2 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">
-                      <span>提交作品</span>
-                      <Send className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
+          <PracticeCanvas
+            lessonId={lesson.id}
+            lessonTitle={lesson.title}
+            activity={lesson.activities[activeActivity]}
+          />
         </div>
 
         {/* Decorative Background Elements */}
@@ -978,117 +1278,7 @@ export default function LessonFlow() {
         </section>
       )}
 
-      {/* Bottom Navigation */}
-      <footer className="py-20 px-6 max-w-4xl mx-auto">
-        <div className="flex items-center justify-between">
-          <Button 
-            variant="ghost" 
-            onClick={handlePrev} 
-            disabled={lessonIndex <= 0}
-            className="px-8 py-5 text-xl font-black rounded-2xl border-4 border-on-surface hover:bg-on-surface hover:text-surface transition-all"
-          >
-            <ChevronLeft className="w-6 h-6" />
-            <span>上一课</span>
-          </Button>
-          
-          <Link to="/" className="group">
-            <div className="flex flex-col items-center gap-2 opacity-40 group-hover:opacity-100 transition-all">
-              <Home className="w-8 h-8" />
-              <span className="text-[10px] font-bold uppercase tracking-widest">回到首页</span>
-            </div>
-          </Link>
-
-          <Button 
-            onClick={handleNext} 
-            disabled={lessonIndex >= lessons.length - 1}
-            className="px-8 py-5 text-xl font-black rounded-2xl bg-on-surface text-surface hover:scale-105 transition-all shadow-2xl"
-          >
-            <span>下一课</span>
-            <ChevronRight className="w-6 h-6" />
-          </Button>
-        </div>
-      </footer>
     </div>
-  );
-}
-
-function DeferredInteractivePanel({
-  children,
-  fallback,
-}: {
-  children: React.ReactNode;
-  fallback: React.ReactNode;
-}) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [shouldMount, setShouldMount] = useState(false);
-
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node || shouldMount) return;
-    if (!('IntersectionObserver' in window)) {
-      setShouldMount(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setShouldMount(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '300px 0px' },
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [shouldMount]);
-
-  return <div ref={containerRef}>{shouldMount ? children : fallback}</div>;
-}
-
-function InteractivePanelLoader({
-  label,
-  heightClassName = 'min-h-[420px]',
-}: {
-  label: string;
-  heightClassName?: string;
-}) {
-  return (
-    <div className={cn(
-      "w-full rounded-[2.5rem] border-4 border-dashed border-white/20 bg-white/5 backdrop-blur-sm flex items-center justify-center px-8",
-      heightClassName,
-    )}>
-      <div className="text-center space-y-3 max-w-md">
-        <p className="text-xs font-black tracking-[0.35em] uppercase text-primary-container">Loading</p>
-        <h3 className="font-headline text-3xl font-black text-white">{label}</h3>
-        <p className="text-white/70 font-sketchy text-lg">
-          正在加载互动模块，马上就可以开始创作。
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ToolButton({ icon, label, active, dark, onClick }: any) {
-  return (
-    <button 
-      onClick={onClick}
-      className={cn(
-        "flex flex-col items-center justify-center w-20 h-20 rounded-[1.5rem] transition-all duration-300 group",
-        active 
-          ? "bg-primary text-white shadow-2xl -translate-y-3 rotate-3 scale-110" 
-          : cn(
-              "hover:bg-primary/10 hover:text-primary hover:-translate-y-1",
-              dark ? "text-white/60" : "text-on-surface-variant"
-            )
-      )}
-    >
-      <div className="w-8 h-8 group-hover:scale-110 transition-transform">
-        {icon}
-      </div>
-      <span className="font-chinese-hand text-[10px] mt-2 font-bold tracking-wider">{label}</span>
-    </button>
   );
 }
 
@@ -1100,9 +1290,9 @@ function ActivityCard({ number, title, time, desc, status, onClick, dark }: any)
       className={cn(
         "p-8 relative overflow-hidden cursor-pointer transition-all duration-500 group",
         dark ? "bg-surface-container-lowest text-on-surface" : "bg-white text-on-surface",
-        status === 'locked' && "opacity-30 grayscale pointer-events-none",
         status === 'active' && "ring-8 ring-primary ring-offset-4 ring-offset-on-surface scale-105 z-10 shadow-2xl",
-        status === 'completed' && "opacity-90"
+        status === 'completed' && "opacity-90",
+        status === 'available' && "opacity-85 hover:opacity-100 hover:-translate-y-1"
       )}
     >
       <div className="flex justify-between items-start mb-6">
@@ -1195,7 +1385,7 @@ function WaterfallSection({ section, index }: any) {
           <p className="text-xl lg:text-2xl text-on-surface-variant leading-relaxed font-medium wawa-text">
             {section.content}
           </p>
-          {(section.keywords?.length || section.prompt || section.microTask) && (
+          {(section.keywords?.length || section.knowledgePoints?.length || section.prompt || section.microTask || section.referenceLead || section.references?.length) && (
             <div className="space-y-5">
               {section.keywords?.length ? (
                 <div className="flex flex-wrap gap-3">
@@ -1207,6 +1397,35 @@ function WaterfallSection({ section, index }: any) {
                       {keyword}
                     </span>
                   ))}
+                </div>
+              ) : null}
+
+              {section.knowledgePoints?.length ? (
+                <div className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">
+                      知识点拆解
+                    </p>
+                    <p className="text-base leading-relaxed text-on-surface/70 wawa-text">
+                      这一段不只要“看懂图片”，还要抓住能立刻拿去画的规律。
+                    </p>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {section.knowledgePoints.map((point: any) => (
+                      <div
+                        key={`${section.id}-${point.title}`}
+                        className="rounded-[1.5rem] border-3 border-on-surface bg-surface-container-lowest px-4 py-4 shadow-[4px_4px_0px_0px_rgba(31,41,55,0.08)]"
+                      >
+                        <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
+                          {point.title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-on-surface/75">
+                          {point.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : null}
 
@@ -1245,6 +1464,84 @@ function WaterfallSection({ section, index }: any) {
                   </div>
                 ) : null}
               </div>
+
+              {(section.referenceLead || section.references?.length || section.inspirationLinks?.length) ? (
+                <div className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-5">
+                  <div className="space-y-3">
+                    <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">
+                      案例拆解
+                    </p>
+                    {section.referenceLead ? (
+                      <p className="text-lg leading-relaxed text-on-surface wawa-text">
+                        {section.referenceLead}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {section.references?.length ? (
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {section.references.map((reference: any) => (
+                        <div
+                          key={`${section.id}-${reference.src}`}
+                          className="overflow-hidden rounded-[1.6rem] border-3 border-on-surface bg-white shadow-[4px_4px_0px_0px_rgba(31,41,55,0.1)]"
+                        >
+                          <div className="aspect-[4/3] bg-surface-container-lowest p-3 flex items-center justify-center">
+                            <img
+                              src={reference.src}
+                              alt={reference.title}
+                              className="w-full h-full object-contain"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                          <div className="border-t-3 border-on-surface/10 px-4 py-4 space-y-2">
+                            <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
+                              {reference.title}
+                            </h3>
+                            <p className="text-sm leading-relaxed text-on-surface/70">
+                              {reference.caption}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {section.inspirationLinks?.length ? (
+                    <div className="space-y-3">
+                      <p className="text-xs font-black uppercase tracking-[0.3em] text-on-surface/55">
+                        延伸灵感
+                      </p>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {section.inspirationLinks.map((item: any) => (
+                          <a
+                            key={`${section.id}-${item.href}`}
+                            href={item.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-[1.5rem] border-3 border-on-surface bg-surface-container-lowest px-5 py-4 shadow-[4px_4px_0px_0px_rgba(31,41,55,0.08)] transition-all hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_rgba(31,41,55,0.12)]"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-2">
+                                <p className="text-[11px] font-black uppercase tracking-[0.24em] text-primary">
+                                  {item.type}
+                                </p>
+                                <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
+                                  {item.title}
+                                </h3>
+                              </div>
+                              <ExternalLink className="w-5 h-5 text-on-surface/55 shrink-0" />
+                            </div>
+                            <p className="mt-3 text-sm leading-relaxed text-on-surface/72">
+                              {item.note}
+                            </p>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           )}
           <div className="pt-8">
