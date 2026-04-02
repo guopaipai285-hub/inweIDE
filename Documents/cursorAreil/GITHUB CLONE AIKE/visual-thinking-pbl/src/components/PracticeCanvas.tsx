@@ -16,6 +16,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui-elements';
+import { upsertPortfolioWork } from '@/src/lib/portfolioStorage';
 import { cn } from '@/src/lib/utils';
 
 type PracticeCanvasProps = {
@@ -43,7 +44,6 @@ type SavedPracticeWork = {
 };
 
 const PRACTICE_WORKS_KEY = 'practice_canvas_works';
-const PORTFOLIO_WORKS_KEY = 'portfolio_works';
 const CANVAS_HEIGHT = 700;
 const COLORS = [
   '#111827', '#4b5563', '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16',
@@ -75,16 +75,6 @@ function readPracticeWorks(): SavedPracticeWork[] {
 function writePracticeWorks(works: SavedPracticeWork[]) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(PRACTICE_WORKS_KEY, JSON.stringify(works));
-}
-
-function readPortfolioWorks(): any[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(PORTFOLIO_WORKS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
 }
 
 function makeSvgDataUri(svg: string) {
@@ -359,8 +349,7 @@ export default function PracticeCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const portfolioWorks = readPortfolioWorks();
-    const nextWork = {
+    upsertPortfolioWork({
       id: `${lessonId}-${activity.number}-${Date.now()}`,
       image: canvas.toDataURL('image/png'),
       title: `${lessonTitle} · ${activity.title}`,
@@ -368,9 +357,12 @@ export default function PracticeCanvas({
       layout: 'polaroid',
       rotation: (Math.random() - 0.5) * 6,
       sticker: 'sparkle',
-    };
-
-    window.localStorage.setItem(PORTFOLIO_WORKS_KEY, JSON.stringify([...portfolioWorks, nextWork]));
+      lessonId,
+      lessonTitle,
+      activityTitle: activity.title,
+      source: 'canvas',
+      createdAt: new Date().toISOString(),
+    });
     setStatusMessage('已经提交到作品集。你去“我的作品集”页面就能看到这张练习。');
   };
 

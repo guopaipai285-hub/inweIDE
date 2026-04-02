@@ -8,23 +8,11 @@ import {
   Maximize2, RotateCcw, PenTool
 } from 'lucide-react';
 import { Button } from './ui-elements';
+import { readPortfolioWorks, writePortfolioWorks, type PortfolioWork } from '@/src/lib/portfolioStorage';
 import { cn } from '@/src/lib/utils';
 
-interface PortfolioWork {
-  id: string;
-  image: string;
-  title: string;
-  description: string;
-  layout: 'polaroid' | 'classic' | 'modern';
-  rotation: number;
-  sticker?: 'star' | 'heart' | 'sparkle';
-}
-
 export default function PortfolioAlbum() {
-  const [works, setWorks] = useState<PortfolioWork[]>(() => {
-    const saved = localStorage.getItem('portfolio_works');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [works, setWorks] = useState<PortfolioWork[]>(() => readPortfolioWorks());
   const [activePage, setActivePage] = useState(0); 
   const [albumTitle, setAlbumTitle] = useState(() => {
     return localStorage.getItem('portfolio_title') || '我的可视化思维练习册';
@@ -42,7 +30,7 @@ export default function PortfolioAlbum() {
 
   // Persistence
   React.useEffect(() => {
-    localStorage.setItem('portfolio_works', JSON.stringify(works));
+    writePortfolioWorks(works);
   }, [works]);
 
   React.useEffect(() => {

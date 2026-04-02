@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { readLearningProgress, writeLearningProgress } from '@/src/lib/learningProgress';
+import { findPaperPracticeUpload, upsertPaperPracticeUpload, upsertPortfolioWork } from '@/src/lib/portfolioStorage';
 import ScribbleWarmupPad from '@/src/components/ScribbleWarmupPad';
 import PracticeCanvas from '@/src/components/PracticeCanvas';
 
@@ -1205,7 +1206,13 @@ export default function LessonFlow() {
       {/* Waterfall Content */}
       <div className="max-w-7xl mx-auto">
         {lesson.sections.map((section, index) => (
-          <WaterfallSection key={section.id} section={section} index={index} />
+          <WaterfallSection
+            key={`${lesson.id}-${section.id}`}
+            section={section}
+            index={index}
+            lessonId={lesson.id}
+            lessonTitle={lesson.title}
+          />
         ))}
       </div>
 
@@ -1332,12 +1339,112 @@ function ActivityCard({ number, title, time, desc, status, onClick, dark }: any)
   );
 }
 
-function WaterfallSection({ section, index }: any) {
-  const isEven = index % 2 === 0;
-  
+function PaperPracticeUploadCard({
+  lessonId,
+  lessonTitle,
+  section,
+}: {
+  lessonId: string;
+  lessonTitle: string;
+  section: any;
+}) {
+  const [uploadedImage, setUploadedImage] = useState<string | null>(
+    () => findPaperPracticeUpload(lessonId, section.id)?.image ?? null,
+  );
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    setIsUploading(true);
+    reader.onload = () => {
+      const image = typeof reader.result === 'string' ? reader.result : '';
+      if (!image) {
+        setIsUploading(false);
+        return;
+      }
+
+      const createdAt = new Date().toISOString();
+      const uploadId = `paper-photo-${lessonId}-${section.id}`;
+      setUploadedImage(image);
+      upsertPaperPracticeUpload({
+        id: uploadId,
+        lessonId,
+        lessonTitle,
+        sectionId: section.id,
+        sectionTitle: section.title,
+        image,
+        createdAt,
+      });
+      upsertPortfolioWork({
+        id: uploadId,
+        image,
+        title: `${lessonTitle} · ${section.title}`,
+        description: section.microTask ?? section.focus ?? '纸上练习拍照上传',
+        layout: 'classic',
+        rotation: 0,
+        sticker: 'star',
+        lessonId,
+        lessonTitle,
+        sectionId: section.id,
+        activityTitle: section.title,
+        source: 'paper-photo',
+        createdAt,
+      });
+      setIsUploading(false);
+      event.target.value = '';
+    };
+    reader.onerror = () => {
+      setIsUploading(false);
+      event.target.value = '';
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="mt-5 space-y-3">
+      <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border-2 border-dashed border-white/40 bg-white/5 hover:bg-white/15 hover:border-white transition-all cursor-pointer group">
+        <Camera className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
+        <span className="text-sm font-bold text-white/80 group-hover:text-white">
+          {isUploading ? '正在整理照片...' : uploadedImage ? '重新上传纸上练习' : '拍下你的纸上练习'}
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      </label>
+
+      {uploadedImage ? (
+        <div className="rounded-[1.4rem] border-2 border-white/20 bg-white/10 p-3 backdrop-blur-sm">
+          <div className="flex items-start gap-3">
+            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-white/20 bg-white/90">
+              <img src={uploadedImage} alt={`${section.title} 纸上练习缩略图`} className="h-full w-full object-cover" />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-black text-white">已生成缩略图</p>
+              <p className="text-xs leading-relaxed text-white/75">
+                这张照片已经同步到作品集，去“作品成果汇报画册”里也能看到大图。
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function WaterfallSection({ section, index, lessonId, lessonTitle }: any) {
+  const hasKnowledge = Boolean(section.knowledgePoints?.length);
+  const hasPromptOrPractice = Boolean(section.prompt || section.microTask);
+
   return (
     <section className={cn(
-      "min-h-screen flex flex-col lg:flex-row items-center justify-center gap-16 px-6 py-32 relative overflow-hidden",
+      "px-6 py-20 lg:py-24 relative overflow-hidden",
       section.color
     )}>
       {/* Decorative Doodles */}
@@ -1346,62 +1453,113 @@ function WaterfallSection({ section, index }: any) {
         {index % 2 === 0 ? <Zap className="absolute top-1/2 right-10 w-24 h-24" /> : <Heart className="absolute bottom-1/2 left-10 w-20 h-20" />}
       </div>
 
-      <div className={cn(
-        "flex-1 space-y-10 z-10",
-        isEven ? "lg:order-1" : "lg:order-2"
-      )}>
-        <motion.div
-          initial={{ opacity: 0, x: isEven ? -50 : 50 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.6 }}
-          className="space-y-6"
-        >
-          <div className="space-y-4">
-            <span className="font-headline text-xs uppercase tracking-[0.4em] text-white font-black px-4 py-2 border-2 border-on-surface rounded-full inline-block bg-on-surface shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
-              {section.accent}
-            </span>
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-[1.75rem] bg-white/75 border-4 border-on-surface shadow-[6px_6px_0px_0px_rgba(31,41,55,0.18)] flex items-center justify-center">
-                <span className="font-headline text-3xl font-black text-on-surface">
-                  0{index + 1}
-                </span>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-black uppercase tracking-[0.35em] text-on-surface/50">
-                  Learning Waterfall
-                </p>
-                {section.focus && (
-                  <p className="text-lg font-sketchy text-on-surface/70 wawa-text">
-                    {section.focus}
-                  </p>
-                )}
-              </div>
-            </div>
-            <h2 className="text-5xl lg:text-6xl font-black font-headline text-on-background leading-tight tracking-tighter">
-              {section.title}
-            </h2>
-          </div>
-          <p className="text-xl lg:text-2xl text-on-surface-variant leading-relaxed font-medium wawa-text">
-            {section.content}
-          </p>
-          {(section.keywords?.length || section.knowledgePoints?.length || section.prompt || section.microTask || section.referenceLead || section.references?.length) && (
-            <div className="space-y-5">
-              {section.keywords?.length ? (
-                <div className="flex flex-wrap gap-3">
-                  {section.keywords.map((keyword: string) => (
-                    <span
-                      key={keyword}
-                      className="px-4 py-2 rounded-full bg-white/70 border-2 border-on-surface text-sm font-black tracking-wide shadow-[4px_4px_0px_0px_rgba(31,41,55,0.12)]"
-                    >
-                      {keyword}
-                    </span>
-                  ))}
+      <div className="relative z-10 max-w-7xl mx-auto">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(320px,1.05fr)]">
+          <motion.div
+            initial={{ opacity: 0, x: -40 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.6 }}
+            className="space-y-6 lg:row-start-1 lg:col-start-1"
+          >
+            <div className="space-y-4">
+              <span className="font-headline text-xs uppercase tracking-[0.4em] text-white font-black px-4 py-2 border-2 border-on-surface rounded-full inline-block bg-on-surface shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
+                {section.accent}
+              </span>
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-[1.75rem] bg-white/75 border-4 border-on-surface shadow-[6px_6px_0px_0px_rgba(31,41,55,0.18)] flex items-center justify-center">
+                  <span className="font-headline text-3xl font-black text-on-surface">
+                    0{index + 1}
+                  </span>
                 </div>
-              ) : null}
+                <div className="space-y-1">
+                  <p className="text-xs font-black uppercase tracking-[0.35em] text-on-surface/50">
+                    Learning Waterfall
+                  </p>
+                  {section.focus && (
+                    <p className="text-lg font-sketchy text-on-surface/70 wawa-text">
+                      {section.focus}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <h2 className="text-5xl lg:text-6xl font-black font-headline text-on-background leading-tight tracking-tighter">
+                {section.title}
+              </h2>
+            </div>
 
+            <p className="text-xl lg:text-2xl text-on-surface-variant leading-relaxed font-medium wawa-text">
+              {section.content}
+            </p>
+
+            {section.keywords?.length ? (
+              <div className="flex flex-wrap gap-3">
+                {section.keywords.map((keyword: string) => (
+                  <span
+                    key={keyword}
+                    className="px-4 py-2 rounded-full bg-white/70 border-2 border-on-surface text-sm font-black tracking-wide shadow-[4px_4px_0px_0px_rgba(31,41,55,0.12)]"
+                  >
+                    {keyword}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, rotate: 2 }}
+            whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
+            viewport={{ once: true, margin: "-100px" }}
+            transition={{ duration: 0.7, type: "spring" }}
+            className="relative group lg:col-start-2"
+          >
+            <div className="absolute inset-0 bg-on-surface rounded-[3rem] translate-x-4 translate-y-4 group-hover:translate-x-6 group-hover:translate-y-6 transition-transform"></div>
+            <div className="relative border-4 border-on-surface rounded-[3rem] overflow-hidden shadow-2xl bg-[#f8f8f8] min-h-[360px] sm:min-h-[420px] lg:min-h-[390px] xl:min-h-[430px] flex items-center justify-center">
+              {section.id === "dot-line" && section.gifs ? (
+                <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-white">
+                  <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-2 p-2 opacity-40">
+                    <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1" />
+                    <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2" />
+                    <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2-diag" />
+                    <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1-diag" />
+                  </div>
+                  <motion.div 
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    whileInView={{ scale: 1.08, opacity: 1 }}
+                    transition={{ duration: 0.8, type: "spring" }}
+                    className="relative z-10 w-3/5 drop-shadow-[0_20px_50px_rgba(239,68,68,0.3)]"
+                  >
+                    <img src={section.gifs[2]} className="w-full h-full object-contain" alt="红色主角" />
+                  </motion.div>
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(255,255,255,0.6)_100%)] pointer-events-none"></div>
+                </div>
+              ) : (
+                <img 
+                  src={section.image} 
+                  alt={section.title} 
+                  className="w-full h-full object-contain p-4 md:p-6 group-hover:scale-[1.03] transition-transform duration-700"
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent pointer-events-none"></div>
+            </div>
+            <div className="absolute -bottom-6 -right-6 bg-primary-container border-4 border-on-surface px-6 py-3 rounded-2xl shadow-xl rotate-3 font-black font-headline text-lg group-hover:rotate-0 transition-transform">
+              STEP 0{index + 1}
+            </div>
+          </motion.div>
+
+          {(hasKnowledge || hasPromptOrPractice) ? (
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{ duration: 0.55 }}
+              className="grid gap-5 lg:grid-cols-[minmax(0,1.12fr)_minmax(260px,0.88fr)] lg:col-span-2"
+            >
               {section.knowledgePoints?.length ? (
-                <div className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-4">
+                <div className="bg-white/78 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-4">
                   <div className="space-y-2">
                     <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">
                       知识点拆解
@@ -1411,7 +1569,7 @@ function WaterfallSection({ section, index }: any) {
                     </p>
                   </div>
 
-                  <div className="grid gap-4 md:grid-cols-3">
+                  <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                     {section.knowledgePoints.map((point: any) => (
                       <div
                         key={`${section.id}-${point.title}`}
@@ -1427,124 +1585,130 @@ function WaterfallSection({ section, index }: any) {
                     ))}
                   </div>
                 </div>
-              ) : null}
+              ) : <div />}
 
-              <div className="grid gap-4 md:grid-cols-2">
-                {section.prompt ? (
-                  <div className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)]">
-                    <p className="text-xs font-black uppercase tracking-[0.3em] text-primary mb-3">
-                      观察提示
-                    </p>
-                    <p className="text-lg text-on-surface leading-relaxed wawa-text">
-                      {section.prompt}
-                    </p>
-                  </div>
-                ) : null}
+              {hasPromptOrPractice ? (
+                <div className="bg-on-surface text-white border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] flex min-h-[320px] h-full flex-col justify-between">
+                  <div className="space-y-4">
+                    {section.prompt ? (
+                      <div className="rounded-[1.4rem] border-2 border-white/15 bg-white/8 px-4 py-3">
+                        <p className="text-[11px] font-black uppercase tracking-[0.24em] text-primary-container/90 mb-2">
+                          观察提示
+                        </p>
+                        <p className="text-sm leading-relaxed text-white/78 wawa-text">
+                          {section.prompt}
+                        </p>
+                      </div>
+                    ) : null}
 
-                {section.microTask ? (
-                  <div className="bg-on-surface text-white border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] flex flex-col justify-between">
-                    <div>
-                      <p className="text-xs font-black uppercase tracking-[0.3em] text-primary-container mb-3 flex items-center justify-between">
-                        小练习
-                        <span className="bg-primary-container text-on-surface px-2 py-0.5 rounded-full text-[10px] tracking-wider">PRACTICE</span>
-                      </p>
-                      <p className="text-lg leading-relaxed text-white/90 wawa-text">
-                        {section.microTask}
-                      </p>
-                    </div>
-                    
-                    {/* Photo Upload Area for Paper & Pencil mode */}
-                    <div className="mt-5">
-                      <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border-2 border-dashed border-white/40 bg-white/5 hover:bg-white/15 hover:border-white transition-all cursor-pointer group">
-                        <Camera className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
-                        <span className="text-sm font-bold text-white/80 group-hover:text-white">拍下你的纸上练习</span>
-                        <input type="file" accept="image/*" capture="environment" className="hidden" />
-                      </label>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
-              {(section.referenceLead || section.references?.length || section.inspirationLinks?.length) ? (
-                <div className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-5">
-                  <div className="space-y-3">
-                    <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">
-                      案例拆解
-                    </p>
-                    {section.referenceLead ? (
-                      <p className="text-lg leading-relaxed text-on-surface wawa-text">
-                        {section.referenceLead}
-                      </p>
+                    {section.microTask ? (
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-[0.3em] text-primary-container mb-3 flex items-center justify-between">
+                          小练习
+                          <span className="bg-primary-container text-on-surface px-2 py-0.5 rounded-full text-[10px] tracking-wider">PRACTICE</span>
+                        </p>
+                        <p className="text-lg leading-relaxed text-white/90 wawa-text">
+                          {section.microTask}
+                        </p>
+                      </div>
                     ) : null}
                   </div>
 
-                  {section.references?.length ? (
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                      {section.references.map((reference: any) => (
-                        <div
-                          key={`${section.id}-${reference.src}`}
-                          className="overflow-hidden rounded-[1.6rem] border-3 border-on-surface bg-white shadow-[4px_4px_0px_0px_rgba(31,41,55,0.1)]"
-                        >
-                          <div className="aspect-[4/3] bg-surface-container-lowest p-3 flex items-center justify-center">
-                            <img
-                              src={reference.src}
-                              alt={reference.title}
-                              className="w-full h-full object-contain"
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          </div>
-                          <div className="border-t-3 border-on-surface/10 px-4 py-4 space-y-2">
-                            <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
-                              {reference.title}
-                            </h3>
-                            <p className="text-sm leading-relaxed text-on-surface/70">
-                              {reference.caption}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {section.inspirationLinks?.length ? (
-                    <div className="space-y-3">
-                      <p className="text-xs font-black uppercase tracking-[0.3em] text-on-surface/55">
-                        延伸灵感
-                      </p>
-                      <div className="grid gap-4 md:grid-cols-2">
-                        {section.inspirationLinks.map((item: any) => (
-                          <a
-                            key={`${section.id}-${item.href}`}
-                            href={item.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-[1.5rem] border-3 border-on-surface bg-surface-container-lowest px-5 py-4 shadow-[4px_4px_0px_0px_rgba(31,41,55,0.08)] transition-all hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_rgba(31,41,55,0.12)]"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="space-y-2">
-                                <p className="text-[11px] font-black uppercase tracking-[0.24em] text-primary">
-                                  {item.type}
-                                </p>
-                                <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
-                                  {item.title}
-                                </h3>
-                              </div>
-                              <ExternalLink className="w-5 h-5 text-on-surface/55 shrink-0" />
-                            </div>
-                            <p className="mt-3 text-sm leading-relaxed text-on-surface/72">
-                              {item.note}
-                            </p>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
+                  <PaperPracticeUploadCard
+                    lessonId={lessonId}
+                    lessonTitle={lessonTitle}
+                    section={section}
+                  />
                 </div>
               ) : null}
-            </div>
-          )}
-          <div className="pt-8">
+            </motion.div>
+          ) : null}
+
+          {(section.referenceLead || section.references?.length || section.inspirationLinks?.length) ? (
+            <motion.div
+              initial={{ opacity: 0, y: 28 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-100px" }}
+              transition={{ duration: 0.6 }}
+              className="bg-white/75 border-4 border-on-surface rounded-[2rem] p-5 shadow-[8px_8px_0px_0px_rgba(31,41,55,0.12)] space-y-5 lg:col-span-2"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">
+                  案例拆解
+                </p>
+                {section.referenceLead ? (
+                  <p className="text-lg leading-relaxed text-on-surface wawa-text">
+                    {section.referenceLead}
+                  </p>
+                ) : null}
+              </div>
+
+              {section.references?.length ? (
+                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  {section.references.map((reference: any) => (
+                    <div
+                      key={`${section.id}-${reference.src}`}
+                      className="overflow-hidden rounded-[1.6rem] border-3 border-on-surface bg-white shadow-[4px_4px_0px_0px_rgba(31,41,55,0.1)]"
+                    >
+                      <div className="aspect-[5/4] bg-surface-container-lowest p-4 flex items-center justify-center">
+                        <img
+                          src={reference.src}
+                          alt={reference.title}
+                          className="w-full h-full object-contain"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                      <div className="border-t-3 border-on-surface/10 px-4 py-4 space-y-2">
+                        <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
+                          {reference.title}
+                        </h3>
+                        <p className="text-sm leading-relaxed text-on-surface/70">
+                          {reference.caption}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {section.inspirationLinks?.length ? (
+                <div className="space-y-3">
+                  <p className="text-xs font-black uppercase tracking-[0.3em] text-on-surface/55">
+                    延伸灵感
+                  </p>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {section.inspirationLinks.map((item: any) => (
+                      <a
+                        key={`${section.id}-${item.href}`}
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-[1.5rem] border-3 border-on-surface bg-surface-container-lowest px-5 py-4 shadow-[4px_4px_0px_0px_rgba(31,41,55,0.08)] transition-all hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_rgba(31,41,55,0.12)]"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-black uppercase tracking-[0.24em] text-primary">
+                              {item.type}
+                            </p>
+                            <h3 className="text-lg font-black font-headline text-on-surface leading-snug">
+                              {item.title}
+                            </h3>
+                          </div>
+                          <ExternalLink className="w-5 h-5 text-on-surface/55 shrink-0" />
+                        </div>
+                        <p className="mt-3 text-sm leading-relaxed text-on-surface/72">
+                          {item.note}
+                        </p>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </motion.div>
+          ) : null}
+
+          <div className="pt-2 lg:col-span-2">
             <div className="w-24 h-2 bg-on-surface/10 rounded-full overflow-hidden">
               <motion.div 
                 initial={{ width: 0 }}
@@ -1555,66 +1719,7 @@ function WaterfallSection({ section, index }: any) {
               />
             </div>
           </div>
-        </motion.div>
-      </div>
-
-      <div className={cn(
-        "flex-1 z-10",
-        isEven ? "lg:order-2" : "lg:order-1"
-      )}>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8, rotate: isEven ? 5 : -5 }}
-          whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, type: "spring" }}
-          className="relative group"
-        >
-          <div className="absolute inset-0 bg-on-surface rounded-[3rem] translate-x-4 translate-y-4 group-hover:translate-x-6 group-hover:translate-y-6 transition-transform"></div>
-          <div className="relative border-4 border-on-surface rounded-[3rem] overflow-hidden shadow-2xl bg-[#f8f8f8] min-h-[400px] flex items-center justify-center">
-            {section.id === "dot-line" && section.gifs ? (
-              <div className="relative w-full aspect-square md:aspect-video flex items-center justify-center overflow-hidden bg-white">
-                {/* Visual implementation: 4-Grid alternating GIFs as background layer */}
-                <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-2 p-2 opacity-40">
-                   {/* Top Left */}
-                   <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1" />
-                   {/* Top Right */}
-                   <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2" />
-                   {/* Bottom Left */}
-                   <img src={section.gifs[1]} className="w-full h-full object-cover rounded-xl" alt="gif2-diag" />
-                   {/* Bottom Right */}
-                   <img src={section.gifs[0]} className="w-full h-full object-cover rounded-xl" alt="gif1-diag" />
-                </div>
-                
-                {/* Center Larger Red Protagonist overlayed on top */}
-                <motion.div 
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  whileInView={{ scale: 1.1, opacity: 1 }}
-                  transition={{ duration: 0.8, type: "spring" }}
-                  className="relative z-10 w-3/5 drop-shadow-[0_20px_50px_rgba(239,68,68,0.3)]"
-                >
-                  <img src={section.gifs[2]} className="w-full h-full object-contain" alt="红色主角" />
-                </motion.div>
-
-                {/* Decorative vignette to make the center character pop */}
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(255,255,255,0.6)_100%)] pointer-events-none"></div>
-              </div>
-            ) : (
-              <img 
-                src={section.image} 
-                alt={section.title} 
-                className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-700"
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent pointer-events-none"></div>
-          </div>
-          {/* Floating Label */}
-          <div className="absolute -bottom-6 -right-6 bg-primary-container border-4 border-on-surface px-6 py-3 rounded-2xl shadow-xl rotate-3 font-black font-headline text-lg group-hover:rotate-0 transition-transform">
-            STEP 0{index + 1}
-          </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
