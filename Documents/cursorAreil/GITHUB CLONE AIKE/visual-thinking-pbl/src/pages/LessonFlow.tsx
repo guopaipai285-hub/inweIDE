@@ -22,7 +22,7 @@ const lessons = [
     title: "它？是怎么活的？",
     subtitle: "唤醒你的可视化本能",
     duration: "45 分钟",
-    objective: "从乱七八糟的线条中发现生命，\n掌握万物构成的7大基石。",
+    objective: "探索混乱线条如何变身火柴人，掌握点线面基本功。",
     heroImage: "/lesson-1/把它变活背景花纹图.jpg",
     introHook: {
       eyebrow: "课堂热身",
@@ -127,10 +127,10 @@ const lessons = [
   },
   {
     id: "2",
-    title: "视觉语法：火柴人的秘密",
+    title: "人物设定",
     subtitle: "用最简单的线条讲最复杂的故事",
     duration: "60 分钟",
-    objective: "掌握火柴人的比例、动态和表情，建立属于你的视觉语言体系。",
+    objective: "重新观察自己，建立自我品牌，理解“人物设定”。",
     sections: [
       {
         id: "proportion",
@@ -155,39 +155,20 @@ const lessons = [
         image: "https://picsum.photos/seed/facial-expression/1200/800",
         accent: "EMOTION",
         color: "bg-tertiary-container"
-      },
-      {
-        id: "props",
-        title: "道具的叙事力",
-        content: "一把雨伞、一本书、一个气球。学习如何通过简单的道具，丰富火柴人的身份和背景故事。道具是视觉叙事的催化剂。",
-        image: "https://picsum.photos/seed/props-art/1200/800",
-        accent: "NARRATIVE",
-        color: "bg-primary-container"
-      },
-      {
-        id: "interaction",
-        title: "火柴人的社交",
-        content: "当两个火柴人出现在同一个画面，故事就产生了。学习如何通过距离、姿态和视线，表现角色之间的关系和互动。",
-        image: "https://picsum.photos/seed/social-interaction/1200/800",
-        accent: "SOCIAL",
-        color: "bg-secondary-container"
       }
     ],
     activities: [
       { number: "01", title: "比例挑战", time: "5 分钟", desc: "分别画出一个3头身（Q版）和7头身（写实）的火柴人角色。" },
       { number: "02", title: "动态捕捉", time: "10 分钟", desc: "观察周围的人，用最快的速度画出他们当前的姿势，每个动作不超过10秒。" },
-      { number: "03", title: "表情九宫格", time: "10 分钟", desc: "在九个圆圈里，分别画出惊讶、悲伤、狡黠等九种不同的表情。" },
-      { number: "04", title: "身份设计", time: "10 分钟", desc: "给火柴人加上三样道具，让他看起来像是一个“来自未来的厨师”。" },
-      { number: "05", title: "对话场景", time: "15 分钟", desc: "画出两个火柴人在争吵或在分享秘密的场景，注意他们的身体语言。" },
-      { number: "06", title: "火柴人自画像", time: "10 分钟", desc: "用火柴人的形式画出今天的你，并表现出你现在的心情。" }
+      { number: "03", title: "表情九宫格", time: "10 分钟", desc: "在九个圆圈里，分别画出惊讶、悲伤、狡黠等九种不同的表情。" }
     ]
   },
   {
     id: "3",
-    title: "动态与叙事：让画面动起来",
+    title: "你的名字",
     subtitle: "视觉导演的入门课",
-    duration: "90 分钟",
-    objective: "掌握动态表达的精髓，学习如何通过分镜头让静态的画作产生流动感。",
+    duration: "60 分钟",
+    objective: "利用网格本画出各种形状，为他人画像并建立连接。",
     sections: [
       {
         id: "motion",
@@ -195,7 +176,7 @@ const lessons = [
         content: "动作的张力来自于关键帧。学习如何通过关节的弯曲和线条的延伸，表现出奔跑、跳跃和摔倒。动态线条（Speed Lines）是表现速度的秘密武器。",
         image: "https://picsum.photos/seed/motion-capture/1200/800",
         accent: "ACTION",
-        color: "bg-indigo-50/50"
+        color: "bg-primary-container"
       },
       {
         id: "storyboard",
@@ -203,47 +184,19 @@ const lessons = [
         content: "电影感来自于视角的切换。从远景到特写，学习如何安排画面顺序来引导观众的注意力。每一格都是一个精心设计的瞬间。",
         image: "https://picsum.photos/seed/storyboard-art/1200/800",
         accent: "CINEMA",
-        color: "bg-pink-50/50"
-      },
-      {
-        id: "pacing",
-        title: "节奏与留白",
-        content: "画面的间隙也是故事的一部分。掌握快慢节奏的控制，让你的视觉叙事更有呼吸感。留白不仅是空间，更是给观众思考的时间。",
-        image: "https://picsum.photos/seed/visual-pacing/1200/800",
-        accent: "RHYTHM",
-        color: "bg-lime-50/50"
-      },
-      {
-        id: "perspective",
-        title: "视角的力量",
-        content: "俯视表现弱小，仰视表现强大。学习如何利用透视和视角来传达角色的情感状态。不同的镜头语言会产生完全不同的心理暗示。",
-        image: "https://picsum.photos/seed/perspective-art/1200/800",
-        accent: "VIEW",
-        color: "bg-violet-50/50"
-      },
-      {
-        id: "composition",
-        title: "构图的黄金法则",
-        content: "三分法、对角线构图、框架式构图。学习如何利用这些法则让你的画面更平衡、更有冲击力。好的构图能让故事自己说话。",
-        image: "https://picsum.photos/seed/art-composition/1200/800",
-        accent: "LAYOUT",
-        color: "bg-amber-50/50"
+        color: "bg-secondary-container"
       }
     ],
     activities: [
       { number: "01", title: "连环动作练习", time: "10 分钟", desc: "画出一个火柴人从站立到跳起再到落地的5个连续动作。" },
-      { number: "02", title: "电影感分镜", time: "20 分钟", desc: "为一个简单的场景（如：猫抓老鼠）画出4格分镜头，尝试不同的视角。" },
-      { number: "03", title: "速度感表达", time: "5 分钟", desc: "只用线条表现出“极速前进”的感觉。" },
-      { number: "04", title: "重力挑战", time: "10 分钟", desc: "画出一个正在对抗强风或重力的火柴人。" },
-      { number: "05", title: "视角切换", time: "10 分钟", desc: "用两个不同的视角（仰视和俯视）画同一个火柴人。" },
-      { number: "06", title: "静止与爆发", time: "15 分钟", desc: "画出一个火柴人蓄势待发和瞬间爆发的对比画面。" }
+      { number: "02", title: "电影感分镜", time: "20 分钟", desc: "为一个简单的场景（如：猫抓老鼠）画出4格分镜头，尝试不同的视角。" }
     ]
   },
   {
     id: "4",
-    title: "升华篇：英雄之旅",
+    title: "火柴人解析",
     subtitle: "小小火柴人的史诗冒险",
-    objective: "应用经典的“英雄之旅”模型，创作一个完整的视觉叙事作品。",
+    objective: "分解画法，观察奥运图标，动手摆放木头人。",
     sections: [
       {
         id: "hero",
@@ -251,7 +204,7 @@ const lessons = [
         content: "每个伟大的故事都始于一个平凡的开始。定义你的英雄，以及那个改变一切的瞬间。英雄不一定要强大，但一定要有跨出舒适区的勇气。",
         image: "https://picsum.photos/seed/hero-call/1200/800",
         accent: "CALL",
-        color: "bg-amber-50/50"
+        color: "bg-primary-container"
       },
       {
         id: "trials",
@@ -259,48 +212,20 @@ const lessons = [
         content: "没有困难就没有成长。通过视觉冲突表现英雄面临的挑战，以及他们是如何克服的。每一次失败都是通往成功的阶梯。",
         image: "https://picsum.photos/seed/hero-trials/1200/800",
         accent: "GROWTH",
-        color: "bg-rose-50/50"
-      },
-      {
-        id: "climax",
-        title: "巅峰对决",
-        content: "故事的高潮是视觉能量最集中的地方。学习如何用夸张的线条和对比来表现冲突的顶点。这是英雄证明自己的时刻。",
-        image: "https://picsum.photos/seed/story-climax/1200/800",
-        accent: "CLIMAX",
-        color: "bg-red-50/50"
-      },
-      {
-        id: "return",
-        title: "带着宝藏回归",
-        content: "终点也是新的起点。表现英雄回归后的改变，以及他们带给世界的价值。真正的宝藏往往是英雄内心的蜕变。",
-        image: "https://picsum.photos/seed/hero-return/1200/800",
-        accent: "VALUE",
-        color: "bg-teal-50/50"
-      },
-      {
-        id: "theme",
-        title: "提炼核心主题",
-        content: "你的故事想传达什么？是勇气、友谊还是自我发现？学习如何通过视觉元素强化故事的中心思想，让观众产生共鸣。",
-        image: "https://picsum.photos/seed/story-theme/1200/800",
-        accent: "THEME",
-        color: "bg-blue-50/50"
+        color: "bg-secondary-container"
       }
     ],
     activities: [
-      { number: "01", title: "英雄设定集", time: "10 分钟", desc: "设计你的主角 and 反派，赋予他们截然不同的视觉特征。" },
-      { number: "02", title: "六格史诗", time: "30 分钟", desc: "用六格漫画完整讲述一个“英雄之旅”故事。" },
-      { number: "03", title: "情感曲线图", time: "5 分钟", desc: "用一条波浪线表现故事中英雄的情绪起伏。" },
-      { number: "04", title: "宝藏设计", time: "10 分钟", desc: "设计一个代表“智慧”或“勇气”的视觉宝藏。" },
-      { number: "05", title: "场景氛围图", time: "15 分钟", desc: "画出英雄冒险中最重要的一个场景，表现出它的氛围。" },
-      { number: "06", title: "结局留白", time: "10 分钟", desc: "画出故事的最后一幕，给观众留下想象的空间。" }
+      { number: "01", title: "英雄设定集", time: "10 分钟", desc: "设计你的主角和反派，赋予他们截然不同的视觉特征。" },
+      { number: "02", title: "六格史诗", time: "30 分钟", desc: "用六格漫画完整讲述一个“英雄之旅”故事。" }
     ]
   },
   {
     id: "5",
-    title: "从二维到三维",
-    subtitle: "我的梦想房间",
-    duration: "120 分钟",
-    objective: "学习如何将平面的想法转化为立体的空间，亲手设计并布置你的专属房间。",
+    title: "视觉笔记",
+    subtitle: "看·观察·想象·展示",
+    duration: "90 分钟",
+    objective: "看-观察-想象-展示，记录自己的一天。",
     sections: [
       {
         id: "space",
@@ -308,7 +233,7 @@ const lessons = [
         content: "当线条离开纸面，它就变成了结构。学习如何从不同角度观察和表现物体的体积感。三维思维能让你的创意更具立体感。",
         image: "https://picsum.photos/seed/3d-space/1200/800",
         accent: "SPACE",
-        color: "bg-slate-50/50"
+        color: "bg-primary-container"
       },
       {
         id: "perspective",
@@ -316,29 +241,202 @@ const lessons = [
         content: "学习如何用线条创造深度。从一点透视到两点透视，掌握让平面物体“立”起来的秘诀。透视是通往三维世界的入场券。",
         image: "https://picsum.photos/seed/perspective/1200/800",
         accent: "DEPTH",
-        color: "bg-blue-50/50"
-      },
-      {
-        id: "volume",
-        title: "体积与光影",
-        content: "光影赋予物体重量。学习如何通过明暗交界线和投影，表现物体的体积感。让你的设计不再单薄，而是充满质感。",
-        image: "https://picsum.photos/seed/volume-art/1200/800",
-        accent: "VOLUME",
-        color: "bg-amber-50/50"
+        color: "bg-secondary-container"
       }
     ],
     activities: [
       { number: "01", title: "透视盒子练习", time: "10 分钟", desc: "在不同高度画出三个透视盒子，练习一点透视的基本原理。" },
-      { number: "02", title: "房间布局构思", time: "15 分钟", desc: "在纸上画出你梦想房间的平面草图，标注出窗户和主要家具的位置。" },
-      { number: "03", title: "3D 空间建模", time: "60 分钟", desc: "使用 3D 设计器，摆放家具，调整窗户，打造你的梦想房间。" },
-      { number: "04", title: "角色融合", time: "15 分钟", desc: "上传你之前画的火柴人角色，让他住进你设计的房间里。" }
+      { number: "02", title: "记录一天", time: "15 分钟", desc: "用视觉笔记的方式，画出你今天最难忘的一件事。" }
     ]
   },
   {
     id: "6",
-    title: "成果汇报",
-    subtitle: "我和火柴人一起秀",
-    objective: "总结学习成果，进行最终的作品展示与分享。",
+    title: "制作迷你折页书",
+    subtitle: "让思维跃然纸上",
+    duration: "60 分钟",
+    objective: "用视觉笔记将思维可视化",
+    sections: [
+      {
+        id: "zine",
+        title: "折页书的结构",
+        content: "一张纸，几道折痕，就能变成一本精致的迷你书。学习折页书（Zine）的基本结构，用视觉笔记的方式将你的一天、一个故事或一个想法记录下来。",
+        image: "https://picsum.photos/seed/zine-art/1200/800",
+        accent: "CREATE",
+        color: "bg-primary-container"
+      },
+      {
+        id: "visual-note",
+        title: "视觉笔记布局",
+        content: "文字与图像如何共舞？学习视觉笔记的基础布局原则，让你的折页书每一页都是一幅精心设计的作品。",
+        image: "https://picsum.photos/seed/visual-notes/1200/800",
+        accent: "LAYOUT",
+        color: "bg-secondary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "折页书制作", time: "30 分钟", desc: "用一张A4纸完成折叠，制作你的第一本迷你书。" },
+      { number: "02", title: "内容填充", time: "20 分钟", desc: "用画和文字填充你的折页书，主题自定。" }
+    ]
+  },
+  {
+    id: "7",
+    title: "从二维到三维（上）",
+    subtitle: "用平面绘画来表现空间",
+    duration: "60 分钟",
+    objective: "潜长透视学用平面绘画来表现空间人物游戏场景。",
+    sections: [
+      {
+        id: "perspective-basics",
+        title: "透视学基础",
+        content: "一点透视、两点透视、三点透视——透视学是将三维世界投影到二维纸面的魔法。掌握消失点和视平线，就能让你的画面立体起来。",
+        image: "https://picsum.photos/seed/perspective-basic/1200/800",
+        accent: "DEPTH",
+        color: "bg-primary-container"
+      },
+      {
+        id: "scene-drawing",
+        title: "游戏场景绘制",
+        content: "把透视原理运用到实际场景中。从一个简单的走廊，到复杂的游戏关卡，学习如何用线条构建一个有深度的游戏世界。",
+        image: "https://picsum.photos/seed/game-scene/1200/800",
+        accent: "SCENE",
+        color: "bg-secondary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "一点透视练习", time: "15 分钟", desc: "画一条走廊或隧道，运用一点透视原理。" },
+      { number: "02", title: "游戏场景设计", time: "30 分钟", desc: "设计一个游戏关卡的场景俯视图。" }
+    ]
+  },
+  {
+    id: "8",
+    title: "从二维到三维（中）",
+    subtitle: "设计我的理想房间",
+    duration: "90 分钟",
+    objective: "设计自己的理想房间，良好的照明、舒适的学习空间和休息区。",
+    sections: [
+      {
+        id: "interior",
+        title: "室内空间设计",
+        content: "一个好的房间不只是好看，更要住得舒适。学习空间规划的基本原则，考虑采光、动线与功能区划分，设计出你的理想学习与休息空间。",
+        image: "https://picsum.photos/seed/interior-design/1200/800",
+        accent: "SPACE",
+        color: "bg-primary-container"
+      },
+      {
+        id: "lighting",
+        title: "光线与氛围",
+        content: "光线是空间的灵魂。自然光与人工光如何配合？学习如何在画面中表现不同的照明效果，让你的房间设计充满温度与氛围。",
+        image: "https://picsum.photos/seed/room-lighting/1200/800",
+        accent: "LIGHT",
+        color: "bg-secondary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "房间平面图", time: "20 分钟", desc: "画出你理想房间的平面布局图，标注各功能区。" },
+      { number: "02", title: "透视效果图", time: "40 分钟", desc: "用两点透视画出房间的立体效果图。" }
+    ]
+  },
+  {
+    id: "9",
+    title: "从二维到三维（下）",
+    subtitle: "为空间注入灵魂",
+    duration: "90 分钟",
+    objective: "为空间注入灵魂，将人物设定的角色置入到你的空间中",
+    sections: [
+      {
+        id: "character-in-space",
+        title: "角色与空间的融合",
+        content: "当你的角色走进你的空间，故事就发生了。学习如何将人物设定与空间设计结合，让角色的性格通过空间的陈设和氛围体现出来。",
+        image: "https://picsum.photos/seed/character-space/1200/800",
+        accent: "STORY",
+        color: "bg-primary-container"
+      },
+      {
+        id: "atmosphere",
+        title: "环境叙事",
+        content: "一个房间可以讲述它主人的故事。通过道具的摆放、颜色的选择和光线的设计，让你的空间成为角色最好的名片。",
+        image: "https://picsum.photos/seed/environment-story/1200/800",
+        accent: "NARRATIVE",
+        color: "bg-secondary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "角色置入练习", time: "20 分钟", desc: "将你之前设计的角色放入房间场景中，调整比例使其协调。" },
+      { number: "02", title: "终稿绘制", time: "45 分钟", desc: "完成角色在空间中的完整场景画。" }
+    ]
+  },
+  {
+    id: "10",
+    title: "故事版基础",
+    subtitle: "如何讲好一个故事",
+    duration: "60 分钟",
+    objective: "如何讲好一个故事，创作分镜头。",
+    sections: [
+      {
+        id: "storyboard",
+        title: "故事版的结构",
+        content: "故事版（Storyboard）是电影和动画的蓝图。学习如何用简单的格子表现故事的流向，安排镜头的切换，让观众跟随你的视觉节奏进入故事。",
+        image: "https://picsum.photos/seed/storyboard/1200/800",
+        accent: "STORY",
+        color: "bg-primary-container"
+      },
+      {
+        id: "shot-types",
+        title: "镜头语言",
+        content: "远景交代环境，中景展示行动，特写传达情感。掌握不同镜头类型的功能，让你的故事版更像专业导演的作品。",
+        image: "https://picsum.photos/seed/shot-types/1200/800",
+        accent: "CINEMA",
+        color: "bg-secondary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "简单故事版", time: "20 分钟", desc: "用6格画出一个简单故事，注意镜头的变化。" },
+      { number: "02", title: "对话场景", time: "20 分钟", desc: "创作一段两个角色对话的分镜头。" }
+    ]
+  },
+  {
+    id: "11",
+    title: "英雄之旅故事版",
+    subtitle: "莎士比亚三幕式",
+    duration: "90 分钟",
+    objective: "莎士比亚三幕式，曲折的故事更动人。",
+    sections: [
+      {
+        id: "three-acts",
+        title: "三幕剧结构",
+        content: "所有伟大的故事都遵循“建立-对抗-解决”的三幕结构。莎士比亚的戏剧、现代电影，无一例外。学习这个经典框架，让你的故事有起承转合。",
+        image: "https://picsum.photos/seed/three-acts/1200/800",
+        accent: "DRAMA",
+        color: "bg-primary-container"
+      },
+      {
+        id: "hero-journey",
+        title: "英雄之旅",
+        content: "从平凡世界出发，历经考验，最终带着宝藏归来——这是所有英雄故事的底层结构。将英雄之旅的12个阶段融入你的故事版创作中。",
+        image: "https://picsum.photos/seed/hero-journey/1200/800",
+        accent: "HERO",
+        color: "bg-secondary-container"
+      },
+      {
+        id: "twist",
+        title: "转折与高潮",
+        content: "曲折的故事更动人。学习如何设计出乎意料的剧情转折，让观众在高潮时刻情绪爆发。好的故事总是在让人以为结束的时候，才真正开始。",
+        image: "https://picsum.photos/seed/story-twist/1200/800",
+        accent: "CLIMAX",
+        color: "bg-tertiary-container"
+      }
+    ],
+    activities: [
+      { number: "01", title: "英雄之旅地图", time: "15 分钟", desc: "画出你故事英雄的旅程地图，标出关键转折点。" },
+      { number: "02", title: "完整故事版", time: "50 分钟", desc: "创作一个12格完整故事版，体现三幕式结构。" }
+    ]
+  },
+  {
+    id: "12",
+    title: "作品集制作",
+    subtitle: "展示你的成长经历",
+    duration: "120 分钟",
+    objective: "制作一本精美的画册，展示你的成长经历。",
     sections: [
       {
         id: "curation",
@@ -346,31 +444,15 @@ const lessons = [
         content: "如何向他人介绍你的创作？学习如何挑选、排列和解说你的视觉作品。策展本身就是一种二次创作，能赋予作品新的意义。",
         image: "https://picsum.photos/seed/curation/1200/800",
         accent: "EXHIBIT",
-        color: "bg-violet-50/50"
+        color: "bg-primary-container"
       },
       {
-        id: "feedback",
-        title: "视觉对话与反馈",
-        content: "艺术是双向的。学习如何从他人的反馈中获得灵感，并用视觉语言进行回应。好的反馈能帮你发现自己看不见的盲点。",
-        image: "https://picsum.photos/seed/feedback/1200/800",
-        accent: "DIALOG",
-        color: "bg-fuchsia-50/50"
-      },
-      {
-        id: "future",
-        title: "永不停止的画笔",
-        content: "课程结束只是开始。可视化思维将成为你观察世界、解决问题的一把利器。保持好奇心，继续在纸上探索无限可能。",
-        image: "https://picsum.photos/seed/future-art/1200/800",
-        accent: "FUTURE",
-        color: "bg-stone-50/50"
-      },
-      {
-        id: "community",
-        title: "分享你的火柴人，连接更多的创意灵魂。在这个社区里，每一个线条都值得被看见。创意在交流中碰撞，在分享中成长。",
-        content: "分享你的火柴人，连接更多的创意灵魂。在这个社区里，每一个线条都值得被看见。创意在交流中碰撞，在分享中成长。",
-        image: "https://picsum.photos/seed/art-community/1200/800",
-        accent: "COMMUNITY",
-        color: "bg-rose-50/50"
+        id: "portfolio-design",
+        title: "画册排版设计",
+        content: "一本好的作品集不只是作品的堆砌，而是一个精心设计的故事。学习如何用排版、色彩和留白，让你的成长历程在画册中熠熠生辉。",
+        image: "https://picsum.photos/seed/portfolio-design/1200/800",
+        accent: "DESIGN",
+        color: "bg-secondary-container"
       },
       {
         id: "reflection",
@@ -378,20 +460,17 @@ const lessons = [
         content: "回顾这段旅程，你最大的收获是什么？通过视觉笔记记录你的成长历程，这将是你最宝贵的财富。",
         image: "https://picsum.photos/seed/self-reflection/1200/800",
         accent: "GROWTH",
-        color: "bg-orange-50/50"
+        color: "bg-tertiary-container"
       }
     ],
     activities: [
-      { number: "01", title: "最终作品集锦", time: "20 分钟", desc: "从之前的练习中挑选3件你最满意的作品，并写下简短的说明。" },
-      { number: "02", title: "互评环节", time: "15 分钟", desc: "观察同学的作品，用一个视觉符号表达你对该作品的感受。" },
-      { number: "03", title: "未来计划", time: "5 分钟", desc: "画出你下一次想要尝试的可视化挑战。" },
-      { number: "04", title: "毕业火柴人", time: "10 分钟", desc: "画一个代表你“毕业”心情的火柴人，并加上一句寄语。" },
-      { number: "05", title: "可视化宣言", time: "10 分钟", desc: "用一幅画表达你对“可视化思维”的理解。" },
-      { number: "06", title: "致未来的自己", time: "15 分钟", desc: "给一年后的自己画一张视觉明信片。" }
+      { number: "01", title: "精选作品", time: "20 分钟", desc: "从12节课的练习中挑选出你最满意的6件作品。" },
+      { number: "02", title: "撰写说明", time: "15 分钟", desc: "为每件作品写一段简短的创作感悟。" },
+      { number: "03", title: "画册设计", time: "50 分钟", desc: "将精选作品排版成一本完整的个人画册。" },
+      { number: "04", title: "毕业火柴人", time: "15 分钟", desc: "画一个代表你这段旅程心情的火柴人，作为画册的封底。" }
     ]
   }
 ];
-
 export default function LessonFlow() {
   const { id } = useParams();
   const location = useLocation();
