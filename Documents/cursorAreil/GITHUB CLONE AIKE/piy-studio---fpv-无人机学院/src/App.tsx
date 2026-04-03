@@ -575,7 +575,7 @@ function Overview({
             <span className="rounded-full bg-slate-900 px-4 py-2 text-white shadow-sm">已完成 {completedCount}/{totalModuleCount} 个模块</span>
           </div>
         </div>
-        <div className="relative flex-shrink-0 z-10 group">
+        <div className="relative z-10 flex-shrink-0 group md:-translate-x-16 lg:-translate-x-24">
           <div className="w-48 h-48 md:w-64 md:h-64 rounded-full bg-white/70 shadow-[0_24px_60px_rgba(15,23,42,0.12)] ring-1 ring-cyan-100/80 backdrop-blur-sm flex items-center justify-center p-5 md:p-7">
             <img
               className="w-full h-full object-contain drop-shadow-[0_18px_30px_rgba(8,145,178,0.18)]"
