@@ -27,15 +27,296 @@ import {
 import { MODULES } from './constants';
 import { Module } from './types';
 
+type AppView = 'overview' | 'module' | 'glossary';
+
+interface GlossaryTerm {
+  term: string;
+  short: string;
+  definition: string;
+  detail: string;
+  category: 'electronics' | 'video' | 'manufacturing' | 'programming' | 'flight';
+  icon: string;
+  relatedModules: string[];
+}
+
+const GLOSSARY_CATEGORIES = [
+  { id: 'all', label: '全部术语' },
+  { id: 'electronics', label: '飞控电子' },
+  { id: 'video', label: '图传遥控' },
+  { id: 'manufacturing', label: '制造结构' },
+  { id: 'programming', label: '编程调试' },
+  { id: 'flight', label: '飞行维护' },
+] as const;
+
+const GLOSSARY_TERMS: GlossaryTerm[] = [
+  {
+    term: 'FC',
+    short: 'Flight Controller',
+    definition: '飞控是整机的大脑，负责读取传感器并计算姿态修正。',
+    detail: '它会把陀螺仪、加速度计等数据融合后，再把控制量发送给电调和其他外设。',
+    category: 'electronics',
+    icon: 'memory',
+    relatedModules: ['core-components'],
+  },
+  {
+    term: 'ESC',
+    short: 'Electronic Speed Controller',
+    definition: '电调负责把电池电能转换成电机需要的三相驱动信号。',
+    detail: '它直接决定电机响应速度、加减速手感和动力控制的稳定性。',
+    category: 'electronics',
+    icon: 'bolt',
+    relatedModules: ['core-components', 'power-system'],
+  },
+  {
+    term: 'IMU',
+    short: '惯性测量单元',
+    definition: 'IMU 用来感知飞行器姿态变化，通常包含陀螺仪和加速度计。',
+    detail: '飞控通过 IMU 持续判断机体是否偏转、俯仰或翻滚，再快速修正。',
+    category: 'electronics',
+    icon: 'psychology',
+    relatedModules: ['core-components', 'programming-empowerment'],
+  },
+  {
+    term: 'PID',
+    short: '姿态控制参数',
+    definition: 'PID 是飞控里最关键的控制算法参数组合，用于稳定飞行姿态。',
+    detail: '如果机体出现抖动、响应过慢或回弹异常，通常都需要回到 PID 调参检查。',
+    category: 'electronics',
+    icon: 'memory',
+    relatedModules: ['core-components'],
+  },
+  {
+    term: 'DShot',
+    short: '数字电机协议',
+    definition: 'DShot 是飞控向电调发送控制指令时常用的数字协议。',
+    detail: '相较老协议，它更稳定，也更适合现代 FPV 飞行器的高频控制场景。',
+    category: 'electronics',
+    icon: 'signal_cellular_alt',
+    relatedModules: ['core-components'],
+  },
+  {
+    term: 'VTX',
+    short: 'Video Transmitter',
+    definition: '图传发射器负责把摄像头画面发送到眼镜或接收设备。',
+    detail: '频道、功率和天线安装方式都会影响飞行画面的清晰度与稳定性。',
+    category: 'video',
+    icon: 'videocam',
+    relatedModules: ['visual-extension'],
+  },
+  {
+    term: 'OSD',
+    short: '屏幕显示信息',
+    definition: 'OSD 会把电压、飞行模式、计时等关键数据叠加到飞行画面中。',
+    detail: '它是飞行中最直观的状态面板，可以帮助判断电池余量和当前飞行状态。',
+    category: 'video',
+    icon: 'videocam',
+    relatedModules: ['visual-extension'],
+  },
+  {
+    term: 'LHCP',
+    short: '左旋圆极化',
+    definition: 'LHCP 是图传天线常见的极化方向设置。',
+    detail: '发射端和接收端必须保持一致，否则会明显降低信号质量和图像稳定度。',
+    category: 'video',
+    icon: 'signal_cellular_alt',
+    relatedModules: ['visual-extension'],
+  },
+  {
+    term: 'RX',
+    short: 'Receiver',
+    definition: '接收机负责接收遥控器信号，并把控制信息发送给飞控。',
+    detail: '绑定是否成功、链路是否稳定，都会直接影响飞行安全。',
+    category: 'video',
+    icon: 'videocam',
+    relatedModules: ['core-components', 'outdoor-flight'],
+  },
+  {
+    term: 'TPU',
+    short: '柔性打印材料',
+    definition: 'TPU 适合制作摄像头保护件、天线座和吸能防撞件。',
+    detail: '它的柔韧性能在跌落或碰撞时缓冲冲击，比硬质材料更适合保护类零件。',
+    category: 'manufacturing',
+    icon: '3d_rotation',
+    relatedModules: ['3d-printing'],
+  },
+  {
+    term: 'PLA',
+    short: '常见入门打印材料',
+    definition: 'PLA 适合快速验证尺寸和造型，但不一定适合长期飞行环境。',
+    detail: '它打印方便、成型稳定，不过在高温或高冲击条件下耐受性较弱。',
+    category: 'manufacturing',
+    icon: 'architecture',
+    relatedModules: ['3d-printing'],
+  },
+  {
+    term: 'PETG',
+    short: '耐用型打印材料',
+    definition: 'PETG 在强度和韧性之间取得平衡，适合部分功能性配件。',
+    detail: '它通常比 PLA 更耐热，也更适合需要一定结构稳定性的打印件。',
+    category: 'manufacturing',
+    icon: 'build',
+    relatedModules: ['3d-printing'],
+  },
+  {
+    term: 'Infill',
+    short: '填充率',
+    definition: '填充率决定打印件内部结构的密实程度。',
+    detail: '并不是越高越好，合理降低填充率可以在保证强度的同时减轻重量。',
+    category: 'manufacturing',
+    icon: 'architecture',
+    relatedModules: ['3d-printing'],
+  },
+  {
+    term: 'Piy-Python',
+    short: '项目编程语言',
+    definition: 'Piy-Python 是项目中面向无人机控制与教学的编程方式。',
+    detail: '它强调直观、快速上手，便于学生把硬件控制与逻辑表达联系起来。',
+    category: 'programming',
+    icon: 'code',
+    relatedModules: ['programming-empowerment'],
+  },
+  {
+    term: 'ESP32-S3',
+    short: '主控芯片平台',
+    definition: 'ESP32-S3 是课程中涉及的核心控制芯片，适合实时交互与外设控制。',
+    detail: '它常用于处理传感器数据、固件写入和基础遥测反馈，是编程模块的重要载体。',
+    category: 'programming',
+    icon: 'code',
+    relatedModules: ['programming-empowerment'],
+  },
+  {
+    term: 'Firmware',
+    short: '固件',
+    definition: '固件是写入飞行器或遥控器内部的底层系统程序。',
+    detail: '刷写固件前通常要拆桨、确认设备型号和端口，避免设备异常启动。',
+    category: 'programming',
+    icon: 'rocket_launch',
+    relatedModules: ['programming-empowerment'],
+  },
+  {
+    term: 'Telemetry',
+    short: '遥测数据',
+    definition: '遥测是飞行器向地面反馈状态信息的过程。',
+    detail: '常见内容包括电压、姿态、连接状态和故障信息，是调试与维护的重要依据。',
+    category: 'programming',
+    icon: 'signal_cellular_alt',
+    relatedModules: ['programming-empowerment'],
+  },
+  {
+    term: 'Angle 模式',
+    short: '姿态辅助模式',
+    definition: 'Angle 模式会限制飞行器倾角，更适合新手训练。',
+    detail: '它能帮助初学者建立空间控制感，降低失控和翻机的概率。',
+    category: 'flight',
+    icon: 'flight_takeoff',
+    relatedModules: ['core-components', 'outdoor-flight'],
+  },
+  {
+    term: 'Acro 模式',
+    short: '全手动模式',
+    definition: 'Acro 模式不自动回正，完全依赖飞手手动控制。',
+    detail: '这是竞速和花飞训练的核心模式，但对方向感与操作精度要求更高。',
+    category: 'flight',
+    icon: 'flight_takeoff',
+    relatedModules: ['core-components', 'outdoor-flight'],
+  },
+  {
+    term: 'Failsafe',
+    short: '失控保护',
+    definition: 'Failsafe 是在信号丢失时自动触发的安全保护机制。',
+    detail: '正确配置后，飞行器会在意外断链时立即执行预设动作，减少失控风险。',
+    category: 'flight',
+    icon: 'check_circle',
+    relatedModules: ['outdoor-flight'],
+  },
+  {
+    term: 'CW / CCW',
+    short: '正反桨方向',
+    definition: 'CW 和 CCW 用来区分螺旋桨和电机的旋转方向。',
+    detail: '安装方向错误会导致无人机无法正常起飞，甚至一给油就直接翻滚。',
+    category: 'flight',
+    icon: 'build',
+    relatedModules: ['maintenance'],
+  },
+  {
+    term: 'KV 值',
+    short: '电机转速常数',
+    definition: 'KV 值描述电机在单位电压下的理论转速能力。',
+    detail: '它会和桨叶尺寸、电池电压一起决定飞行器的爆发力、续航和操控风格。',
+    category: 'flight',
+    icon: 'bolt',
+    relatedModules: ['core-components', 'power-system'],
+  },
+];
+
+const MODULE_PROGRESS_STORAGE_KEY = 'piy_studio_module_progress_v1';
+
+function getInitialCompletedModuleIds() {
+  if (typeof window === 'undefined') {
+    return MODULES.filter((module) => module.status === 'completed').map((module) => module.id);
+  }
+
+  const stored = window.localStorage.getItem(MODULE_PROGRESS_STORAGE_KEY);
+  if (!stored) {
+    return MODULES.filter((module) => module.status === 'completed').map((module) => module.id);
+  }
+
+  try {
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === 'string');
+  } catch {
+    return MODULES.filter((module) => module.status === 'completed').map((module) => module.id);
+  }
+}
+
+function getOverviewEncouragement(progressPercent: number) {
+  if (progressPercent === 0) {
+    return '从认识无人机到亲手起飞，这里会带你一步步完成属于自己的 Piy-Python 项目。';
+  }
+
+  if (progressPercent < 34) {
+    return '基础正在成形，继续把结构、电子和装配逻辑稳稳搭起来。';
+  }
+
+  if (progressPercent < 67) {
+    return '你已经进入系统集成阶段，动力、图传和结构正在被串成一套完整方案。';
+  }
+
+  if (progressPercent < 100) {
+    return '项目已经进入进阶阶段，接下来就是把编程、调试和飞行控制真正连起来。';
+  }
+
+  return '你已经走完整套学习链路，接下来更重要的是复盘、实操和形成自己的飞行方法。';
+}
+
 export default function App() {
-  const [currentView, setCurrentView] = useState<'overview' | 'module'>('overview');
+  const [currentView, setCurrentView] = useState<AppView>('overview');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const [articleUrl, setArticleUrl] = useState<string | null>(null);
+  const [completedModuleIds, setCompletedModuleIds] = useState<string[]>(() => getInitialCompletedModuleIds());
 
-  const selectedModule = MODULES.find(m => m.id === selectedModuleId);
+  useEffect(() => {
+    window.localStorage.setItem(MODULE_PROGRESS_STORAGE_KEY, JSON.stringify(completedModuleIds));
+  }, [completedModuleIds]);
+
+  const modules = MODULES.map((module) => {
+    const isCompleted = completedModuleIds.includes(module.id);
+    return {
+      ...module,
+      status: (isCompleted ? 'completed' : module.status === 'locked' ? 'locked' : 'in-progress') as Module['status'],
+      progress: isCompleted ? 100 : 0,
+    };
+  });
+
+  const selectedModule = modules.find((module) => module.id === selectedModuleId);
+  const completedCount = modules.filter((module) => module.status === 'completed').length;
+  const totalModuleCount = modules.length;
+  const progressPercent = Math.round((completedCount / totalModuleCount) * 100);
+  const overviewDescription = getOverviewEncouragement(progressPercent);
 
   const handleModuleClick = (id: string) => {
-    const mod = MODULES.find(m => m.id === id);
+    const mod = modules.find((module) => module.id === id);
     if (mod && mod.status !== 'locked') {
       setSelectedModuleId(id);
       setCurrentView('module');
@@ -49,10 +330,22 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const handleOpenGlossary = () => {
+    setCurrentView('glossary');
+    setSelectedModuleId(null);
+    window.scrollTo(0, 0);
+  };
+
   const handleOpenArticle = useCallback((url: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setArticleUrl(url);
   }, []);
+
+  const handleToggleModuleComplete = (moduleId: string) => {
+    setCompletedModuleIds((prev) =>
+      prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
+    );
+  };
 
   return (
     <div className="bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 selection:bg-cyan-200 selection:text-cyan-900 min-h-screen">
@@ -73,7 +366,12 @@ export default function App() {
               >
                 课程模块
               </button>
-              <button className="text-slate-500 font-medium hover:text-cyan-600 tracking-tight text-lg hover:scale-105 transition-transform duration-200">术语表</button>
+              <button
+                className={`font-medium tracking-tight text-lg hover:scale-105 transition-transform duration-200 ${currentView === 'glossary' ? 'text-cyan-700 border-b-4 border-cyan-500 pb-1' : 'text-slate-500 hover:text-cyan-600'}`}
+                onClick={handleOpenGlossary}
+              >
+                术语表
+              </button>
               <button className="text-slate-500 font-medium hover:text-cyan-600 tracking-tight text-lg hover:scale-105 transition-transform duration-200">模拟器</button>
             </nav>
           </div>
@@ -86,13 +384,28 @@ export default function App() {
       <main className="pt-24 pb-40 max-w-7xl mx-auto px-6">
         <AnimatePresence mode="wait">
           {currentView === 'overview' ? (
-            <Overview key="overview" onModuleClick={handleModuleClick} onOpenArticle={handleOpenArticle} />
+            <Overview
+              key="overview"
+              modules={modules}
+              overviewDescription={overviewDescription}
+              progressPercent={progressPercent}
+              completedCount={completedCount}
+              totalModuleCount={totalModuleCount}
+              onModuleClick={handleModuleClick}
+              onOpenArticle={handleOpenArticle}
+            />
+          ) : currentView === 'glossary' ? (
+            <GlossaryView key="glossary" onOpenModule={handleModuleClick} />
           ) : (
             <ModuleDetail 
               key={selectedModule!.id} 
               module={selectedModule!} 
+              modules={modules}
+              completedCount={completedCount}
+              totalModuleCount={totalModuleCount}
               onBack={handleBackToOverview} 
               onNavigate={handleModuleClick}
+              onToggleComplete={handleToggleModuleComplete}
               onOpenArticle={setArticleUrl}
             />
           )}
@@ -225,7 +538,24 @@ function ArticleModal({ url, onClose }: { url: string; onClose: () => void }) {
   );
 }
 
-function Overview({ onModuleClick, onOpenArticle }: { onModuleClick: (id: string) => void; onOpenArticle: (url: string, e: React.MouseEvent) => void; key?: string }) {
+function Overview({
+  modules,
+  overviewDescription,
+  progressPercent,
+  completedCount,
+  totalModuleCount,
+  onModuleClick,
+  onOpenArticle,
+}: {
+  modules: Module[];
+  overviewDescription: string;
+  progressPercent: number;
+  completedCount: number;
+  totalModuleCount: number;
+  onModuleClick: (id: string) => void;
+  onOpenArticle: (url: string, e: React.MouseEvent) => void;
+  key?: string;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -237,12 +567,12 @@ function Overview({ onModuleClick, onOpenArticle }: { onModuleClick: (id: string
       <section className="relative overflow-hidden rounded-3xl bg-slate-100 dark:bg-slate-900 mb-12 p-8 md:p-12 flex flex-col md:flex-row items-center gap-12 border border-slate-200 dark:border-slate-800">
         <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#006876 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
         <div className="flex-1 z-10">
-          <span className="inline-block px-4 py-1 rounded-full bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400 font-bold text-xs tracking-widest uppercase mb-4">等级 04: 进阶开发</span>
+          <span className="inline-block px-4 py-1 rounded-full bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400 font-bold text-xs tracking-widest uppercase mb-4">Piy-Python无人机项目</span>
           <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-slate-900 dark:text-white mb-6 leading-tight">欢迎回来，<br/><span className="text-cyan-600 italic">飞行员!</span></h1>
-          <p className="text-lg text-slate-600 dark:text-slate-400 max-w-xl mb-8 leading-relaxed">你掌握 FPV 无人机制造与编程的旅程已完成 65%。今天我们将深入机器的核心：Piy-Python 编程。</p>
-          <div className="flex gap-4">
-            <button className="px-8 py-4 bg-cyan-600 text-white rounded-xl font-bold shadow-lg shadow-cyan-600/20 hover:scale-105 transition-all">继续任务</button>
-            <button className="px-8 py-4 bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl font-bold hover:bg-slate-300 dark:hover:bg-slate-700 transition-all">查看日志</button>
+          <p className="text-lg text-slate-600 dark:text-slate-400 max-w-2xl mb-6 leading-relaxed">{overviewDescription}</p>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-black uppercase tracking-[0.24em]">
+            <span className="rounded-full bg-white px-4 py-2 text-cyan-700 shadow-sm">总进度 {progressPercent}%</span>
+            <span className="rounded-full bg-slate-900 px-4 py-2 text-white shadow-sm">已完成 {completedCount}/{totalModuleCount} 个模块</span>
           </div>
         </div>
         <div className="relative flex-shrink-0 z-10 group">
@@ -259,7 +589,7 @@ function Overview({ onModuleClick, onOpenArticle }: { onModuleClick: (id: string
 
       {/* Bento 网格: 模块卡片 */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
-        {MODULES.map((module) => (
+        {modules.map((module) => (
           <div 
             key={module.id}
             onClick={() => onModuleClick(module.id)}
@@ -330,10 +660,172 @@ function Overview({ onModuleClick, onOpenArticle }: { onModuleClick: (id: string
   );
 }
 
-function ModuleDetail({ module, onBack, onNavigate, onOpenArticle }: { module: Module, onBack: () => void, onNavigate: (id: string) => void, onOpenArticle: (url: string) => void, key?: string }) {
-  const currentIndex = MODULES.findIndex(m => m.id === module.id);
-  const prevModule = currentIndex > 0 ? MODULES[currentIndex - 1] : null;
-  const nextModule = currentIndex < MODULES.length - 1 ? MODULES[currentIndex + 1] : null;
+function GlossaryView({ onOpenModule }: { onOpenModule: (id: string) => void }) {
+  const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState<(typeof GLOSSARY_CATEGORIES)[number]['id']>('all');
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredTerms = GLOSSARY_TERMS.filter((term) => {
+    const matchesCategory = activeCategory === 'all' || term.category === activeCategory;
+    const haystack = `${term.term} ${term.short} ${term.definition} ${term.detail}`.toLowerCase();
+    const matchesSearch = !normalizedSearch || haystack.includes(normalizedSearch);
+    return matchesCategory && matchesSearch;
+  });
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      transition={{ duration: 0.4 }}
+      className="space-y-12"
+    >
+      <section className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-100 px-8 py-8 shadow-sm md:px-12 md:py-10">
+        <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#0891b2 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+          <div className="space-y-4">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-cyan-700 shadow-sm">
+              <span className="material-symbols-outlined text-base">book_2</span>
+              Piy Studio 术语表
+            </span>
+            <div className="space-y-3">
+              <h1 className="text-4xl font-black tracking-tighter text-slate-900 md:text-5xl">知识点-大概念</h1>
+              <p className="max-w-3xl text-base leading-relaxed text-slate-600">
+                这里收录了飞控电子、图传遥控、3D 打印、Piy-Python 编程和飞行维护里最常见的术语。查一个词，就能迅速把知识点和课程模块重新连起来。
+              </p>
+            </div>
+          </div>
+          <div className="rounded-[1.5rem] border border-slate-200 bg-white/90 p-5 shadow-sm">
+            <div className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-slate-400">分类浏览</div>
+            <div className="flex flex-wrap gap-2.5">
+              {GLOSSARY_CATEGORIES.map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setActiveCategory(category.id)}
+                  className={`rounded-full px-4 py-2 text-sm font-bold transition-all ${
+                    activeCategory === category.id
+                      ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/20'
+                      : 'bg-slate-100 text-slate-600 hover:bg-cyan-50 hover:text-cyan-700'
+                  }`}
+                >
+                  {category.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm">
+          <label className="mb-3 block text-xs font-black uppercase tracking-[0.24em] text-slate-400">搜索术语</label>
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 focus-within:border-cyan-400 focus-within:bg-white">
+            <span className="material-symbols-outlined text-cyan-600">search</span>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索 FC、图传、TPU、Failsafe..."
+              className="w-full bg-transparent text-base text-slate-700 outline-none placeholder:text-slate-400"
+            />
+          </div>
+        </div>
+      </section>
+
+      {filteredTerms.length === 0 ? (
+        <section className="rounded-[2rem] border border-dashed border-slate-300 bg-white/70 px-8 py-16 text-center">
+          <h2 className="text-3xl font-black tracking-tight text-slate-900">没有找到对应术语</h2>
+          <p className="mt-4 text-slate-500">可以换个关键词，或者先切回“全部术语”再看看。</p>
+        </section>
+      ) : (
+        <section className="space-y-10">
+          {GLOSSARY_CATEGORIES.filter((category) => category.id !== 'all').map((category) => {
+            const terms = filteredTerms.filter((term) => term.category === category.id);
+            if (terms.length === 0) return null;
+
+            return (
+              <div key={category.id} className="space-y-5">
+                <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+                  <div>
+                    <h2 className="text-3xl font-black tracking-tight text-slate-900">{category.label}</h2>
+                    <p className="mt-1 text-sm text-slate-500">围绕该学习阶段最常出现的核心词汇，方便对照课程模块快速理解。</p>
+                  </div>
+                  <span className="text-xs font-black uppercase tracking-[0.24em] text-slate-300">{terms.length} Terms</span>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {terms.map((term) => (
+                    <article key={term.term} className="group relative overflow-hidden rounded-[1.35rem] border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl">
+                      <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-[1.5rem] bg-gradient-to-br from-cyan-100/80 to-transparent"></div>
+                      <div className="relative z-10 space-y-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-600 text-white shadow-lg shadow-cyan-600/20">
+                            <IconByName name={term.icon} className="text-xl" />
+                          </div>
+                          <div className="space-y-0.5">
+                            <div className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-500">{term.short}</div>
+                            <h3 className="text-2xl font-black tracking-tight text-slate-900">{term.term}</h3>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <p className="text-base font-medium leading-relaxed text-slate-700">{term.definition}</p>
+                          <p className="text-[13px] leading-relaxed text-slate-500">{term.detail}</p>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="text-[11px] font-black uppercase tracking-[0.24em] text-slate-400">关联课程</div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {term.relatedModules.map((moduleId) => {
+                              const module = MODULES.find((item) => item.id === moduleId);
+                              if (!module) return null;
+                              return (
+                                <button
+                                  key={moduleId}
+                                  onClick={() => onOpenModule(moduleId)}
+                                  className="rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-bold text-cyan-700 transition-all hover:border-cyan-400 hover:bg-cyan-50"
+                                >
+                                  模块 {module.number} · {module.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </motion.div>
+  );
+}
+
+function ModuleDetail({
+  module,
+  modules,
+  completedCount,
+  totalModuleCount,
+  onBack,
+  onNavigate,
+  onToggleComplete,
+  onOpenArticle,
+}: {
+  module: Module;
+  modules: Module[];
+  completedCount: number;
+  totalModuleCount: number;
+  onBack: () => void;
+  onNavigate: (id: string) => void;
+  onToggleComplete: (id: string) => void;
+  onOpenArticle: (url: string) => void;
+  key?: string;
+}) {
+  const currentIndex = modules.findIndex((item) => item.id === module.id);
+  const prevModule = currentIndex > 0 ? modules[currentIndex - 1] : null;
+  const nextModule = currentIndex < modules.length - 1 ? modules[currentIndex + 1] : null;
   const moduleVideos = module.content.videos?.length
     ? module.content.videos
     : (module.content.videoUrl
@@ -406,6 +898,21 @@ function ModuleDetail({ module, onBack, onNavigate, onOpenArticle }: { module: M
                 {module.description}
               </p>
             )}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => onToggleComplete(module.id)}
+                className={`rounded-2xl px-5 py-3 text-sm font-black transition-all ${
+                  module.status === 'completed'
+                    ? 'bg-green-500 text-white shadow-lg shadow-green-500/20 hover:bg-green-600'
+                    : 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/20 hover:bg-cyan-700'
+                }`}
+              >
+                {module.status === 'completed' ? '已完成本课，点此取消' : '标记本课已完成'}
+              </button>
+              <span className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">
+                当前进度 {completedCount}/{totalModuleCount}
+              </span>
+            </div>
           </div>
           <div className="md:col-span-5 aspect-square bg-slate-200 dark:bg-slate-800 rounded-3xl flex items-center justify-center p-4 overflow-hidden">
             <img 
@@ -651,11 +1158,6 @@ function ModuleDetail({ module, onBack, onNavigate, onOpenArticle }: { module: M
                     </div>
                     <p className={`${item.image ? 'text-orange-50 text-lg max-w-md' : 'text-slate-600 dark:text-slate-400'}`}>{item.description}</p>
                   </div>
-                  {!item.image && (
-                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-cyan-600 w-1/3"></div>
-                    </div>
-                  )}
                   {item.image && (
                     <div className="absolute bottom-0 right-0 w-64 h-64 opacity-30">
                       <img src={item.image} alt="" className="w-full h-full object-cover rounded-tl-3xl" referrerPolicy="no-referrer" />

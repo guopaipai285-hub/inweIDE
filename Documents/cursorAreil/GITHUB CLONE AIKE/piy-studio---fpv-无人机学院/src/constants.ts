@@ -52,41 +52,6 @@ export const MODULES: Module[] = [
               color: "secondary"
             }
           ]
-        },
-        {
-          type: "info",
-          title: "无人机发展历史：人类飞行的延伸",
-          content: "1917年，第一架无人机'凯特林虫'诞生。经过冷战时期的军事侦察演化，进入 21 世纪后，随着传感器技术微型化，无人机迅速扩展到航拍、农业植保、快递服务等千行百业。"
-        },
-        {
-          type: "diagram",
-          title: "从有人到无人的演变之路",
-          content: [
-            {
-              title: "军事起源",
-              description: "1910s-1940s，用于射击训练与早期侦察。",
-              icon: "psychology",
-              note: "早期探索"
-            },
-            {
-              title: "实战演炼",
-              description: "1960s-1990s，海湾战争中发挥关键作用。",
-              icon: "architecture",
-              note: "技术积累"
-            },
-            {
-              title: "民用爆发",
-              description: "2010s，DJI 开启消费级航拍影像时代。",
-              icon: "videocam",
-              note: "全球领先"
-            },
-            {
-              title: "智慧未来",
-              description: "人工智能、5G 协同与大规模集群作业。",
-              icon: "bolt",
-              note: "无限可能"
-            }
-          ]
         }
       ]
     }
@@ -269,11 +234,11 @@ export const MODULES: Module[] = [
     articleTitle: "动力系统集成学习文档",
     level: "等级 03: 深度集成",
     progress: 100,
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuAF9QjV5F3EZKZ1RXoct_lUHhWCzkIRhOYoTAaGUNOXtwG0G9YasFsWX-0qbY9YnvLN28qQpTRWp8NWETblIyif26mEP4V_yScG484_DBljyqOlf6-Nn8OQUo9BKmIG-kxaKVMd5AO_4rudPGjTNk6uvhGPExSBbVb-w77dfrVRf5irJSMvl95mFbZ3Bzg9_7RPDTv47UOGL2auBLB5qewI8uDMrP9bgBiBlJbvqihtA3SIPW899tz4Z0OxXNTl_KM103cs7RoIL6E",
+    image: "/电机.png",
     status: "completed",
     icon: "bolt",
     content: {
-      heroImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuAF9QjV5F3EZKZ1RXoct_lUHhWCzkIRhOYoTAaGUNOXtwG0G9YasFsWX-0qbY9YnvLN28qQpTRWp8NWETblIyif26mEP4V_yScG484_DBljyqOlf6-Nn8OQUo9BKmIG-kxaKVMd5AO_4rudPGjTNk6uvhGPExSBbVb-w77dfrVRf5irJSMvl95mFbZ3Bzg9_7RPDTv47UOGL2auBLB5qewI8uDMrP9bgBiBlJbvqihtA3SIPW899tz4Z0OxXNTl_KM103cs7RoIL6E",
+      heroImage: "/电机.png",
       heroAlt: "电机焊接",
       videoUrl: "https://player.bilibili.com/player.html?bvid=BV1oLnXzyEXz",
       videoTitle: "动力系统集成：电机与电调焊接",
@@ -466,11 +431,11 @@ export const MODULES: Module[] = [
     articleTitle: "FPV图传理论学习文档",
     level: "等级 03: 深度集成",
     progress: 100,
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuCfcssDPtLlCAqf_AQIvISniA7-58ddl41xuHDNlbNuVI4pC6RWG1EHmK85528IWZTn9irDpy0NK_UikTmSaNQpfH1Min85YAgXmaUSwLncf5O5-wZBqAVISp5GkQV79A8zdN9ToCeo2V0G9BQZUa3hEBifMfwq4smpqcYdK9ZaP5LG9NLpbMWqOl5BwLBxhVBdcZQtNiVZIzLXqOe6R23h2Sb6G1l-WJbdQsO7T7Xv7kSoU6NkcitMRMM8jQIjJNIpoEeTflxSEM4",
+    image: "/图传模块.jpeg",
     status: "completed",
     icon: "videocam",
     content: {
-      heroImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuCfcssDPtLlCAqf_AQIvISniA7-58ddl41xuHDNlbNuVI4pC6RWG1EHmK85528IWZTn9irDpy0NK_UikTmSaNQpfH1Min85YAgXmaUSwLncf5O5-wZBqAVISp5GkQV79A8zdN9ToCeo2V0G9BQZUa3hEBifMfwq4smpqcYdK9ZaP5LG9NLpbMWqOl5BwLBxhVBdcZQtNiVZIzLXqOe6R23h2Sb6G1l-WJbdQsO7T7Xv7kSoU6NkcitMRMM8jQIjJNIpoEeTflxSEM4",
+      heroImage: "/图传模块.jpeg",
       heroAlt: "FPV 图传",
       videoUrl: "https://player.bilibili.com/player.html?bvid=BV1eW411W7aq",
       videoTitle: "FPV 图传理论视频",
@@ -586,11 +551,11 @@ export const MODULES: Module[] = [
     articleTitle: "ESP32-S3与Piy-Python学习文档",
     level: "等级 04: 进阶开发",
     progress: 65,
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuDH-579juyXK9VBwwWg2HbynvPOu3ujVU-e-rjkCTv8_fbt8DVKDe6f60UkJ2NsqOgvt7suIV5zw8zvjUT0w4HkKMpvsXFGgqim3UnD1e7Mfxha4Ui4Nc5fZhPFKMDr5LzdVZW8_M-c3jf7EK7_1PVa6tU48oQ_RHEQQ4IDQNYn7GgJ9-uHuI1p9AIH73zllDkZDwzmj3GyBoOsZqz3K9D0R4fhkCmmL2dOEOt2Jgq4bIlNjEsNk_hVjksNiXL16VORaDoLW7ois2A",
+    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuCfcssDPtLlCAqf_AQIvISniA7-58ddl41xuHDNlbNuVI4pC6RWG1EHmK85528IWZTn9irDpy0NK_UikTmSaNQpfH1Min85YAgXmaUSwLncf5O5-wZBqAVISp5GkQV79A8zdN9ToCeo2V0G9BQZUa3hEBifMfwq4smpqcYdK9ZaP5LG9NLpbMWqOl5BwLBxhVBdcZQtNiVZIzLXqOe6R23h2Sb6G1l-WJbdQsO7T7Xv7kSoU6NkcitMRMM8jQIjJNIpoEeTflxSEM4",
     status: "in-progress",
     icon: "code",
     content: {
-      heroImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuDH-579juyXK9VBwwWg2HbynvPOu3ujVU-e-rjkCTv8_fbt8DVKDe6f60UkJ2NsqOgvt7suIV5zw8zvjUT0w4HkKMpvsXFGgqim3UnD1e7Mfxha4Ui4Nc5fZhPFKMDr5LzdVZW8_M-c3jf7EK7_1PVa6tU48oQ_RHEQQ4IDQNYn7GgJ9-uHuI1p9AIH73zllDkZDwzmj3GyBoOsZqz3K9D0R4fhkCmmL2dOEOt2Jgq4bIlNjEsNk_hVjksNiXL16VORaDoLW7ois2A",
+      heroImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuCfcssDPtLlCAqf_AQIvISniA7-58ddl41xuHDNlbNuVI4pC6RWG1EHmK85528IWZTn9irDpy0NK_UikTmSaNQpfH1Min85YAgXmaUSwLncf5O5-wZBqAVISp5GkQV79A8zdN9ToCeo2V0G9BQZUa3hEBifMfwq4smpqcYdK9ZaP5LG9NLpbMWqOl5BwLBxhVBdcZQtNiVZIzLXqOe6R23h2Sb6G1l-WJbdQsO7T7Xv7kSoU6NkcitMRMM8jQIjJNIpoEeTflxSEM4",
       heroAlt: "ESP32 编程",
       videoUrl: "https://player.bilibili.com/player.html?bvid=BV1uenXzYEWE",
       videoTitle: "飞行器刷固件教程",
@@ -749,11 +714,11 @@ if __name__ == "__main__":
     articleTitle: "日常维护与桨叶安装学习文档",
     level: "等级 05: 飞行实践",
     progress: 20,
-    image: "https://lh3.googleusercontent.com/aida-public/AB6AXuDUHhvAkhNWzlcbGvQ5xGvIUuwIv1g_vlHANDlnK9eqqcguyPFhwDpuWFX4Usa7hWCEv7mWViT8btdKJDf5bf3FwBr3rhKg3WVYM8gCNQpfUKvqTMEMuQOG0STH9Vp1ZOXBdMI7NRo2qeGlDq7Nxc0cssxD2UIPf-bQKcgxhmlZNfAQ4h48Lfjr0kI8XUkywXIHJDxoXvCjbc5qWgKnzfA9aDlsJ9o289ba3CIKBp6U6zGawLP4fHhIR63S1-jjC2ePnNO9e_6wPIY",
+    image: "/无人机维修.jpg",
     status: "in-progress",
     icon: "build",
     content: {
-      heroImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuDUHhvAkhNWzlcbGvQ5xGvIUuwIv1g_vlHANDlnK9eqqcguyPFhwDpuWFX4Usa7hWCEv7mWViT8btdKJDf5bf3FwBr3rhKg3WVYM8gCNQpfUKvqTMEMuQOG0STH9Vp1ZOXBdMI7NRo2qeGlDq7Nxc0cssxD2UIPf-bQKcgxhmlZNfAQ4h48Lfjr0kI8XUkywXIHJDxoXvCjbc5qWgKnzfA9aDlsJ9o289ba3CIKBp6U6zGawLP4fHhIR63S1-jjC2ePnNO9e_6wPIY",
+      heroImage: "/无人机维修.jpg",
       heroAlt: "无人机维护",
       videoUrl: "https://player.bilibili.com/player.html?bvid=BV14c411h7SM",
       videoTitle: "无人机维护视频",
